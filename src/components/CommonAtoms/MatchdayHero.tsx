@@ -14,7 +14,7 @@ import {
 } from "@ant-design/icons";
 import { LiveCountdown } from "./ClubUI";
 import { getMatchDateParts, formatDayPhrase, serverTime } from "../../utils/matchTime";
-import "../../theme/matchdayCard.css";
+// Styles: theme/matchdayCard.css, loaded once in index.tsx.
 
 // ─── Stadium art ────────────────────────────────────────────────────────────
 // An original drawing (goal, net, ball, six-yard box) that sits behind the header. Decorative only.

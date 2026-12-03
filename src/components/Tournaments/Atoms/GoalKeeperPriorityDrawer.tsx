@@ -31,7 +31,7 @@ import {
 import { selectLoginInfo } from "../../../state/slices/loginInfoSlice";
 import { HeroStat } from "../../CommonAtoms/ClubUI";
 import { formatMatchDate, formatRelativeDay, getMatchDateParts } from "../../../utils/matchTime";
-import "./GoalKeeperPriorityDrawer.css";
+// Styles: ./GoalKeeperPriorityDrawer.css, loaded once in index.tsx.
 
 // ─── Tiers ──────────────────────────────────────────────────────────────────
 // Mirrors GoalKeeperQueueTier on the server: bands are applied before any ranking, so nobody is
