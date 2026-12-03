@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   DragDropContext,
   Draggable,
@@ -6,7 +6,7 @@ import {
   DropResult,
 } from "react-beautiful-dnd";
 import { useNavigate, useParams } from "react-router-dom";
-import { Button, Card, Col, Grid, Row, Space, theme, Typography, Tabs, Tooltip, Input } from "antd";
+import { Button, Input, Tabs, Tooltip, theme } from "antd";
 import useTournamentTeams from "../../hooks/useTournamentTeams";
 import "./tournament.css";
 import CreateTeamComponent from "./Atoms/CreateTeamComponent";
@@ -20,15 +20,28 @@ import { selectLoginInfo } from "../../state/slices/loginInfoSlice";
 import { RootState } from "../../state/store";
 import { setActiveMainTab } from "../../state/features/tournaments/tournamentUISlice";
 import PickerWheelModal from "./Atoms/pickerWheel/PickerWheelModal";
-import { BarChartOutlined, FileExcelOutlined, RightSquareOutlined, TrophyOutlined, SearchOutlined, MessageOutlined } from "@ant-design/icons";
-import { exportToExcel, showBdLocalTime } from "../../utils/utils";
+import {
+  ArrowLeftOutlined,
+  BarChartOutlined,
+  CalendarOutlined,
+  CheckSquareOutlined,
+  EnvironmentOutlined,
+  FileExcelOutlined,
+  MessageOutlined,
+  SafetyOutlined,
+  SearchOutlined,
+  TeamOutlined,
+  TrophyOutlined,
+  UsergroupAddOutlined,
+} from "@ant-design/icons";
+import { exportToExcel } from "../../utils/utils";
 import FixturesPanel from "./Fixtures/FixturesPanel";
 import PrizesPanel from "./Prizes/PrizesPanel";
 import StatsLeaderboardPanel from "./Statistics/StatsLeaderboardPanel";
 import { useGetMyTeamChatRoomQuery } from "../../state/features/teamChat/teamChatSlice";
-
-const { Text } = Typography;
-const { useBreakpoint } = Grid;
+import { LiveCountdown, StatusPill } from "../CommonAtoms/ClubUI";
+import TournamentHero, { ArmbandIcon, GlovesIcon, LayersIcon, TournamentHeroStat } from "./Atoms/TournamentHero";
+import { formatMatchDate, serverTime } from "../../utils/matchTime";
 
 function SingleTournament() {
   const { id = "" } = useParams();
@@ -37,10 +50,7 @@ function SingleTournament() {
   const dispatch = useDispatch();
   const loginInfo = useSelector(selectLoginInfo);
   const activeTab = useSelector((state: RootState) => state.tournamentUI.activeMainTab);
-  const {
-    token: { colorBgLayout },
-  } = theme.useToken();
-  const screens = useBreakpoint();
+  const { token } = theme.useToken();
   const {
     teams,
     players,
@@ -53,6 +63,8 @@ function SingleTournament() {
     refetchTournament,
     refetchPlayer,
   } = useTournamentTeams(tournamentId);
+
+  const tournament = tournamentSummary?.content?.[0];
 
   // The caller's own room for this tournament. The server resolves the team from the token, so an
   // admin who is also in a squad reaches their own room and nobody else's -- the admin role grants
@@ -74,6 +86,16 @@ function SingleTournament() {
   const filteredPlayers = players.filter((player) =>
     player.playerName.toLowerCase().includes(playerSearch.toLowerCase())
   );
+
+  const squadStats = useMemo(() => {
+    const assigned = teams.reduce((sum, t) => sum + t.players.length, 0);
+    const withKeeper = teams.filter((t) => t.players.some((p) => p.playingPosition === "GOALKEEPER")).length;
+    const withCaptain = teams.filter((t) => t.players.some((p) => p.isCaptain)).length;
+    return { assigned, withKeeper, withCaptain };
+  }, [teams]);
+
+  const kickoffAt = serverTime(tournament?.tournamentDate);
+  const status = (tournament?.tournamentStatus || "").toUpperCase();
 
   const handleTabChange = (key: string) => {
     // Prevent switching to fixtures tab if no teams are added
@@ -128,14 +150,14 @@ function SingleTournament() {
         console.warn(`Invalid draggableId format: ${draggableId}`);
         return;
       }
-      
+
       const sourceTeamId = Number(dragId[0]);
       const draggedPlayerId = Number(dragId[1]);
 
       // Validate that the player still exists in the source team
       const sourceTeam = teams.find(t => t.teamId === sourceTeamId);
       const player = sourceTeam?.players.find(p => p.playerId === draggedPlayerId);
-      
+
       if (!player) {
         console.warn(`Player ${draggedPlayerId} no longer exists in team ${sourceTeamId}`);
         return;
@@ -166,121 +188,162 @@ function SingleTournament() {
     }
   };
 
-    // Function to handle export of teams data
-    const handleExportTeams = () => {
-        const maxPlayersCount = Math.max(...teams.map((team) => team.players.length));
-        const dataToExport = Array.from({ length: maxPlayersCount }, (_, index) => {
-          const row: { [key: string]: string } = {};
-          teams.forEach((team) => {
-            row[team.teamName] = team.players[index]?.playerName || ""; 
-          });
-          return row;
-        });
-      
-        exportToExcel(dataToExport, `Tournament_Teams_${tournamentId}`);
-      };
-      
+  // Function to handle export of teams data
+  const handleExportTeams = () => {
+    const maxPlayersCount = Math.max(...teams.map((team) => team.players.length));
+    const dataToExport = Array.from({ length: maxPlayersCount }, (_, index) => {
+      const row: { [key: string]: string } = {};
+      teams.forEach((team) => {
+        row[team.teamName] = team.players[index]?.playerName || "";
+      });
+      return row;
+    });
+
+    exportToExcel(dataToExport, `Tournament_Teams_${tournamentId}`);
+  };
+
+  const meta = [
+    ...(tournament?.tournamentDate
+      ? [{ icon: <CalendarOutlined />, text: formatMatchDate(tournament.tournamentDate) }]
+      : []),
+    ...(tournament?.venueName ? [{ icon: <EnvironmentOutlined />, text: tournament.venueName }] : []),
+    ...(tournament?.teamSize ? [{ icon: <TeamOutlined />, text: `${tournament.teamSize}-a-side` }] : []),
+  ];
+
+  const showCountdown = status === "UPCOMING" && Number.isFinite(kickoffAt) && kickoffAt > Date.now();
+
+  // A "set" count turns green once every team has one, and keeps its own colour until then.
+  const setColor = (done: number, color: string) => (hasTeams && done === teams.length ? "#43C46F" : color);
+  const heroStats: TournamentHeroStat[] = [
+    { key: "teams", label: "Teams", value: teams.length, icon: <TeamOutlined />, color: "#5B9BFF" },
+    { key: "squads", label: "In squads", value: squadStats.assigned, icon: <LayersIcon />, color: "#43C46F" },
+    {
+      key: "available",
+      label: "Available",
+      value: players.length,
+      icon: <UsergroupAddOutlined />,
+      color: "#F5A54A",
+      title: "Confirmed players not yet in a team",
+    },
+    ...(hasTeams
+      ? [
+          {
+            key: "keepers",
+            label: "Keepers set",
+            value: `${squadStats.withKeeper}/${teams.length}`,
+            icon: <GlovesIcon />,
+            color: "#FF6B6B",
+            valueColor: setColor(squadStats.withKeeper, "#FF6B6B"),
+            title: "Teams with a goalkeeper picked",
+          },
+          {
+            key: "captains",
+            label: "Captains set",
+            value: `${squadStats.withCaptain}/${teams.length}`,
+            icon: <ArmbandIcon />,
+            color: "#F5A54A",
+            valueColor: setColor(squadStats.withCaptain, "#F5A54A"),
+            title: "Teams with a captain picked",
+          },
+        ]
+      : []),
+  ];
 
   return (
-    <Space
-      className="SingleTournament-container"
-      direction="vertical"
-      style={{
-        width: "100%",
-        minHeight: "calc(100vh - 80px) ",
-        paddingTop: "10px",
-      }}
-    >
-      <div
-        
-      >
-        <Row
-          justify="space-between"
-          align="middle"
-          gutter={[16, 16]} 
-        >
-          {/* Left Side (Tournament Info) */}
-          <Col xs={24} sm={18}>
-            <Space
-              direction={screens.xs ? "vertical" : "horizontal"} 
-              size={screens.xs ? 0 : 30}
-              style={{ lineHeight: 1.2 }}
+    <div className="SingleTournament-container st-page">
+      <TournamentHero
+        icon={<TrophyOutlined />}
+        title={tournament?.name || tournament?.tournamentName || "Loading…"}
+        titleExtra={tournament?.tournamentStatus ? <StatusPill status={tournament.tournamentStatus} /> : undefined}
+        meta={meta}
+        aside={
+          showCountdown ? (
+            <>
+              <span className="club-hero__aside-label">Kick-off in</span>
+              <LiveCountdown compact target={kickoffAt} />
+            </>
+          ) : undefined
+        }
+        stats={heroStats}
+        toolbar={
+          <>
+            <Button
+              className="tbh-back"
+              aria-label="All tournaments"
+              icon={<ArrowLeftOutlined />}
+              onClick={() => navigate("/tournaments")}
             >
-              <Typography.Title level={5} style={{ margin: 0 }}>
-                <TrophyOutlined /> {tournamentSummary?.content[0]?.name}
-              </Typography.Title>
-              <Typography.Title
-                level={5}
-                type="secondary"
-                style={{ margin: 0 }}
+              All tournaments
+            </Button>
+            <Button icon={<CheckSquareOutlined />} onClick={() => navigate(`/tournaments/join-tournament/${tournamentId}`)}>
+              RSVP &amp; participants
+            </Button>
+            {/* Not admin-gated: everyone in an open room gets in, and admins reach this page as
+                players too rather than detouring via the join page. Hidden until the line-up is
+                published, so it never advertises a room that does not exist yet. */}
+            {teamChatRoom?.open && (
+              <Button
+                icon={<MessageOutlined />}
+                onClick={() => navigate(`/tournaments/team-chat/${tournamentId}`)}
               >
-                <RightSquareOutlined />{" "}
-                {tournamentSummary?.content[0]?.tournamentDate &&
-                  showBdLocalTime(
-                    tournamentSummary?.content[0]?.tournamentDate
-                  )}
-              </Typography.Title>
-            </Space>
-          </Col>
-
-          {/* Right Side (Admin Controls) */}
-          <Col xs={24} sm={6}>
-            <Space
-              style={{
-                display:  "flex",
-                justifyContent: screens.xs ? "start" : "flex-end",
-                flexWrap: screens.xs ? "wrap" : "nowrap",
-              }}
-            >
-              {isAdmin && (
-                <VotingLockControl
-                  tournamentId={tournamentId}
-                  onChanged={refetchTournament}
-                />
-              )}
-              {isAdmin && (
-                <CreateTeamComponent
-                  tournamentId={tournamentId}
-                  existingTeams={teams.map((team) => team.teamName)}
-                  refetchSummary={refetchTournament}
-                />
-              )}
-              {isAdmin && <PickerWheelModal teams={teams} />}
-              <GoalKeeperDrawer tournamentId={tournamentId} />
-              <GoalKeeperPriorityDrawer tournamentId={tournamentId} />
-              {/* Not admin-gated: everyone in an open room gets in, and admins reach this page as
-                  players too rather than detouring via the join page. Hidden until the line-up is
-                  published, so it never advertises a room that does not exist yet. */}
-              {teamChatRoom?.open && (
-                <Button
-                  icon={<MessageOutlined />}
-                  onClick={() => navigate(`/tournaments/team-chat/${tournamentId}`)}
-                >
-                  Team Chat
-                </Button>
-              )}
-              <Button onClick={handleExportTeams}>
-                <FileExcelOutlined />
+                Team Chat
+              </Button>
+            )}
+          </>
+        }
+        actions={
+          <>
+            <GoalKeeperDrawer tournamentId={tournamentId} triggerIcon={<SafetyOutlined />} />
+            <GoalKeeperPriorityDrawer tournamentId={tournamentId} />
+            {isAdmin && <PickerWheelModal teams={teams} />}
+            <Tooltip title={hasTeams ? "Download squads as a spreadsheet" : "Add a team first"}>
+              <Button icon={<FileExcelOutlined />} onClick={handleExportTeams} disabled={!hasTeams}>
                 Export
               </Button>
-            </Space>
-          </Col>
-        </Row>
-      </div>
+            </Tooltip>
+            {isAdmin && (
+              <VotingLockControl
+                tournamentId={tournamentId}
+                onChanged={refetchTournament}
+              />
+            )}
+            {isAdmin && (
+              <CreateTeamComponent
+                tournamentId={tournamentId}
+                existingTeams={teams.map((team) => team.teamName)}
+                refetchSummary={refetchTournament}
+              />
+            )}
+          </>
+        }
+      />
+
       <Tabs
         activeKey={activeTab}
         onChange={handleTabChange}
-        type="card"
+        size="large"
+        className="st-tabs"
         items={[
           {
             key: "team-building",
-            label: "Team Building",
+            label: (
+              <span>
+                <UsergroupAddOutlined /> Team Building
+              </span>
+            ),
             children: (
               <div className="team-container">
                 <DragDropContext onDragEnd={onDragEnd}>
-                  <div className="team-card-container">
-                    {teams.length > 0 ? (
-                      teams.map((team) => (
+                  <div className="st-section-head">
+                    <div className="st-section-title">
+                      <TeamOutlined /> Squads
+                      {hasTeams && <span className="st-count">{teams.length}</span>}
+                    </div>
+                  </div>
+
+                  {teams.length > 0 ? (
+                    <div className="tb-board">
+                      {teams.map((team) => (
                         <TeamCard
                           isLoading={false}
                           key={team.teamId}
@@ -291,53 +354,55 @@ function SingleTournament() {
                           handleRemoveTeam={handleRemoveTeam}
                           handleAddPlayerToTeam={handleAddPlayerToTeam}
                         />
-                      ))
-                    ) : (
-                      <Text
-                        type="secondary"
-                        style={{ textAlign: "center", width: "100%" }}
-                      >
-                        Create team to add player
-                      </Text>
-                    )}
-                  </div>
-
-                  <Card
-                    title={
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
-                        <span>Players ({filteredPlayers.length})</span>
-                        <Input
-                          placeholder="Search players..."
-                          prefix={<SearchOutlined />}
-                          value={playerSearch}
-                          onChange={(e) => setPlayerSearch(e.target.value)}
-                          allowClear
-                          style={{ width: 250 }}
-                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <div
+                      className="st-empty"
+                      style={{ borderColor: token.colorBorder, color: token.colorTextSecondary }}
+                    >
+                      <TeamOutlined style={{ fontSize: 36, color: "#C6A15B" }} />
+                      <div style={{ fontWeight: 700, fontSize: 15, color: token.colorText }}>No teams yet</div>
+                      <div style={{ maxWidth: 420 }}>
+                        {isAdmin
+                          ? "Create the squads first, then drag confirmed players into them."
+                          : "Teams will appear here once a coordinator sets them up."}
                       </div>
-                    }
-                    bordered={true}
-                    style={{
-                      marginTop: "16px",
-                      marginBottom: "10px",
-                    }}
-                  >
+                      {isAdmin && (
+                        <CreateTeamComponent
+                          tournamentId={tournamentId}
+                          existingTeams={[]}
+                          refetchSummary={refetchTournament}
+                        />
+                      )}
+                    </div>
+                  )}
+
+                  {/* Available player pool */}
+                  <div className="tb-pool">
+                    <div className="tb-pool__head">
+                      <div className="tb-pool__title">
+                        <UsergroupAddOutlined /> Available players
+                        <span className="tb-pool__count">{filteredPlayers.length}</span>
+                        {isAdmin && players.length > 0 && (
+                          <span className="tb-pool__hint">Drag onto a squad to add</span>
+                        )}
+                      </div>
+                      <Input
+                        placeholder="Search players..."
+                        prefix={<SearchOutlined />}
+                        value={playerSearch}
+                        onChange={(e) => setPlayerSearch(e.target.value)}
+                        allowClear
+                        style={{ width: 250, maxWidth: "100%" }}
+                      />
+                    </div>
                     <Droppable droppableId="players">
-                      {(provided) => (
+                      {(provided, snapshot) => (
                         <div
                           ref={provided.innerRef}
                           {...provided.droppableProps}
-                          style={{
-                            display: "grid",
-                            gridTemplateColumns:
-                              "repeat(auto-fill, minmax(250px, 1fr))",
-                            gap: "8px",
-                            maxHeight: "180px",
-                            overflowY: "auto",
-                            padding: "0 8px 0 0",
-                            minHeight: 0,
-                          }}
-                          className="team-player-container"
+                          className={`tb-pool__grid team-player-container${snapshot.isDraggingOver ? " is-over" : ""}`}
                         >
                           {filteredPlayers.length > 0 ? (
                             filteredPlayers.map((player, index) => (
@@ -346,16 +411,14 @@ function SingleTournament() {
                                 draggableId={player.playerId.toString()}
                                 index={index}
                               >
-                                {(provided) => (
+                                {(provided, dragSnapshot) => (
                                   <div
                                     ref={provided.innerRef}
                                     {...provided.draggableProps}
                                     {...provided.dragHandleProps}
+                                    className={`tb-player${dragSnapshot.isDragging ? " is-dragging" : ""}`}
                                     style={{
-                                      padding: "8px",
-                                      background: colorBgLayout,
-                                      borderRadius: "4px",
-                                      cursor: "grab",
+                                      ...(dragSnapshot.isDragging ? { borderColor: "#C6A15B" } : null),
                                       ...provided.draggableProps.style,
                                     }}
                                   >
@@ -365,15 +428,19 @@ function SingleTournament() {
                               </Draggable>
                             ))
                           ) : (
-                            <Text type="secondary">
-                              {playerSearch ? "No players match your search" : "No Player Found"}
-                            </Text>
+                            <div className="tb-pool__empty">
+                              {playerSearch
+                                ? "No players match your search"
+                                : hasTeams
+                                  ? "Everyone who confirmed is already in a squad."
+                                  : "No confirmed players yet."}
+                            </div>
                           )}
                           {provided.placeholder}
                         </div>
                       )}
                     </Droppable>
-                  </Card>
+                  </div>
                 </DragDropContext>
               </div>
             ),
@@ -382,7 +449,9 @@ function SingleTournament() {
             key: "fixtures",
             label: (
               <Tooltip title={!hasTeams ? "Please add teams in Team Building tab first" : ""}>
-                <span>Fixtures</span>
+                <span>
+                  <CalendarOutlined /> Fixtures
+                </span>
               </Tooltip>
             ),
             disabled: !hasTeams,
@@ -413,7 +482,7 @@ function SingleTournament() {
           },
         ]}
       />
-    </Space>
+    </div>
   );
 }
 

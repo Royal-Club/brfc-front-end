@@ -83,6 +83,11 @@ export interface TournamentSummeryResType {
             tournamentDate: string;
             venueName: string;
             activeStatus: boolean;
+            tournamentStatus?: string;
+            /** Players per side, keeper included. */
+            teamSize?: number;
+            auctionMode?: boolean;
+            votingLocked?: boolean;
             teams: [
                 {
                     teamId: number;

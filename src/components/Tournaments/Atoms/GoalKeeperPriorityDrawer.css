@@ -1,0 +1,593 @@
+/* Goalkeeper Priority Queue drawer. The header band reuses .club-hero from theme/clubUI.css;
+   everything below it takes the app theme through inline token colours. */
+
+.gkq-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.gkq-hero {
+    padding: 14px 18px;
+}
+
+/* Stat chips read as one line, number then label, to keep the band short. */
+.gkq-hero .club-hero__stats {
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.gkq-hero .club-stat {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 6px 12px;
+    border-radius: 10px;
+}
+
+.gkq-hero .club-stat__value {
+    font-size: 17px;
+}
+
+/* ── "Your spot" in the header: rank, status, button on one row ───── */
+.gkq-mine {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: rgba(198, 161, 91, 0.1);
+    border: 1px solid rgba(198, 161, 91, 0.45);
+}
+
+.gkq-mine__spot {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.gkq-mine__spot .club-hero__aside-label {
+    font-size: 9px;
+}
+
+.gkq-mine__rank {
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1;
+    color: #E2C275;
+    font-variant-numeric: tabular-nums;
+}
+
+.gkq-mine__info {
+    min-width: 0;
+}
+
+.gkq-mine__owed {
+    margin-top: 3px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.72);
+}
+
+/* ── Pills and badges ───────────────────────────────────────────────── */
+.gkq-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0 8px;
+    border: 1px solid;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+.gkq-pill__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.gkq-me {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    line-height: 17px;
+    text-transform: uppercase;
+    color: #0E1830;
+    background: linear-gradient(135deg, #D8BC84 0%, #C6A15B 100%);
+}
+
+.gkq-never {
+    display: inline-flex;
+    padding: 0 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    color: #8FB3FF;
+    background: rgba(143, 179, 255, 0.12);
+    border: 1px solid rgba(143, 179, 255, 0.35);
+}
+
+/* ── Ledger equation ────────────────────────────────────────────────── */
+.gkq-eq {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.gkq-eq__term {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 62px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    background: rgba(127, 127, 127, 0.1);
+    border: 1px solid rgba(127, 127, 127, 0.22);
+}
+
+.gkq-eq__value {
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.gkq-eq__label {
+    margin-top: 2px;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    opacity: 0.65;
+}
+
+.gkq-eq__op {
+    font-size: 15px;
+    font-weight: 700;
+    opacity: 0.5;
+}
+
+.gkq-eq__term--result.is-owed {
+    color: #C6A15B;
+    background: rgba(198, 161, 91, 0.12);
+    border-color: rgba(198, 161, 91, 0.45);
+}
+
+.gkq-eq__term--result.is-ahead {
+    background: rgba(127, 127, 127, 0.08);
+}
+
+/* ── Toolbar & explainer ────────────────────────────────────────────── */
+.gkq-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.gkq-toolbar .ant-btn-link {
+    margin-left: auto;
+}
+
+.gkq-explainer {
+    padding: 14px 16px;
+    border: 1px solid;
+    border-radius: 12px;
+}
+
+.gkq-explainer p {
+    margin: 0 0 10px;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.gkq-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.gkq-legend__item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+}
+
+/* ── Queue list ─────────────────────────────────────────────────────── */
+.gkq-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+/* Shared column template for the header and the rows */
+.gkq-head,
+.gkq-row__main {
+    display: grid;
+    grid-template-columns: 52px minmax(220px, 1.6fr) minmax(170px, 1.1fr) 76px 80px 120px 28px;
+    align-items: center;
+    column-gap: 12px;
+}
+
+.gkq-head {
+    padding: 0 14px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: -8px;
+}
+
+.gkq-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.gkq-group__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    padding: 4px 2px;
+}
+
+.gkq-row {
+    border: 1px solid;
+    border-radius: 12px;
+    overflow: hidden;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.gkq-row:hover {
+    border-color: rgba(198, 161, 91, 0.5) !important;
+}
+
+.gkq-row.is-open {
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
+.gkq-row.is-exempt .gkq-row__main {
+    opacity: 0.72;
+}
+
+.gkq-row__main {
+    padding: 10px 14px;
+    cursor: pointer;
+    outline: none;
+}
+
+.gkq-row__main:focus-visible {
+    box-shadow: inset 0 0 0 2px #C6A15B;
+    border-radius: 12px;
+}
+
+.gkq-cell {
+    min-width: 0;
+}
+
+.gkq-cell--player {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.gkq-cell--stat {
+    text-align: center;
+}
+
+.gkq-cell--last {
+    font-size: 12.5px;
+}
+
+.gkq-cell--chev {
+    text-align: right;
+}
+
+.gkq-chev {
+    font-size: 11px;
+    transition: transform 0.2s ease;
+}
+
+.gkq-row.is-open .gkq-chev {
+    transform: rotate(180deg);
+}
+
+.gkq-rank {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 6px;
+    border-radius: 10px;
+    border: 1px solid;
+    font-size: 15px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The three players next in goal: gold, silver and bronze. */
+.gkq-rank--medal {
+    box-shadow: 0 0 12px rgba(226, 194, 117, 0.3);
+}
+
+.gkq-name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    min-width: 0;
+}
+
+.gkq-ellipsis {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.gkq-sub {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    margin-top: 3px;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.gkq-num {
+    font-size: 15px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── Owed / ahead bar ───────────────────────────────────────────────── */
+.gkq-debt {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.gkq-debt__track {
+    position: relative;
+    flex: 1;
+    height: 8px;
+    border-radius: 4px;
+    background: rgba(127, 127, 127, 0.14);
+    overflow: hidden;
+}
+
+.gkq-debt__axis {
+    position: absolute;
+    left: 50%;
+    top: -2px;
+    bottom: -2px;
+    width: 1px;
+    background: rgba(127, 127, 127, 0.55);
+}
+
+.gkq-debt__fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gkq-debt__fill.is-owed {
+    background: linear-gradient(90deg, #C6A15B, #E2C275);
+    border-radius: 0 4px 4px 0;
+}
+
+.gkq-debt__fill.is-ahead {
+    background: rgba(135, 146, 168, 0.7);
+    border-radius: 4px 0 0 4px;
+}
+
+.gkq-debt__value {
+    min-width: 46px;
+    text-align: right;
+    font-size: 13.5px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.gkq-debt__value.is-owed {
+    color: #C6A15B;
+}
+
+.gkq-debt__value.is-ahead {
+    opacity: 0.55;
+}
+
+.gkq-debt--dim {
+    opacity: 0.5;
+}
+
+/* ── Expanded detail ────────────────────────────────────────────────── */
+.gkq-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 18px;
+    padding: 14px 16px 16px 78px;
+    border-top: 1px dashed;
+    animation: gkq-open 0.25s ease-out;
+}
+
+@keyframes gkq-open {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.gkq-detail__block {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.gkq-detail__title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.gkq-detail__count {
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    line-height: 16px;
+    background: rgba(127, 127, 127, 0.18);
+}
+
+.gkq-detail__note {
+    font-size: 12.5px;
+    line-height: 1.5;
+}
+
+.gkq-history {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.gkq-history__chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border: 1px solid;
+    border-radius: 999px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.gkq-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    font-size: 12.5px;
+}
+
+.gkq-facts .anticon {
+    margin-right: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gkq-detail {
+        animation: none;
+    }
+}
+
+/* ── Narrow screens: rows fold into two lines ───────────────────────── */
+@media (max-width: 767px) {
+    .gkq-hero {
+        padding: 12px 14px;
+    }
+
+    .gkq-mine {
+        width: 100%;
+    }
+
+    .gkq-mine .ant-btn {
+        margin-left: auto;
+    }
+
+    .gkq-toolbar .ant-btn-link {
+        margin-left: 0;
+    }
+
+    /* Keep the four-term equation on one line. */
+    .gkq-eq {
+        flex-wrap: nowrap;
+        gap: 4px;
+    }
+
+    .gkq-eq__term {
+        flex: 1;
+        min-width: 0;
+        padding: 5px 4px;
+    }
+
+    .gkq-eq__value {
+        font-size: 14px;
+    }
+
+    .gkq-eq__label {
+        font-size: 8.5px;
+        letter-spacing: 0.5px;
+        white-space: nowrap;
+    }
+
+    .gkq-row__main {
+        grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) 18px;
+        grid-template-areas:
+            "rank   player   player   player chev"
+            ".      owed     owed     owed   owed"
+            ".      served   attended last   last";
+        column-gap: 8px;
+        row-gap: 8px;
+        padding: 10px 12px;
+    }
+
+    .gkq-cell--rank { grid-area: rank; }
+    .gkq-cell--player { grid-area: player; }
+    .gkq-cell--chev { grid-area: chev; }
+    .gkq-cell--owed { grid-area: owed; }
+    .gkq-cell--served { grid-area: served; }
+    .gkq-cell--attended { grid-area: attended; }
+    .gkq-cell--last { grid-area: last; }
+
+    /* The three small stats share one line, each labelled since there is no header row. */
+    .gkq-cell--stat,
+    .gkq-cell--last {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 1px;
+        font-size: 12px;
+        text-align: left;
+    }
+
+    .gkq-cell--stat::before,
+    .gkq-cell--last::before {
+        content: attr(data-label);
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        text-transform: uppercase;
+        opacity: 0.55;
+    }
+
+    .gkq-num {
+        font-size: 13px;
+    }
+
+    .gkq-rank {
+        min-width: 30px;
+        height: 30px;
+        padding: 0 4px;
+        font-size: 13px;
+    }
+
+    .gkq-detail {
+        grid-template-columns: 1fr;
+        padding: 12px;
+    }
+}

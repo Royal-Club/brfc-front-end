@@ -2,7 +2,7 @@ import React, { useState, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Select, Typography, Space, Skeleton, Input, Grid, theme, Card,
-  Row, Col, Button, Segmented, Tag, Divider, Progress,
+  Row, Col, Button, Segmented, Tag,
   Modal, List,
 } from "antd";
 import useJoinTournament from "../../hooks/useJoinTournament";
@@ -12,17 +12,19 @@ import DebouncedInput from "./Atoms/DebouncedInput";
 import "./tournament.css";
 import {
   CheckCircleOutlined, CloseCircleOutlined, SearchOutlined,
-  ClockCircleOutlined, TeamOutlined, StarFilled, CalendarOutlined,
-  CheckCircleFilled, TrophyOutlined, MessageOutlined, LockOutlined,
+  TeamOutlined, StarFilled, MessageOutlined, LockOutlined,
+  ArrowLeftOutlined, UsergroupAddOutlined, EditOutlined,
 } from "@ant-design/icons";
-import { showBdLocalTime } from "./../../utils/utils";
 import { useSelector } from "react-redux";
 import { selectLoginInfo } from "../../state/slices/loginInfoSlice";
 import GoalKeeperPriorityDrawer from "./Atoms/GoalKeeperPriorityDrawer";
 import { toAbsolutePlayerPhotoUrl } from "../../utils/playerPhotoUtils";
-import { club, kicker, scoreNum } from "../../theme/clubTheme";
+import { club } from "../../theme/clubTheme";
 import useIsMobile from "../../hooks/useIsMobile";
 import { useGetMyTeamChatRoomQuery } from "../../state/features/teamChat/teamChatSlice";
+import { useGetTournamentSummaryQuery } from "../../state/features/tournaments/tournamentsSlice";
+import { MatchdayHero, ReplyPanel, SquadPanel } from "../CommonAtoms/MatchdayHero";
+import { formatDayPhrase, serverTime } from "../../utils/matchTime";
 
 const { Title, Text } = Typography;
 const { Option } = Select;
@@ -31,9 +33,6 @@ const { useBreakpoint } = Grid;
 type ParticipationFilter = "all" | "participating" | "not-participating" | "pending";
 type SortOption = "name" | "status" | "employeeId";
 interface TableRow extends TournamentPlayerInfoType { key: number; }
-
-const statusBorderColor = (s: boolean | null | undefined) =>
-  s === true ? "#52c41a" : s === false ? "#ff4d4f" : "#faad14";
 
 export default function JoinTournament() {
   const loginInfo    = useSelector(selectLoginInfo);
@@ -66,9 +65,10 @@ export default function JoinTournament() {
     loginInfo.roles.includes("ADMIN") || loginInfo.roles.includes("SUPERADMIN") ||
     loginInfo.roles.includes("COORDINATOR");
   const votingLocked  = Boolean(nextTournament?.votingLocked);
-  const kickoffPassed = nextTournament?.tournamentDate
-    ? new Date(nextTournament.tournamentDate).getTime() <= Date.now()
-    : false;
+  // Server dates are UTC without an offset; `new Date()` would read them as local time and close
+  // the answers hours before kick-off.
+  const kickoffAt     = serverTime(nextTournament?.tournamentDate);
+  const kickoffPassed = Number.isFinite(kickoffAt) && kickoffAt <= Date.now();
   const votingClosed  = (votingLocked || kickoffPassed) && !isTournamentManager;
   const lockContact   = nextTournament?.votingLockedByName || "a coordinator";
   const votingClosedReason = votingLocked
@@ -77,6 +77,11 @@ export default function JoinTournament() {
 
   // 204 when the caller is not on a team here, so `room` is simply null and the button stays hidden.
   const { data: teamChatRoom } = useGetMyTeamChatRoomQuery(tournamentId, { skip: !tournamentId });
+
+  // The participants list carries no venue or status; the tournament summary does. Not
+  // GET /tournaments/{id}: that one is admin-only and answers 302, which shows every visit as an error.
+  const { data: tournamentSummary } = useGetTournamentSummaryQuery({ tournamentId }, { skip: !tournamentId });
+  const tournamentInfo = tournamentSummary?.content?.[0];
 
   const { participatingPlayers, notParticipatingPlayers, pendingPlayers, filteredTableData } =
     useMemo(() => {
@@ -113,14 +118,6 @@ export default function JoinTournament() {
         filteredTableData:       sorted.map(p => ({ ...p, key: p.playerId })) as TableRow[],
       };
     }, [players, searchTerm, participationFilter, sortBy, loginInfo.userId]);
-
-  const myStatusColor = statusBorderColor(loggedInPlayer?.participationStatus);
-
-  // tint the "your status" strip slightly based on participation answer
-  const statusStripBg =
-    loggedInPlayer?.participationStatus === true  ? "rgba(82,196,26,0.06)"  :
-    loggedInPlayer?.participationStatus === false ? "rgba(255,77,79,0.06)"  :
-    "rgba(250,173,20,0.06)";
 
   // ── Stat-box modal helpers ──────────────────────────────────────────────
   const openStatusModal = (status: "in" | "out" | "pending") => {
@@ -161,163 +158,81 @@ export default function JoinTournament() {
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
 
-      {/* ── 1. Three cards in one row ─────────────────────────────────── */}
-      <Row gutter={[16, 16]} align="stretch">
+      {/* ── 0. Navigation bar ─────────────────────────────────────────── */}
+      <div className="jt-navbar">
+        <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate("/tournaments")}>
+          All tournaments
+        </Button>
+      </div>
 
-        {/* ── Card 1: Match Summary ── */}
-        <Col xs={24} md={12} lg={8}>
-          <Card className="jt-card jt-card--panel" style={{ height: "100%" }}
-            styles={{ body: { padding: "12px 18px" } }}>
-
-            {/* Matchday header: name + date */}
-            <div style={{ marginBottom: 10 }}>
-              <div style={{ ...kicker, color: club.gold, marginBottom: 2 }}>⚽ Matchday</div>
-              <Title level={4} style={{ margin: "0 0 2px", lineHeight: 1.15, color: club.textPrimary }}>
-                {nextTournament?.tournamentName}
-              </Title>
-              <Space size={5}>
-                <CalendarOutlined style={{ color: club.gold, fontSize: 12 }} />
-                <Text style={{ fontSize: 12, color: club.textMuted, ...scoreNum }}>
-                  {nextTournament?.tournamentDate && showBdLocalTime(nextTournament.tournamentDate)}
-                </Text>
-              </Space>
-            </div>
-
-            {/* Stat boxes */}
-            <Row gutter={[8, 8]}>
-              {([
-                { value: players.length,                 color: token.colorInfo,    label: "Total",   status: null      },
-                { value: participatingPlayers.length,    color: "#52c41a",          label: "In",      status: "in"      },
-                { value: notParticipatingPlayers.length, color: "#ff4d4f",          label: "Out",     status: "out"     },
-                { value: pendingPlayers.length,          color: "#faad14",          label: "Pending", status: "pending" },
-              ] as const).map(({ value, color, label, status }) => {
-                const clickable = status !== null;
-                return (
-                  <Col xs={12} sm={6} key={label}>
-                    <div
-                      style={{
-                        background: `${color}22`,
-                        border: `1px solid ${color}45`,
-                        borderRadius: 8,
-                        padding: "8px 4px",
-                        textAlign: "center",
-                        cursor: clickable ? "pointer" : "default",
-                        transition: "all 0.2s ease",
-                      }}
-                      onClick={clickable ? () => openStatusModal(status) : undefined}
-                      role={clickable ? "button" : undefined}
-                      tabIndex={clickable ? 0 : undefined}
-                      onKeyDown={clickable ? (e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          openStatusModal(status);
-                        }
-                      } : undefined}
-                    >
-                      <Text strong style={{ fontSize: 24, color, display: "block", lineHeight: 1.1, ...scoreNum }}>{value}</Text>
-                      <Text style={{ ...kicker, fontSize: 10, color, opacity: 0.95 }}>{label}</Text>
-                    </div>
-                  </Col>
-                );
-              })}
-            </Row>
-
-            {/* Participation progress */}
-            {players.length > 0 && (
-              <div style={{ marginTop: 12 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
-                  <Text style={{ ...kicker, fontSize: 10, color: club.goldSoft }}>Squad Filled</Text>
-                  <Text style={{ fontSize: 12, color: club.textPrimary, ...scoreNum }}>
-                    {participatingPlayers.length} / {players.length}
-                  </Text>
-                </div>
-                <Progress
-                  percent={Math.round((participatingPlayers.length / players.length) * 100)}
-                  strokeColor={{ from: club.pitch, to: "#43c46f" }}
-                  trailColor="rgba(255,255,255,0.08)"
-                  showInfo={false}
-                  size="small"
-                />
-              </div>
+      {/* ── 1. Matchday hero: when, who's coming, your answer, the page's tools ── */}
+      <MatchdayHero
+        tournamentDate={nextTournament?.tournamentDate}
+        title={nextTournament?.tournamentName}
+        venue={tournamentInfo?.venueName}
+        status={tournamentInfo?.tournamentStatus}
+        upcomingLabel="Upcoming matchday"
+        singleColumn={!loggedInPlayer}
+        flags={votingLocked ? <span className="mdc-flag"><LockOutlined /> Team list locked</span> : undefined}
+        actions={
+          <>
+            {/* The goalkeeper queue ranks only the players confirmed here, so it stays one click
+                from where people confirm. */}
+            <GoalKeeperPriorityDrawer tournamentId={tournamentId} />
+            {/* Only once the line-up is out and the tournament is still running. Showing a disabled
+                button the rest of the time would advertise a room that does not exist yet. */}
+            {teamChatRoom?.open && (
+              <Button icon={<MessageOutlined />} onClick={() => navigate(`/tournaments/team-chat/${tournamentId}`)}>
+                Team Chat
+              </Button>
             )}
+            <Button
+              className="mdc-action--primary"
+              icon={<UsergroupAddOutlined />}
+              onClick={() => navigate(`/tournaments/team-building/${tournamentId}`)}
+            >
+              Teams &amp; fixtures
+            </Button>
+          </>
+        }
+      >
+        <SquadPanel
+          confirmed={participatingPlayers.length}
+          pending={pendingPlayers.length}
+          notJoining={notParticipatingPlayers.length}
+          total={players.length}
+          onOpen={key => openStatusModal(key === "confirmed" ? "in" : key === "not-joining" ? "out" : "pending")}
+        />
 
-          </Card>
-        </Col>
-
-        {/* ── Card 2: Your Response (main action card) ── */}
-        {loggedInPlayer ? (
-          <Col xs={24} md={12} lg={8}>
-            <Card className="jt-card jt-card--panel jt-card--primary" style={{ height: "100%" }}
-              styles={{ body: { padding: "12px 18px" } }}>
-
-              {/* Identity row */}
-              <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
-                <PlayerAvatar
-                  size={46}
-                  src={toAbsolutePlayerPhotoUrl(loggedInPlayer.photoUrl)}
-                  name={loggedInPlayer.playerName}
-                  style={{ backgroundColor: loggedInPlayer.photoUrl ? undefined : token.colorPrimary, flexShrink: 0, border: `2px solid ${club.gold}` }}
-                />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 5, minWidth: 0 }}>
-                    <Text
-                      strong
-                      style={{ fontSize: 15, color: club.textPrimary, flex: 1, minWidth: 0 }}
-                      ellipsis={{ tooltip: loggedInPlayer.playerName }}
-                    >
-                      {loggedInPlayer.playerName}
-                    </Text>
-                    <StarFilled style={{ color: club.gold, fontSize: 12, flexShrink: 0 }} />
-                  </div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 2 }}>
-                    <Text style={{ fontSize: 12, color: club.textMuted, ...scoreNum }}>ID: {loggedInPlayer.employeeId}</Text>
-                    {loggedInPlayer.participationStatus === true  && <Tag color="success"  style={{ margin: 0, fontSize: 11 }}>Confirmed</Tag>}
-                    {loggedInPlayer.participationStatus === false && <Tag color="error"    style={{ margin: 0, fontSize: 11 }}>Declined</Tag>}
-                    {loggedInPlayer.participationStatus === null  && <Tag color="warning"  style={{ margin: 0, fontSize: 11 }}>Pending</Tag>}
-                  </div>
-                </div>
-              </div>
-
-              <Divider style={{ margin: "6px 0", borderColor: club.panelBorder }} />
-
-              {/* Participation question */}
-              <Text style={{ ...kicker, display: "block", fontSize: 10, color: club.goldSoft, marginBottom: 8 }}>
-                Are you participating?
-              </Text>
-
-              <Row gutter={10} style={{ marginBottom: 8 }}>
-                <Col span={12}>
-                  <Button block size="large"
-                    icon={<CheckCircleOutlined />}
-                    onClick={() => handleUpdate(loggedInPlayer.playerId, editedComments[loggedInPlayer.playerId] ?? loggedInPlayer.comments ?? "", true)}
-                    disabled={isUpdating || votingClosed}
-                    style={loggedInPlayer.participationStatus === true
-                      ? { background: club.pitch, borderColor: club.pitch, color: "#fff", fontWeight: 600, boxShadow: "0 2px 8px rgba(0,0,0,0.25)" }
-                      : { background: "rgba(255,255,255,0.03)", borderColor: `${club.pitch}55`, color: club.pitch, fontWeight: 500 }
-                    }
-                  >
-                    Yes, I'm in
-                  </Button>
-                </Col>
-                <Col span={12}>
-                  <Button block size="large"
-                    icon={<CloseCircleOutlined />}
-                    onClick={() => handleUpdate(loggedInPlayer.playerId, editedComments[loggedInPlayer.playerId] ?? loggedInPlayer.comments ?? "", false)}
-                    disabled={isUpdating || votingClosed}
-                    style={loggedInPlayer.participationStatus === false
-                      ? { background: "#ff4d4f", borderColor: "#ff4d4f", color: "#fff", fontWeight: 600, boxShadow: "0 2px 8px rgba(0,0,0,0.25)" }
-                      : { background: "rgba(255,255,255,0.03)", borderColor: "rgba(255,255,255,0.18)", color: club.textMuted, fontWeight: 500 }
-                    }
-                  >
-                    Can't make it
-                  </Button>
-                </Col>
-              </Row>
-
-              {/* Comment full-width below */}
+        {/* Your answer */}
+        {loggedInPlayer && (
+          <ReplyPanel
+            answer={loggedInPlayer.participationStatus}
+            dayPhrase={formatDayPhrase(nextTournament?.tournamentDate)}
+            busy={isUpdating}
+            closedReason={votingClosed ? votingClosedReason : undefined}
+            choices={([
+              { value: true, label: "Yes, I'm in", icon: <CheckCircleOutlined />, color: "#43C46F" },
+              { value: false, label: "Can't make it", icon: <CloseCircleOutlined />, color: "#FF6B6B" },
+            ] as const).map(opt => ({
+              key: String(opt.value),
+              label: opt.label,
+              icon: opt.icon,
+              color: opt.color,
+              active: loggedInPlayer.participationStatus === opt.value,
+              onSelect: () => handleUpdate(
+                loggedInPlayer.playerId,
+                editedComments[loggedInPlayer.playerId] ?? loggedInPlayer.comments ?? "",
+                opt.value,
+              ),
+            }))}
+          >
+            <div className="mdc-note">
+              <EditOutlined />
               <DebouncedInput
+                className="mdc-comment"
                 isDisabled={votingClosed}
-                placeholder="Leave a comment (optional)..."
+                placeholder="Add a note for the organisers (optional)"
                 debounceDuration={1000}
                 onChange={value => {
                   setEditedComments(prev => ({ ...prev, [loggedInPlayer.playerId]: value }));
@@ -325,94 +240,10 @@ export default function JoinTournament() {
                 }}
                 value={editedComments[loggedInPlayer.playerId] ?? loggedInPlayer.comments ?? ""}
               />
-
-              {votingClosed && (
-                <Text style={{ fontSize: 11, color: club.textMuted, display: "flex", alignItems: "center", gap: 5, marginTop: 8 }}>
-                  <LockOutlined style={{ color: club.gold }} />
-                  {votingClosedReason}
-                </Text>
-              )}
-
-            </Card>
-          </Col>
-        ) : (
-          // Reserve the column even when no logged-in player
-          <Col xs={0} lg={8} />
+            </div>
+          </ReplyPanel>
         )}
-
-        {/* ── Card 3: Your Team ── */}
-        <Col xs={24} md={12} lg={8}>
-          <Card className="jt-card jt-card--panel jt-team-card" style={{ height: "100%" }}
-            styles={{ body: { padding: "12px 18px", height: "100%", display: "flex", flexDirection: "column" } }}>
-
-            {/* Header row: title + compact status badge */}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-              <Space size={6} align="center">
-                <TrophyOutlined style={{ fontSize: 15, color: club.gold }} />
-                <Text style={{ ...kicker, fontSize: 11, color: club.goldSoft }}>Your Team</Text>
-              </Space>
-              {loggedInPlayer?.participationStatus === true && (
-                <span className="jt-status-badge jt-status-badge--success">
-                  <CheckCircleFilled /> Attending
-                </span>
-              )}
-              {loggedInPlayer?.participationStatus === false && (
-                <span className="jt-status-badge jt-status-badge--error">
-                  <CloseCircleOutlined /> Not Attending
-                </span>
-              )}
-              {(loggedInPlayer?.participationStatus === null || !loggedInPlayer) && (
-                <span className="jt-status-badge jt-status-badge--warning">
-                  <ClockCircleOutlined /> Pending
-                </span>
-              )}
-            </div>
-
-            {/* Main focus: the goalkeeper priority queue. Ranks only the players confirmed for
-                this tournament, so it belongs on the page where people confirm. */}
-            <div className="jt-team-focus">
-              <GoalKeeperPriorityDrawer
-                tournamentId={tournamentId}
-                triggerClassName="jt-team-focus-trigger"
-              />
-              <Text className="jt-team-helper" style={{ color: club.textMuted }}>
-                {loggedInPlayer?.participationStatus === true
-                  ? "You're confirmed — see who's due to keep goal this week."
-                  : loggedInPlayer?.participationStatus === false
-                  ? "You are currently marked as unavailable for this match."
-                  : "Awaiting your response — let us know if you're in."}
-              </Text>
-            </div>
-
-            <Button icon={<TeamOutlined />} block
-              style={{
-                marginTop: 10,
-                height: 38,
-                fontWeight: 700,
-                letterSpacing: 0.3,
-                background: `linear-gradient(135deg, ${club.goldSoft} 0%, ${club.gold} 100%)`,
-                border: "none",
-                color: club.navyDeep,
-                boxShadow: "0 2px 10px rgba(198, 161, 91, 0.35)",
-              }}
-              onClick={() => navigate(`/tournaments/team-building/${tournamentId}`)}>
-              View Team
-            </Button>
-
-            {/* Only once the line-up is out and the tournament is still running. Showing a disabled
-                button the rest of the time would advertise a room that does not exist yet. */}
-            {teamChatRoom?.open && (
-              <Button icon={<MessageOutlined />} block
-                style={{ marginTop: 8, height: 38, fontWeight: 600 }}
-                onClick={() => navigate(`/tournaments/team-chat/${tournamentId}`)}>
-                Team Chat
-              </Button>
-            )}
-
-          </Card>
-        </Col>
-
-      </Row>
+      </MatchdayHero>
 
       {/* ── 3. Participants Table ────────────────────────────────────── */}
       <Card styles={{ body: { padding: "16px 20px 24px" } }}>

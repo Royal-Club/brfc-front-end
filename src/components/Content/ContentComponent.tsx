@@ -113,7 +113,8 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
     } = theme.useToken();
     const loginInfo = useSelector(selectLoginInfo);
     const [isModalVisible, setIsModalVisible] = useState(false);
-    const [isMobile, setIsMobile] = useState(false);
+    // Read up front so a phone never renders a frame without its menu bar.
+    const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
     const [goalkeepingHistoryDrawerVisible, setGoalkeepingHistoryDrawerVisible] = useState(false);
 
     const { user, logout } = useAuthHook();
@@ -178,6 +179,13 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
 
     const isOnStatisticsPage = location.pathname === "/player-statistics";
     const isOnDashboard = location.pathname === "/" || location.pathname === "/dashboard";
+    const isOnTournamentList = location.pathname === "/tournaments";
+    const isOnTeamBuilding = location.pathname.startsWith("/tournaments/team-building/");
+    // These pages open straight onto their own full-width header. Profile and logout stay in the
+    // sidebar footer, and the sidebar has its own collapse button. Phones keep the bar, because its
+    // button is the only way to open the menu there.
+    const headerHiddenHere = (isOnDashboard || isOnTournamentList || isOnTeamBuilding) && !isMobile;
+    const showHeader = Boolean(user?.token) && !headerHiddenHere;
 
     const items: MenuProps['items'] = [
         {
@@ -312,7 +320,7 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
                 marginLeft: isMobile ? 0 : 0,
                 minHeight: '100vh'
             }}>
-                {user?.token && (
+                {showHeader && (
                     <Header
                         style={{
                             padding: 0,
@@ -441,7 +449,7 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
                 <Content
                     className="slimScroll"
                     style={{
-                        height: 'calc(100vh - 64px)',
+                        height: user?.token && headerHiddenHere ? '100vh' : 'calc(100vh - 64px)',
                         overflow: 'auto',
                     }}
                 >

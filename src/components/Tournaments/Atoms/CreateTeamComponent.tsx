@@ -1,5 +1,6 @@
 import React from "react";
 import { Button, message } from "antd";
+import { PlusOutlined } from "@ant-design/icons";
 import { useCreateTournamentTeamMutation } from "../../../state/features/tournaments/tournamentTeamSlice";
 import { normalizeErrorMessage } from "../../../utils/normalizeErrorMessage";
 
@@ -36,15 +37,17 @@ export default function CreateTeamComponent({
 
     return (
         <Button
+            type="primary"
+            icon={<PlusOutlined />}
             onClick={handleCreateTeam}
-            disabled={isCreating}
+            loading={isCreating}
             style={{
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
             }}
         >
-            + Add Team
+            Add Team
         </Button>
     );
 }

@@ -5,6 +5,8 @@ import {
     EyeOutlined,
     FireOutlined,
     LogoutOutlined,
+    MenuFoldOutlined,
+    MenuUnfoldOutlined,
     PieChartOutlined,
     ProjectOutlined,
     RadarChartOutlined,
@@ -91,7 +93,7 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
   const userImage = useSelector(selectUserImage);
   const { logout } = useAuthHook();
   const {
-    token: { colorBorderSecondary, colorFillTertiary },
+    token: { colorBorderSecondary, colorFillTertiary, colorTextSecondary },
   } = theme.useToken();
 
   // Root path renders the Dashboard, so highlight the Dashboard item there.
@@ -375,6 +377,33 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
               />
             </Tooltip>
           </div>
+
+          {/* The top bar's menu button is missing on pages that hide that bar, so the sidebar
+              carries its own. Phones close the drawer by tapping outside it instead. */}
+          {!isMobile && (
+            <Tooltip title={collapsed ? "Expand menu" : ""} placement="right">
+              <Button
+                type="text"
+                block
+                icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+                onClick={() => onToggleCollapse(!collapsed)}
+                aria-label={collapsed ? "Expand menu" : "Collapse menu"}
+                aria-expanded={!collapsed}
+                style={{
+                  flexShrink: 0,
+                  height: 40,
+                  borderRadius: 0,
+                  borderTop: `1px solid ${colorBorderSecondary}`,
+                  justifyContent: collapsed ? "center" : "flex-start",
+                  padding: collapsed ? 0 : "0 20px",
+                  fontSize: 13,
+                  color: colorTextSecondary,
+                }}
+              >
+                {!collapsed && "Collapse menu"}
+              </Button>
+            </Tooltip>
+          )}
         </div>
       </Sider>
     </>

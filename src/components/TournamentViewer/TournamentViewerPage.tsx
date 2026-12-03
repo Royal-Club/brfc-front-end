@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Empty, Grid, Layout, Select, Space, Tabs, Typography } from "antd";
+import { Button, Empty, Grid, Layout, Select, Space, Spin, Tabs, Typography } from "antd";
+import { Link } from "react-router-dom";
 import {
   BarChartOutlined,
   BookOutlined,
@@ -424,18 +425,48 @@ export default function TournamentViewerPage({
           </div>
         ) : (
           <div className={styles.emptyStateWrap}>
-            <Empty
-              image={<TrophyOutlined className={styles.emptyIcon} />}
-              imageStyle={{ height: 64 }}
-              description={
-                <span>
-                  <Text type="secondary" className={styles.emptyDescription}>
-                    Select a tournament from the dropdown to view fixtures,
-                    results, standings and stats
-                  </Text>
-                </span>
-              }
-            />
+            {tournamentsLoading ? (
+              <Spin size="large" tip="Loading tournaments…">
+                <div style={{ width: 240, height: 80 }} />
+              </Spin>
+            ) : (
+              <Empty
+                image={<TrophyOutlined className={styles.emptyIcon} />}
+                styles={{ image: { height: 64 } }}
+                description={
+                  <span>
+                    <Text strong style={{ display: "block", fontSize: 16, marginBottom: 4 }}>
+                      No tournaments to show yet
+                    </Text>
+                    <Text type="secondary" className={styles.emptyDescription}>
+                      {isLoggedIn
+                        ? "Fixtures, results, standings and stats appear here once a tournament is scheduled."
+                        : "Sign in to RSVP for the next matchday, see your team and follow the club's tournaments."}
+                    </Text>
+                  </span>
+                }
+              >
+                {!isLoggedIn && (
+                  <Link to="/login">
+                    <Button
+                      size="large"
+                      icon={<LoginOutlined />}
+                      style={{
+                        // The signed-out shell has no club theme of its own, so the brand gold is
+                        // stated here rather than inheriting antd's default blue primary.
+                        background: "linear-gradient(135deg, #D8BC84 0%, #C6A15B 100%)",
+                        border: "none",
+                        color: "#0E1830",
+                        fontWeight: 700,
+                        boxShadow: "0 2px 10px rgba(198, 161, 91, 0.35)",
+                      }}
+                    >
+                      Sign in
+                    </Button>
+                  </Link>
+                )}
+              </Empty>
+            )}
           </div>
         )}
       </Content>

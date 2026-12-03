@@ -1,8 +1,5 @@
 import React, { useEffect, useState, useMemo } from "react";
-import {
-  Skeleton, Alert, Typography, Space, Card,
-  Row, Col, Pagination, Input, Segmented, Button,
-} from "antd";
+import { Skeleton, Alert, Button, Row, Col, Pagination, Input, Select, Tooltip } from "antd";
 import { useGetTournamentsQuery } from "../../state/features/tournaments/tournamentsSlice";
 import { IoTournamentSingleSummaryType } from "../../state/features/tournaments/tournamentTypes";
 import TournamentsActionDropdown from "./Atoms/TournamentsActionDropdown";
@@ -10,49 +7,173 @@ import { useNavigate } from "react-router-dom";
 import CreateTournament from "./Atoms/CreateTournamentModal";
 import { useSelector } from "react-redux";
 import { selectLoginInfo } from "../../state/slices/loginInfoSlice";
-import { showBdLocalTime } from "../../utils/utils";
-import { CalendarOutlined, EnvironmentOutlined, SearchOutlined, ThunderboltOutlined, TrophyOutlined } from "@ant-design/icons";
+import {
+  ArrowRightOutlined,
+  ClockCircleOutlined,
+  EnvironmentOutlined,
+  ReloadOutlined,
+  SearchOutlined,
+  SortAscendingOutlined,
+  ThunderboltOutlined,
+  TrophyOutlined,
+} from "@ant-design/icons";
 import { canManageTournaments } from "../../utils/roleUtils";
-import { club, scoreNum } from "../../theme/clubTheme";
+import { HeroStat, LiveCountdown, PageHero, StatusPill, getStatusStyle } from "../CommonAtoms/ClubUI";
+import { formatRelativeDay, getMatchDateParts, serverTime } from "../../utils/matchTime";
 import "./tournament.css";
 
-const { Title, Text } = Typography;
+type StatusFilter = "ALL" | "UPCOMING" | "ONGOING" | "CONCLUDED";
 
-// Status palette drawn from the club identity so cards read as one matchday product.
-// Upcoming = gold (the next fixture to highlight), Ongoing = pitch green, Concluded = muted.
-const STATUS_CONFIG: Record<string, { color: string; label: string }> = {
-  UPCOMING:  { color: club.gold,  label: "Upcoming"  },
-  ONGOING:   { color: club.pitch, label: "Ongoing"   },
-  CONCLUDED: { color: "#8792A8",  label: "Concluded" },
-  COMPLETED: { color: "#8792A8",  label: "Concluded" },
+const statusGroup = (status?: string): StatusFilter | "OTHER" => {
+  const s = (status || "").toUpperCase();
+  if (s === "UPCOMING") return "UPCOMING";
+  if (s === "ONGOING" || s === "ACTIVE") return "ONGOING";
+  if (s === "CONCLUDED" || s === "COMPLETED") return "CONCLUDED";
+  return "OTHER";
 };
 
-const getStatusConfig = (status?: string) =>
-  (status && STATUS_CONFIG[status]) || { color: "#8792A8", label: status || "Unknown" };
+const FILTERS: { key: StatusFilter; label: string; color?: string }[] = [
+  { key: "ALL", label: "All" },
+  { key: "UPCOMING", label: "Upcoming", color: "#C6A15B" },
+  { key: "ONGOING", label: "Live", color: "#43C46F" },
+  { key: "CONCLUDED", label: "Concluded", color: "#8792A8" },
+];
+
+// ─── Card ────────────────────────────────────────────────────────────────────
+
+interface TournamentCardProps {
+  t: IoTournamentSingleSummaryType;
+  onOpen: () => void;
+  onAuction: () => void;
+  onMenuClick: (e: any, record: IoTournamentSingleSummaryType) => void;
+  index: number;
+}
+
+const TournamentCard: React.FC<TournamentCardProps> = ({ t, onOpen, onAuction, onMenuClick, index }) => {
+  const inactive = !t.activeStatus;
+  const openable = !inactive && Boolean(t.tournamentDate);
+  const status = getStatusStyle(t.tournamentStatus);
+  const date = getMatchDateParts(t.tournamentDate);
+  const group = statusGroup(t.tournamentStatus);
+  const relative = formatRelativeDay(t.tournamentDate);
+
+  return (
+    <div
+      className={`tg-card club-rise${openable ? " tg-card--link" : ""}${inactive ? " tg-card--inactive" : ""}`}
+      style={{ animationDelay: `${Math.min(index, 11) * 35}ms`, ["--tg-accent" as any]: inactive ? "#555b66" : status.color }}
+      role={openable ? "link" : undefined}
+      tabIndex={openable ? 0 : undefined}
+      aria-label={openable ? `Open ${t.name}` : undefined}
+      onClick={() => openable && onOpen()}
+      onKeyDown={(e) => {
+        if (openable && (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+    >
+      <div className="tg-card__accent" />
+
+      <div className="tg-card__body">
+        {/* Row 1: status + menu */}
+        <div className="tg-card__top">
+          <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+            <StatusPill status={t.tournamentStatus} />
+            {t.auctionMode && (
+              <span className="tg-chip">
+                <ThunderboltOutlined /> Auction
+              </span>
+            )}
+            {inactive && <span className="tg-chip">Inactive</span>}
+          </div>
+          {t.tournamentDate && (
+            // Clicks inside the menu (and the modals it opens, which bubble through the portal)
+            // must not also open the tournament.
+            <div className="tg-card__menu" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+              <TournamentsActionDropdown record={t} onMenuClick={onMenuClick} tournamentId={t.id} />
+            </div>
+          )}
+        </div>
+
+        {/* Row 2: date tile + name/details */}
+        <div className="tg-card__main">
+          <div className="tg-date" aria-hidden={!date}>
+            <span className="tg-date__month">{date?.month ?? "—"}</span>
+            <span className="tg-date__day">{date?.day ?? "--"}</span>
+            <span className="tg-date__weekday">{date?.weekday ?? ""}</span>
+          </div>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div className="tg-card__name" title={t.name}>
+              {t.name}
+            </div>
+            <div className="tg-card__meta">
+              <span>
+                <ClockCircleOutlined />
+                {date ? `${date.time} · ${date.year}` : "Date not set"}
+              </span>
+              <span title={t.venueName}>
+                <EnvironmentOutlined />
+                <span className="tg-ellipsis">{t.venueName || "Venue not set"}</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Row 3: footer */}
+        <div className="tg-card__footer">
+          <span className={`tg-when tg-when--${group.toLowerCase()}`}>
+            {group === "ONGOING" ? "Happening now" : relative || "—"}
+          </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            {t.auctionMode && !inactive && (
+              <Button
+                size="small"
+                icon={<ThunderboltOutlined />}
+                className="tg-auction-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAuction();
+                }}
+              >
+                Auction
+              </Button>
+            )}
+            {openable && (
+              <span className="tg-open">
+                Open <ArrowRightOutlined />
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ─── Page ────────────────────────────────────────────────────────────────────
 
 const TournamentsPage: React.FC = () => {
   const loginInfo = useSelector(selectLoginInfo);
   const canManage = canManageTournaments(loginInfo.roles);
 
-  const [currentPage, setCurrentPage]   = useState(1);
-  const [pageSize, setPageSize]         = useState(12);
-  const [statusFilter, setStatusFilter] = useState<string>("ALL");
-  const [searchText, setSearchText]     = useState("");
-  const [sorter, setSorter] = useState<{ sortedBy: string; sortDirection: "ASC" | "DESC" }>({
-    sortedBy: "tournamentDate",
-    sortDirection: "DESC",
-  });
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(24);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [searchText, setSearchText] = useState("");
+  const [sortDirection, setSortDirection] = useState<"ASC" | "DESC">("DESC");
 
   const navigate = useNavigate();
 
-  const { data: tournamentSummaries, isLoading, isError, refetch } = useGetTournamentsQuery({
+  const { data: tournamentSummaries, isLoading, isFetching, isError, refetch } = useGetTournamentsQuery({
     offSet: currentPage - 1,
     pageSize,
-    sortedBy: sorter.sortedBy,
-    sortDirection: sorter.sortDirection,
+    sortedBy: "tournamentDate",
+    sortDirection,
   });
 
-  useEffect(() => { refetch(); }, [currentPage, pageSize, sorter, refetch]);
+  useEffect(() => { refetch(); }, [currentPage, pageSize, sortDirection, refetch]);
+
+  const openTournament = (id: number) => navigate(`/tournaments/join-tournament/${id}`);
 
   const handleMenuClick = (e: any, record: IoTournamentSingleSummaryType) => {
     if (e.key === "join") {
@@ -68,226 +189,196 @@ const TournamentsPage: React.FC = () => {
     }
   };
 
+  const all = useMemo(() => tournamentSummaries?.content?.tournaments ?? [], [tournamentSummaries]);
+
+  const counts = useMemo(() => {
+    const c: Record<StatusFilter, number> = { ALL: all.length, UPCOMING: 0, ONGOING: 0, CONCLUDED: 0 };
+    all.forEach((t) => {
+      const g = statusGroup(t.tournamentStatus);
+      if (g !== "OTHER" && g !== "ALL") c[g] += 1;
+    });
+    return c;
+  }, [all]);
+
   const filteredTournaments = useMemo(() => {
-    const all = tournamentSummaries?.content?.tournaments ?? [];
+    const q = searchText.trim().toLowerCase();
     return all.filter((t) => {
-      const matchStatus =
-        statusFilter === "ALL" ||
-        t.tournamentStatus === statusFilter ||
-        (statusFilter === "CONCLUDED" && (t.tournamentStatus === "CONCLUDED" || t.tournamentStatus === "COMPLETED"));
-      const matchSearch = !searchText || t.name.toLowerCase().includes(searchText.toLowerCase());
+      const matchStatus = statusFilter === "ALL" || statusGroup(t.tournamentStatus) === statusFilter;
+      const matchSearch =
+        !q || t.name.toLowerCase().includes(q) || (t.venueName || "").toLowerCase().includes(q);
       return matchStatus && matchSearch;
     });
-  }, [tournamentSummaries, statusFilter, searchText]);
+  }, [all, statusFilter, searchText]);
 
-  const segmentedOptions = useMemo(() => {
-    const all = tournamentSummaries?.content?.tournaments ?? [];
-    const opts: { label: string; value: string }[] = [{ label: "All", value: "ALL" }];
-    if (all.some(t => t.tournamentStatus === "UPCOMING"))  opts.push({ label: "Upcoming",  value: "UPCOMING"  });
-    if (all.some(t => t.tournamentStatus === "ONGOING"))   opts.push({ label: "Ongoing",   value: "ONGOING"   });
-    if (all.some(t => t.tournamentStatus === "CONCLUDED" || t.tournamentStatus === "COMPLETED")) opts.push({ label: "Concluded", value: "CONCLUDED" });
-    return opts;
-  }, [tournamentSummaries]);
+  // The soonest active tournament still to kick off, for the hero spotlight.
+  const nextUp = useMemo(() => {
+    const now = Date.now();
+    return all
+      .filter((t) => t.activeStatus && statusGroup(t.tournamentStatus) === "UPCOMING" && serverTime(t.tournamentDate) > now)
+      .sort((a, b) => serverTime(a.tournamentDate) - serverTime(b.tournamentDate))[0];
+  }, [all]);
 
-  // ─── Loading ──────────────────────────────────────────────────────────────
-  if (isLoading) {
-    return (
-      <Space direction="vertical" size="large" style={{ width: "100%" }}>
-        <Space style={{ width: "100%", justifyContent: "space-between", padding: "12px 0", display: "flex" }}>
-          <Skeleton.Input active style={{ width: 150, height: 32 }} />
-          {canManage && <Skeleton.Button active style={{ width: 120, height: 32 }} />}
-        </Space>
-        <Row gutter={[16, 16]}>
-          {Array.from({ length: 9 }).map((_, i) => (
-            <Col key={i} xs={24} sm={12} xl={8}>
-              <Card><Skeleton active paragraph={{ rows: 3 }} /></Card>
-            </Col>
-          ))}
-        </Row>
-      </Space>
-    );
-  }
+  const totalCount = tournamentSummaries?.content?.totalCount ?? 0;
 
-  // ─── Error ────────────────────────────────────────────────────────────────
-  if (isError || !tournamentSummaries) {
-    return <Alert message="Error" description="Failed to load tournaments." type="error" showIcon />;
-  }
-
-  // ─── Main ─────────────────────────────────────────────────────────────────
-  return (
-    <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-
-      {/* Page header */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap", padding: "8px 0 4px" }}>
-        <Title style={{ margin: 0, lineHeight: 1.1 }}>Tournaments</Title>
-        {canManage && <CreateTournament />}
-      </div>
-
-      {/* Gold divider under the header */}
-      <div style={{ height: 2, background: `linear-gradient(90deg, ${club.gold} 0%, rgba(198,161,91,0) 60%)`, borderRadius: 2 }} />
-
-
-      {/* Compact filter bar + search */}
-      <Row gutter={[12, 12]} align="middle">
-        <Col xs={24} md={16}>
-          <Segmented
-            value={segmentedOptions.some(o => o.value === statusFilter) ? statusFilter : "ALL"}
-            onChange={(v) => { setStatusFilter(v as string); setCurrentPage(1); }}
-            options={segmentedOptions}
-          />
-        </Col>
-        <Col xs={24} md={8}>
+  // ─── Hero ─────────────────────────────────────────────────────────────────
+  // Two rows: the title with the next kick-off, then the status filters beside search and actions.
+  const hero = (
+    <PageHero
+      className="tg-hero"
+      icon={<TrophyOutlined />}
+      title="Tournaments"
+      subtitle={isLoading ? "Loading…" : `${totalCount} tournament${totalCount === 1 ? "" : "s"} on record`}
+      aside={
+        nextUp ? (
+          <div className="tg-nextup">
+            <div className="tg-nextup__text">
+              <div className="club-hero__aside-label">Next kick-off</div>
+              <div className="tg-nextup__name" title={nextUp.name}>
+                {nextUp.name}
+              </div>
+            </div>
+            <LiveCountdown compact target={serverTime(nextUp.tournamentDate)} />
+            <Button type="primary" size="small" onClick={() => openTournament(nextUp.id)}>
+              RSVP now <ArrowRightOutlined />
+            </Button>
+          </div>
+        ) : undefined
+      }
+      toolbar={
+        !isLoading && !isError
+          ? FILTERS.map((f) => (
+              <HeroStat
+                key={f.key}
+                label={f.label}
+                value={counts[f.key]}
+                color={f.color}
+                active={statusFilter === f.key}
+                title={f.key === "ALL" ? "Show every tournament on this page" : `Show ${f.label.toLowerCase()} tournaments on this page`}
+                onClick={() => setStatusFilter(f.key)}
+              />
+            ))
+          : undefined
+      }
+      actions={
+        <>
           <Input
-            placeholder="Search tournaments..."
+            className="tg-search"
+            placeholder="Search by name or venue…"
             prefix={<SearchOutlined />}
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             allowClear
           />
-        </Col>
-      </Row>
+          <Select
+            className="tg-sort"
+            value={sortDirection}
+            onChange={(v) => { setSortDirection(v); setCurrentPage(1); }}
+            suffixIcon={<SortAscendingOutlined />}
+            options={[
+              { value: "DESC", label: "Newest first" },
+              { value: "ASC", label: "Oldest first" },
+            ]}
+          />
+          <Tooltip title="Refresh">
+            <Button
+              aria-label="Refresh"
+              icon={<ReloadOutlined spin={isFetching && !isLoading} />}
+              onClick={() => refetch()}
+            />
+          </Tooltip>
+          {canManage && <CreateTournament />}
+        </>
+      }
+    />
+  );
 
-      {/* Card grid */}
-      <div style={{ minHeight: "calc(100vh - 280px)" }}>
-      {filteredTournaments.length === 0 ? (
-        <Card
-          style={{
-            textAlign: "center",
-            padding: "48px 0",
-            background: club.panel,
-            border: `1px solid ${club.panelBorder}`,
-            borderRadius: 14,
-          }}
-        >
-          <TrophyOutlined style={{ fontSize: 48, color: club.gold, opacity: 0.45, display: "block", marginBottom: 12 }} />
-          <Text style={{ color: club.textMuted }}>No tournaments found.</Text>
-        </Card>
-      ) : (
-        <Row gutter={[16, 16]}>
-          {filteredTournaments.map((t) => {
-            const conf      = getStatusConfig(t.tournamentStatus);
-            const inactive  = !t.activeStatus;
-
-            return (
-              <Col key={t.id} xs={24} sm={12} xl={8}>
-                <Card
-                  className={`tournament-grid-card${!inactive ? " tournament-grid-card--active" : ""}`}
-                  styles={{ body: { padding: 0 } }}
-                  style={{
-                    background: club.panel,
-                    border: `1px solid ${club.panelBorder}`,
-                    borderRadius: 14,
-                    overflow: "hidden",
-                    opacity: inactive ? 0.5 : 1,
-                    height: "100%",
-                    cursor: !inactive ? "pointer" : "default",
-                  }}
-                  onClick={() => {
-                    if (!inactive && t.tournamentDate) {
-                      navigate(`/tournaments/join-tournament/${t.id}`);
-                    }
-                  }}
-                >
-                  {/* Status accent strip */}
-                  <div style={{ height: 3, background: inactive ? "#555" : conf.color }} />
-
-                  <div style={{ padding: 16 }}>
-                    {/* Row 1: status badge + action menu */}
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                      <span
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 6,
-                          fontSize: 11,
-                          fontWeight: 700,
-                          letterSpacing: 0.4,
-                          textTransform: "uppercase",
-                          lineHeight: "18px",
-                          padding: "2px 10px",
-                          borderRadius: 999,
-                          background: `${conf.color}22`,
-                          border: `1px solid ${conf.color}59`,
-                          color: conf.color,
-                        }}
-                      >
-                        <span style={{ width: 6, height: 6, borderRadius: "50%", background: conf.color }} />
-                        {conf.label}
-                      </span>
-                      {t.tournamentDate && (
-                        <div onClick={(e) => e.stopPropagation()}>
-                          <TournamentsActionDropdown
-                            record={t}
-                            onMenuClick={handleMenuClick}
-                            tournamentId={t.id}
-                          />
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Row 2: tournament name */}
-                    <Text
-                      strong
-                      ellipsis={{ tooltip: t.name }}
-                      style={{ fontSize: 16, display: "block", lineHeight: 1.3, marginBottom: 14, color: club.textPrimary }}
-                    >
-                      {t.name}
-                    </Text>
-
-                    {/* Row 3: date + venue */}
-                    <Space direction="vertical" size={8} style={{ width: "100%" }}>
-                      <Space size={8}>
-                        <CalendarOutlined style={{ color: club.gold, fontSize: 13, flexShrink: 0 }} />
-                        <Text style={{ fontSize: 12.5, color: club.textMuted, ...scoreNum }}>
-                          {t.tournamentDate ? showBdLocalTime(t.tournamentDate) : "—"}
-                        </Text>
-                      </Space>
-                      <Space size={8}>
-                        <EnvironmentOutlined style={{ color: club.gold, fontSize: 13, flexShrink: 0 }} />
-                        <Text style={{ fontSize: 12.5, color: club.textMuted }} ellipsis={{ tooltip: t.venueName }}>
-                          {t.venueName || "—"}
-                        </Text>
-                      </Space>
-                    </Space>
-
-                    {/* Auction entry point for auction-mode tournaments */}
-                    {t.auctionMode && (
-                      <Button
-                        type="primary"
-                        size="small"
-                        icon={<ThunderboltOutlined />}
-                        style={{ marginTop: 14, width: "100%" }}
-                        onClick={(e) => { e.stopPropagation(); navigate(`/auction/register/${t.id}`); }}
-                      >
-                        Auction
-                      </Button>
-                    )}
-                  </div>
-                </Card>
-              </Col>
-            );
-          })}
-        </Row>
-      )}
+  // ─── Loading ──────────────────────────────────────────────────────────────
+  if (isLoading) {
+    return (
+      <div className="tg-page">
+        {hero}
+        <div className="tg-grid">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="tg-card" style={{ padding: 18 }}>
+              <Skeleton active avatar={{ shape: "square", size: 56 }} paragraph={{ rows: 2 }} />
+            </div>
+          ))}
+        </div>
       </div>
+    );
+  }
 
-      {/* Pagination */}
-      <div style={{ display: "flex", justifyContent: "flex-end", paddingBottom: 8 }}>
-        <Pagination
-          current={currentPage}
-          pageSize={pageSize}
-          total={tournamentSummaries?.content?.totalCount}
-          onChange={(page, size) => {
-            setCurrentPage(page);
-            if (size && size !== pageSize) setPageSize(size);
-          }}
-          showSizeChanger
-          pageSizeOptions={["9", "12", "18", "24"]}
-          showTotal={(total, range) => `${range[0]}–${range[1]} of ${total}`}
+  // ─── Error ────────────────────────────────────────────────────────────────
+  if (isError || !tournamentSummaries) {
+    return (
+      <div className="tg-page">
+        {hero}
+        <Alert
+          type="error"
+          showIcon
+          message="Couldn't load tournaments"
+          description="The server didn't respond. Check your connection and try again."
+          action={<Button onClick={() => refetch()}>Try again</Button>}
         />
       </div>
+    );
+  }
 
-    </Space>
+  // ─── Main ─────────────────────────────────────────────────────────────────
+  return (
+    <div className="tg-page">
+      {hero}
+
+      {filteredTournaments.length === 0 ? (
+        <div className="tg-empty club-rise">
+          <TrophyOutlined className="tg-empty__icon" />
+          <div className="tg-empty__title">
+            {searchText || statusFilter !== "ALL" ? "No tournaments match these filters" : "No tournaments yet"}
+          </div>
+          <div className="tg-empty__text">
+            {searchText || statusFilter !== "ALL"
+              ? "Try a different search, or clear the filters to see everything on this page."
+              : canManage
+                ? "Create the first one to start collecting RSVPs."
+                : "Tournaments will appear here once a coordinator schedules one."}
+          </div>
+          {(searchText || statusFilter !== "ALL") && (
+            <Button onClick={() => { setSearchText(""); setStatusFilter("ALL"); }}>Clear filters</Button>
+          )}
+        </div>
+      ) : (
+        <div className="tg-grid">
+          {filteredTournaments.map((t, i) => (
+            <TournamentCard
+              key={t.id}
+              t={t}
+              index={i}
+              onOpen={() => openTournament(t.id)}
+              onAuction={() => navigate(`/auction/register/${t.id}`)}
+              onMenuClick={handleMenuClick}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Pagination */}
+      <Row justify="end">
+        <Col>
+          <Pagination
+            current={currentPage}
+            pageSize={pageSize}
+            total={totalCount}
+            onChange={(page, size) => {
+              setCurrentPage(page);
+              if (size && size !== pageSize) setPageSize(size);
+            }}
+            showSizeChanger
+            pageSizeOptions={["12", "24", "48"]}
+            showTotal={(total, range) => `${range[0]}–${range[1]} of ${total}`}
+          />
+        </Col>
+      </Row>
+    </div>
   );
 };
 

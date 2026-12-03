@@ -17,7 +17,7 @@ import {
     Upload,
     Image,
 } from "antd";
-import { CalendarOutlined, ClockCircleOutlined, UploadOutlined, DeleteOutlined } from "@ant-design/icons";
+import { CalendarOutlined, ClockCircleOutlined, UploadOutlined, DeleteOutlined, PlusOutlined } from "@ant-design/icons";
 import { useGetVanuesQuery } from "../../../state/features/vanues/vanuesSlice";
 import Title from "antd/es/typography/Title";
 import dayjs from "dayjs";
@@ -218,7 +218,9 @@ export default function CreateTournament({
     return (
         <div>
             {!tournamentId && (
-                <Button onClick={() => setOpen(true)}> + New Tournament</Button>
+                <Button type="primary" icon={<PlusOutlined />} onClick={() => setOpen(true)}>
+                    New Tournament
+                </Button>
             )}
             <Modal
                 title={

@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect } from "react";
 import { Modal, Button, Input, List, Radio, Space, theme } from "antd";
 import PickerWheel from "./PickerWheel";
 import "./pickerWheelModal.css";
-import { CheckOutlined, DeleteOutlined, UnorderedListOutlined } from "@ant-design/icons";
+import { CheckOutlined, DeleteOutlined, GiftOutlined, UnorderedListOutlined } from "@ant-design/icons";
 import LogoImage from "../../../../assets/logo.png";
 import { useMediaQuery } from 'react-responsive'
 import { Team } from "../../tournamentTypes";
@@ -134,13 +134,14 @@ const PickerWheelModal: React.FC<PickerWheelModalProps> = ({ teams = [] }) => {
         <div>
             <Button
                 onClick={showModal}
+                icon={<GiftOutlined />}
                 style={{
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                 }}
             >
-                lottery
+                Lottery
             </Button>
 
             <Modal

@@ -1,31 +1,880 @@
-.team-container {
+/* ── Single tournament page ─────────────────────────────────────── */
+.st-page {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    min-height: calc(100vh - 80px);
+    padding: 8px 0 12px;
 }
-.team-card-container {
+
+.st-tabs > .ant-tabs-nav {
+    margin-bottom: 18px;
+}
+
+.st-tabs > .ant-tabs-nav .ant-tabs-tab {
+    font-weight: 600;
+}
+
+.st-tabs > .ant-tabs-nav .ant-tabs-ink-bar {
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+}
+
+.st-section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.st-section-title {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.st-section-hint {
+    font-size: 12.5px;
+    margin-top: 2px;
+}
+
+.st-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+    padding: 36px 20px;
+    border: 1px dashed;
+    border-radius: 14px;
+}
+
+/* ── Tournament hero: floodlit stadium, stat tiles, tool strip ──────── */
+.club-hero.tbh {
+    padding: 20px 24px 0;
+    isolation: isolate;
+    container-type: inline-size;
+    background: #070D1A;
+    border-color: rgba(198, 161, 91, 0.35);
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.35);
+}
+
+.club-hero.tbh::after {
+    display: none;
+}
+
+.club-hero.tbh > .tbh-stage,
+.club-hero.tbh > .tbh-trim,
+.club-hero.tbh > .tbh-art {
+    position: absolute;
+    z-index: 0;
+    pointer-events: none;
+}
+
+.tbh-stage {
+    inset: 0;
+    /* Stops are in px so the grass line stays level with the goal whatever the hero's height. */
+    background:
+        radial-gradient(ellipse 80px 28px at 36% 0, rgba(240, 246, 255, 0.7), transparent 72%),
+        radial-gradient(ellipse 80px 28px at 76% 0, rgba(240, 246, 255, 0.7), transparent 72%),
+        radial-gradient(ellipse 520px 250px at 36% -40px, rgba(150, 190, 255, 0.22), transparent 70%),
+        radial-gradient(ellipse 520px 250px at 76% -40px, rgba(150, 190, 255, 0.22), transparent 70%),
+        linear-gradient(180deg,
+            #050A15 0px,
+            #0A1529 62px,
+            #0C2131 112px,
+            #0F3A27 146px,
+            #145230 178px,
+            #0F3D25 236px,
+            #0A2219 300px,
+            #071310 100%);
+    box-shadow: inset 0 0 140px rgba(0, 0, 0, 0.6);
+}
+
+.tbh-stage__crowd {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 150px;
+    background-image:
+        radial-gradient(circle, rgba(255, 255, 255, 0.14) 0.8px, transparent 1.4px),
+        radial-gradient(circle, rgba(226, 194, 117, 0.12) 0.8px, transparent 1.5px);
+    background-size: 7px 6px, 11px 9px;
+    background-position: 0 0, 3px 2px;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 30%, #000 62%, transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0, #000 30%, #000 62%, transparent 100%);
+}
+
+.tbh-stage__pitch {
+    position: absolute;
+    left: -20%;
+    right: -20%;
+    top: 140px;
+    bottom: -40px;
+    background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 80px, transparent 80px 160px);
+    transform-origin: 50% 0;
+    transform: perspective(420px) rotateX(38deg);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 40px);
+    mask-image: linear-gradient(180deg, transparent 0, #000 40px);
+}
+
+/* Goal and ball, standing on the grass line at the right */
+.tbh-art {
+    top: 0;
+    right: 24px;
+    width: min(46%, 560px);
+    height: 184px;
+}
+
+.tbh-art svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* Broadcast-style gold slashes */
+.tbh-trim {
+    width: 46px;
+    height: 110px;
+    background: repeating-linear-gradient(90deg, rgba(226, 194, 117, 0.9) 0 3px, transparent 3px 9px);
+    transform: skewX(-34deg);
+    opacity: 0.6;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
+}
+
+.tbh-trim--top {
+    top: -6px;
+    left: 44%;
+}
+
+.tbh-trim--corner {
+    right: -8px;
+    bottom: 64px;
+    -webkit-mask-image: linear-gradient(0deg, #000 0%, transparent 100%);
+    mask-image: linear-gradient(0deg, #000 0%, transparent 100%);
+}
+
+.tbh-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px 24px;
+}
+
+.tbh-identity {
     display: flex;
     align-items: center;
-    width: 100%;
-    min-height: 450px;
-    overflow-x: scroll;
+    gap: 16px;
+    min-width: 0;
+}
+
+.tbh-identity__text {
+    min-width: 0;
+}
+
+.tbh .club-hero__title {
+    font-size: 28px;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+}
+
+.tbh .club-hero__meta {
+    color: rgba(245, 247, 250, 0.88);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+}
+
+.tbh-title__text {
+    min-width: 0;
+}
+
+.tbh-aside {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.tbh-aside .club-hero__aside-label {
+    color: rgba(245, 247, 250, 0.85);
+}
+
+.tbh-stats {
+    display: flex;
+    flex-wrap: wrap;
     gap: 10px;
+    flex: 1 1 100%;
 }
 
-/* Webkit-based browsers (Chrome, Safari) */
-.team-card-container::-webkit-scrollbar {
-    width: 4px;
-    height: 4px;
+.tbh-stat {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 112px;
+    padding: 9px 16px 9px 12px;
+    border-radius: 10px;
+    background: rgba(6, 12, 24, 0.66);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 18px rgba(0, 0, 0, 0.28);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
 }
 
-.team-card-container::-webkit-scrollbar-track {
-    background: #e7e7e7;
+.tbh-stat__icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    font-size: 24px;
+    color: var(--c);
 }
 
-.team-card-container::-webkit-scrollbar-thumb {
-    background: #888;
-    border-radius: 20px;
+.tbh-stat__img {
+    width: 26px;
+    height: 26px;
+    object-fit: contain;
 }
 
-.team-card-container::-webkit-scrollbar-thumb:hover {
-    background: #555;
+.tbh-armband {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 20px;
+    border-radius: 5px;
+    font-size: 14px;
+    font-weight: 900;
+    line-height: 1;
+    color: #0E1830;
+    background: var(--c);
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.18);
+}
+
+.tbh-stat__text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    line-height: 1.05;
+}
+
+.tbh-stat__value {
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    color: var(--v);
+    font-variant-numeric: tabular-nums;
+}
+
+.tbh-stat__label {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.8);
+}
+
+/* Tools on a dark strip along the bottom, edge to edge */
+.tbh-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    margin: 18px -24px 0;
+    padding: 12px 24px;
+    background: rgba(4, 9, 19, 0.72);
+    border-top: 1px solid rgba(198, 161, 91, 0.28);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+.tbh-toolbar .ant-btn {
+    height: 34px;
+    padding-inline: 12px;
+}
+
+.tbh-toolbar .ant-btn-default,
+.tbh-toolbar .ant-btn-default:disabled {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(198, 161, 91, 0.4);
+}
+
+.tbh-toolbar .ant-btn-default .anticon {
+    color: #E2C275;
+}
+
+/* The top slashes need clear sky between a long title and the goal. */
+@container (max-width: 1320px) {
+    .tbh-trim--top {
+        display: none;
+    }
+}
+
+/* Too little room beside the title for the goal: drop it rather than crowd the text. The
+   countdown then drops under the title, so its label moves beside it, and the buttons share
+   their rows evenly. */
+@container (max-width: 1040px) {
+    .tbh-art,
+    .tbh-trim--top {
+        display: none;
+    }
+
+    .tbh-aside {
+        flex-direction: row;
+        align-items: center;
+        gap: 12px;
+    }
+
+    .tbh-toolbar .club-hero__actions {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .tbh-toolbar .ant-btn {
+        flex: 1 1 auto;
+    }
+}
+
+@media (max-width: 768px) {
+    .club-hero.tbh {
+        padding: 16px 16px 0;
+    }
+
+    .tbh .club-hero__title {
+        font-size: 21px;
+    }
+
+    .tbh-aside {
+        align-items: center;
+        width: 100%;
+    }
+
+    .tbh-stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .tbh-stat {
+        min-width: 0;
+        padding: 8px 10px;
+        gap: 8px;
+    }
+
+    .tbh-stat__icon {
+        width: 22px;
+        font-size: 19px;
+    }
+
+    .tbh-stat__img {
+        width: 21px;
+        height: 21px;
+    }
+
+    .tbh-stat__value {
+        font-size: 18px;
+    }
+
+    .tbh-stat__label {
+        font-size: 9.5px;
+        letter-spacing: 0.5px;
+    }
+
+    .tbh-toolbar {
+        margin: 16px -16px 0;
+        padding: 12px 16px;
+    }
+
+    /* Buttons share each row evenly instead of trailing off to the right. */
+    .tbh-toolbar .club-hero__actions {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .tbh-toolbar .ant-btn {
+        flex: 1 1 auto;
+    }
+}
+
+/* Phones: the title gets the full width, and the stats and tools pack tighter so the squads
+   start on the first screen. */
+@media (max-width: 575px) {
+    .tbh .club-hero__badge,
+    .tbh .club-hero__kicker {
+        display: none;
+    }
+
+    .tbh-main {
+        gap: 12px;
+    }
+
+    .tbh-toolbar {
+        gap: 6px;
+        margin-top: 14px;
+        padding: 10px 16px 12px;
+    }
+
+    .tbh-toolbar .club-hero__actions {
+        gap: 6px;
+    }
+
+    .tbh-toolbar .ant-btn {
+        height: 32px;
+        padding-inline: 10px;
+        font-size: 13px;
+    }
+
+    /* "All tournaments" shrinks to a back arrow; its aria-label still names it. */
+    .tbh-toolbar .tbh-back {
+        flex: 0 0 auto;
+        width: 36px;
+        padding-inline: 0;
+    }
+
+    .tbh-back > span:not(.ant-btn-icon) {
+        display: none;
+    }
+}
+
+@media (max-width: 480px) {
+    /* Three across: icon and number on one line, the label under both. */
+    .tbh-stats {
+        gap: 6px;
+    }
+
+    .tbh-stat {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 3px 6px;
+        padding: 7px 8px;
+    }
+
+    .tbh-stat__text {
+        display: contents;
+    }
+
+    .tbh-stat__icon {
+        width: 18px;
+        height: 18px;
+        font-size: 16px;
+    }
+
+    .tbh-stat__img {
+        width: 18px;
+        height: 18px;
+    }
+
+    .tbh-armband {
+        width: 20px;
+        height: 16px;
+        font-size: 11px;
+    }
+
+    .tbh-stat__value {
+        font-size: 16px;
+    }
+
+    .tbh-stat__label {
+        grid-column: 1 / -1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: 9px;
+        letter-spacing: 0.3px;
+    }
+}
+
+/* ── Team board: navy squads and player chips, as on the matchday card ─ */
+.st-section-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.st-section-title .anticon {
+    color: #C6A15B;
+}
+
+.st-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #0E1830;
+    background: #C6A15B;
+}
+
+/* Squads wrap into a grid so every team is on screen while dragging */
+.tb-board {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+    align-items: start;
+}
+
+.tb-team {
+    --team-color: #C6A15B;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 14px;
+    color: #F5F7FA;
+    background: linear-gradient(180deg, #15223F 0%, #0E1830 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+    transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.tb-team:hover {
+    border-color: rgba(198, 161, 91, 0.35);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+}
+
+.tb-team__stripe {
+    height: 3px;
+    background: linear-gradient(90deg, var(--team-color) 0%, transparent 95%);
+}
+
+.tb-team__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 10px 12px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.tb-team__title {
+    flex: 1;
+    min-width: 0;
+}
+
+.tb-team__name .ant-typography,
+.tb-team__name .anticon {
+    color: #FFFFFF;
+}
+
+.tb-team__name .ant-typography {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.tb-team__name .ant-input {
+    color: #FFFFFF;
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(198, 161, 91, 0.6);
+}
+
+.tb-team__sub {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    font-size: 12px;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.tb-team__count {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-right: 2px;
+}
+
+.tb-team__count b {
+    color: #FFFFFF;
+}
+
+.tb-team__flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    color: #FF8A65;
+    background: rgba(255, 138, 101, 0.1);
+    border: 1px solid rgba(255, 138, 101, 0.35);
+}
+
+.tb-team__flag img {
+    width: 12px;
+}
+
+.tb-team__flag.is-set {
+    color: #5BD687;
+    background: rgba(67, 196, 111, 0.12);
+    border-color: rgba(67, 196, 111, 0.35);
+}
+
+.tb-team__tools {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.tb-team__tools .ant-btn {
+    color: rgba(245, 247, 250, 0.65);
+}
+
+.tb-team__tools .ant-btn:hover {
+    color: #E2C275 !important;
+    background: rgba(255, 255, 255, 0.06) !important;
+}
+
+.tb-team__list {
+    /* Block flow with margins rather than flex gap: react-beautiful-dnd measures margins when it
+       sizes the drop placeholder, but knows nothing about gap. */
+    padding: 10px 10px 4px;
+    min-height: 120px;
+    max-height: 420px;
+    overflow: auto;
+    transition: background 0.18s ease, box-shadow 0.18s ease;
+}
+
+/* Lights up while a player is dragged over the squad */
+.tb-team__list.is-over {
+    background: rgba(198, 161, 91, 0.08);
+    box-shadow: inset 0 0 0 2px var(--team-color);
+}
+
+.tb-team__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 96px;
+    border: 1.5px dashed rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.5);
+}
+
+.tb-team__empty .anticon {
+    font-size: 18px;
+    color: rgba(226, 194, 117, 0.75);
+}
+
+/* A draggable player row (in a squad or in the pool) */
+.tb-team__list .tb-player,
+.tb-team__list .tb-team__empty {
+    margin-bottom: 6px;
+}
+
+.tb-player {
+    padding: 6px 6px 6px 4px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    cursor: grab;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tb-player:hover {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(198, 161, 91, 0.55);
+}
+
+.tb-player.is-dragging {
+    cursor: grabbing;
+    background: #1B2A4A;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+}
+
+/* In a squad, a strip of the team colour down the left edge marks whose player it is. */
+.tb-team__list .tb-player {
+    padding-left: 8px;
+    box-shadow: inset 3px 0 0 var(--team-color);
+}
+
+.tb-team__list .tb-player.is-dragging {
+    box-shadow: inset 3px 0 0 var(--team-color), 0 12px 28px rgba(0, 0, 0, 0.4);
+}
+
+.tb-pcard {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.tb-pcard__grip {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.28);
+}
+
+.tb-pcard__text {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.tb-pcard__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #F5F7FA;
+}
+
+.tb-pcard__sub {
+    font-size: 11px;
+    color: rgba(245, 247, 250, 0.5);
+    font-variant-numeric: tabular-nums;
+}
+
+.tb-pcard__badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.tb-pcard__note {
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.tb-pcard__num {
+    --c: #C6A15B;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 800;
+    line-height: 18px;
+    color: var(--c);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    font-variant-numeric: tabular-nums;
+}
+
+.tb-pcard__badges .ant-btn {
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.tb-pcard__badges .ant-btn:hover {
+    color: #E2C275 !important;
+    background: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Available players pool */
+.tb-pool {
+    overflow: hidden;
+    margin-top: 18px;
+    margin-bottom: 10px;
+    border-radius: 14px;
+    color: #F5F7FA;
+    background: linear-gradient(180deg, #15223F 0%, #0E1830 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+
+.tb-pool__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.tb-pool__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+.tb-pool__title .anticon {
+    color: #C6A15B;
+}
+
+.tb-pool__hint {
+    font-size: 12px;
+    font-weight: 400;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.tb-pool__count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #0E1830;
+    background: #C6A15B;
+}
+
+.tb-pool .ant-input-affix-wrapper {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border-color: rgba(198, 161, 91, 0.3) !important;
+    box-shadow: none !important;
+}
+
+.tb-pool .ant-input-affix-wrapper:hover,
+.tb-pool .ant-input-affix-wrapper-focused {
+    border-color: rgba(198, 161, 91, 0.65) !important;
+}
+
+.tb-pool .ant-input {
+    color: #F5F7FA !important;
+    background: transparent !important;
+}
+
+.tb-pool .ant-input::placeholder {
+    color: rgba(245, 247, 250, 0.4) !important;
+}
+
+.tb-pool .ant-input-prefix,
+.tb-pool .ant-input-clear-icon {
+    color: rgba(245, 247, 250, 0.7) !important;
+}
+
+.tb-pool__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 8px;
+    min-height: 64px;
+    max-height: 280px;
+    padding: 12px 16px 16px;
+    overflow-y: auto;
+    transition: background 0.18s ease;
+}
+
+.tb-pool__grid.is-over {
+    background: rgba(198, 161, 91, 0.06);
+}
+
+.tb-pool__empty {
+    grid-column: 1 / -1;
+    padding: 14px 0;
+    text-align: center;
+    font-size: 13px;
+    color: rgba(245, 247, 250, 0.55);
 }
 
 .team-player-container::-webkit-scrollbar {
@@ -331,116 +1180,452 @@
 }
 
 
-/* ── Join Tournament cards ──────────────────────────────────────── */
-.jt-card {
-    border-radius: 14px !important;
-    transition: box-shadow 0.2s ease, transform 0.2s ease;
+/* ── Join Tournament navigation bar ─────────────────────────────── */
+.jt-navbar__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
-/* Club "matchday" panel — navy gradient + gold trim (matches dashboard) */
-.jt-card--panel {
-    background: linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%) !important;
-    border: 1px solid rgba(198, 161, 91, 0.28) !important;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35) !important;
+.jt-navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: -8px;
 }
 
-.jt-card--panel:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45) !important;
+/* ── Tournaments page ───────────────────────────────────────────── */
+.tg-page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 8px 0 12px;
 }
 
-/* Primary action card — gold ring to signal the main call-to-action */
-.jt-card--primary {
-    box-shadow: 0 0 0 1px rgba(198, 161, 91, 0.45), 0 4px 16px rgba(0, 0, 0, 0.35) !important;
+.tg-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 14px;
 }
 
-.jt-card--primary:hover {
-    box-shadow: 0 0 0 1px rgba(198, 161, 91, 0.6), 0 8px 22px rgba(0, 0, 0, 0.45) !important;
+@media (max-width: 576px) {
+    .tg-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
-/* ── Your Team card ─────────────────────────────────────────────── */
-.jt-status-badge {
+/* Compact hero: the title row, then one bar with the status filters and the list controls. */
+.club-hero.tg-hero {
+    padding: 14px 18px;
+    container-type: inline-size;
+}
+
+.tg-hero .club-hero__top {
+    gap: 12px 20px;
+}
+
+.tg-hero .club-hero__identity {
+    gap: 12px;
+    flex-basis: 220px;
+}
+
+.tg-hero .club-hero__badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    font-size: 19px;
+}
+
+.tg-hero .club-hero__title {
+    font-size: 22px;
+}
+
+.tg-hero .club-hero__subtitle {
+    margin-top: 2px;
+    font-size: 12.5px;
+}
+
+.tg-hero .club-hero__toolbar {
+    margin-top: 12px;
+    padding-top: 12px;
+}
+
+/* Filters read as one-line chips: count, then label. */
+.tg-hero .club-stat {
+    flex-direction: row;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 8px;
+}
+
+.tg-hero .club-stat__value {
+    font-size: 15px;
+}
+
+.tg-hero .club-stat__label {
+    font-size: 10px;
+    letter-spacing: 1px;
+}
+
+.tg-hero button.club-stat:hover {
+    transform: none;
+}
+
+.tg-hero .tg-search {
+    width: 230px;
+}
+
+.tg-hero .tg-sort {
+    width: 140px;
+}
+
+/* Spotlight for the next tournament to kick off, on one line. */
+.tg-nextup {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.tg-nextup__text {
+    min-width: 0;
+    max-width: 230px;
+    text-align: right;
+}
+
+.tg-nextup__name {
+    margin-top: 2px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #F5F7FA;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tg-nextup .club-countdown--compact .club-countdown__unit {
+    min-width: 40px;
+    padding: 5px 4px 4px;
+}
+
+.tg-nextup .club-countdown--compact .club-countdown__value {
+    font-size: 15px;
+}
+
+.tg-nextup .club-countdown--compact .club-countdown__label {
+    margin-top: 3px;
+}
+
+/* Once it drops under the title, the spotlight becomes a full-width row read from the left. */
+@container (max-width: 780px) {
+    .tg-hero .club-hero__aside {
+        width: 100%;
+        align-items: stretch;
+    }
+
+    .tg-nextup__text {
+        flex: 1 1 auto;
+        max-width: none;
+        text-align: left;
+    }
+}
+
+@media (max-width: 768px) {
+    .club-hero.tg-hero {
+        padding: 12px 14px;
+    }
+
+    .tg-nextup {
+        flex-wrap: wrap;
+        gap: 8px 12px;
+    }
+
+    .tg-nextup__text {
+        flex: 1 1 100%;
+        max-width: none;
+        text-align: left;
+    }
+
+    /* Filters share the first line, the controls fill the second. */
+    .tg-hero .club-hero__actions {
+        width: 100%;
+    }
+
+    .tg-hero .club-stat {
+        flex: 1 1 0;
+        justify-content: center;
+        padding: 0 6px;
+    }
+
+    .tg-hero .tg-search {
+        flex: 1 1 100%;
+        width: auto;
+    }
+
+    .tg-hero .tg-sort {
+        flex: 1 1 0;
+        width: auto;
+    }
+}
+
+@media (max-width: 480px) {
+    /* Four chips will not fit beside each other; the dot already carries the colour. */
+    .tg-hero .club-stat {
+        flex: 1 1 calc(50% - 4px);
+    }
+}
+
+/* Tournament card — navy matchday panel with a status accent */
+.tg-card {
+    --tg-accent: #C6A15B;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-radius: 14px;
+    overflow: hidden;
+    color: #F5F7FA;
+    background: linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+    border: 1px solid rgba(198, 161, 91, 0.22);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    outline: none;
+}
+
+.tg-card--link {
+    cursor: pointer;
+}
+
+.tg-card--link:hover,
+.tg-card--link:focus-visible {
+    transform: translateY(-4px);
+    border-color: rgba(198, 161, 91, 0.6);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
+}
+
+.tg-card--link:focus-visible {
+    box-shadow: 0 0 0 2px #C6A15B, 0 14px 30px rgba(0, 0, 0, 0.45);
+}
+
+.tg-card--inactive {
+    opacity: 0.55;
+    filter: saturate(0.6);
+}
+
+.tg-card__accent {
+    height: 3px;
+    background: linear-gradient(90deg, var(--tg-accent) 0%, transparent 85%);
+}
+
+.tg-card__body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    flex: 1;
+}
+
+.tg-card__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.tg-card__menu .ant-btn {
+    background: transparent;
+    border-color: transparent;
+    color: rgba(245, 247, 250, 0.7);
+    box-shadow: none;
+}
+
+.tg-card__menu .ant-btn:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #F5F7FA !important;
+}
+
+.tg-chip {
     display: inline-flex;
     align-items: center;
     gap: 4px;
     font-size: 11px;
     font-weight: 600;
     line-height: 18px;
-    padding: 2px 10px;
+    padding: 2px 8px;
     border-radius: 999px;
+    color: rgba(245, 247, 250, 0.75);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.tg-card__main {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+/* Calendar tile */
+.tg-date {
+    width: 50px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 5px 0 6px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(198, 161, 91, 0.28);
+    line-height: 1;
+}
+
+.tg-date__month {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--tg-accent);
+}
+
+.tg-date__day {
+    margin: 3px 0 2px;
+    font-size: 20px;
+    font-weight: 800;
+    color: #F5F7FA;
+    font-variant-numeric: tabular-nums;
+}
+
+.tg-date__weekday {
+    font-size: 10px;
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.tg-card__name {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #F5F7FA;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.tg-card__meta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-top: 4px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.65);
+    font-variant-numeric: tabular-nums;
+    min-width: 0;
+}
+
+.tg-card__meta > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.tg-card__meta .anticon {
+    color: #C6A15B;
+    font-size: 12px;
+    flex-shrink: 0;
+}
+
+.tg-ellipsis {
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.jt-status-badge--success {
-    background: rgba(82, 196, 26, 0.14);
-    color: #52c41a;
-    border: 1px solid rgba(82, 196, 26, 0.35);
+.tg-card__footer {
+    margin-top: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding-top: 9px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    min-height: 33px;
 }
 
-.jt-status-badge--error {
-    background: rgba(255, 122, 69, 0.14);
-    color: #ff7a45;
-    border: 1px solid rgba(255, 122, 69, 0.35);
+.tg-when {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
 }
 
-.jt-status-badge--warning {
-    background: rgba(250, 173, 20, 0.14);
-    color: #faad14;
-    border: 1px solid rgba(250, 173, 20, 0.35);
+.tg-when--upcoming { color: #D8BC84; }
+.tg-when--ongoing { color: #43C46F; }
+.tg-when--concluded,
+.tg-when--other { color: rgba(245, 247, 250, 0.5); }
+
+.tg-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(216, 188, 132, 0.65);
+    transition: color 0.18s ease, gap 0.18s ease;
 }
 
-.jt-team-focus {
-    flex: 1;
+.tg-card--link:hover .tg-open,
+.tg-card--link:focus-visible .tg-open {
+    color: #D8BC84;
+    gap: 9px;
+}
+
+.tg-auction-btn.ant-btn {
+    background: rgba(198, 161, 91, 0.14);
+    border: 1px solid rgba(198, 161, 91, 0.45);
+    color: #D8BC84;
+    font-weight: 600;
+}
+
+.tg-auction-btn.ant-btn:hover {
+    background: rgba(198, 161, 91, 0.24) !important;
+    border-color: #C6A15B !important;
+    color: #F5F7FA !important;
+}
+
+/* Empty state */
+.tg-empty {
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    align-items: stretch;
+    align-items: center;
+    gap: 10px;
     text-align: center;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 10px;
-    padding: 14px 16px;
+    padding: 48px 20px;
+    border-radius: 14px;
+    color: #F5F7FA;
+    background: linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+    border: 1px dashed rgba(198, 161, 91, 0.35);
 }
 
-.jt-team-focus .ant-btn {
-    width: 100%;
-    justify-content: center;
+.tg-empty__icon {
+    font-size: 44px;
+    color: #C6A15B;
+    opacity: 0.55;
 }
 
-.jt-team-focus-trigger.ant-btn {
-    height: auto !important;
-    padding: 10px 16px !important;
-    font-size: 15px !important;
-    font-weight: 600 !important;
-    border-radius: 8px !important;
-    background: rgba(198, 161, 91, 0.1) !important;
-    border: 1px solid rgba(198, 161, 91, 0.35) !important;
-    color: #D8BC84 !important;
+.tg-empty__title {
+    font-size: 16px;
+    font-weight: 700;
 }
 
-.jt-team-focus-trigger.ant-btn:hover {
-    background: rgba(198, 161, 91, 0.18) !important;
-    border-color: rgba(198, 161, 91, 0.55) !important;
-    color: #E7D3A6 !important;
-}
-
-.jt-team-helper {
-    display: block;
-    margin-top: 8px;
-    font-size: 12px;
-    line-height: 1.4;
-}
-
-/* Tournament grid cards — navy matchday panel with gold trim */
-.tournament-grid-card {
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35) !important;
-    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-}
-
-.tournament-grid-card--active:hover {
-    transform: translateY(-4px);
-    border-color: rgba(198, 161, 91, 0.55) !important;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5) !important;
+.tg-empty__text {
+    font-size: 13px;
+    color: rgba(245, 247, 250, 0.6);
+    max-width: 420px;
 }
 
 /* Participants — mobile card list (replaces the horizontal-scroll table) */

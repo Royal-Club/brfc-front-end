@@ -1,0 +1,1071 @@
+/* Matchday hero, shared by the dashboard's next-matchday card and the join-tournament page.
+   A floodlit stadium drawn in CSS/SVG sits behind the content; it stays dark in both themes. */
+.mdc {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: 18px;
+    color: #F5F7FA;
+    background: #070D1A;
+    border: 1px solid rgba(198, 161, 91, 0.35);
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.35);
+}
+
+/* ── Stadium backdrop ───────────────────────────────────────────────── */
+.mdc-stage {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    /* Stops are in px so the horizon sits behind the bottom of the header whatever the card height. */
+    background:
+        radial-gradient(ellipse 70px 26px at 30% 0, rgba(240, 246, 255, 0.75), transparent 72%),
+        radial-gradient(ellipse 70px 26px at 70% 0, rgba(240, 246, 255, 0.75), transparent 72%),
+        radial-gradient(ellipse 460px 230px at 30% -30px, rgba(150, 190, 255, 0.24), transparent 70%),
+        radial-gradient(ellipse 460px 230px at 70% -30px, rgba(150, 190, 255, 0.24), transparent 70%),
+        linear-gradient(180deg,
+            #050A15 0px,
+            #0A1529 48px,
+            #0C2131 80px,
+            #0F3A27 104px,
+            #145230 134px,
+            #0F3D25 190px,
+            #0A2219 280px,
+            #071310 100%);
+    box-shadow: inset 0 0 140px rgba(0, 0, 0, 0.6);
+}
+
+/* Stands: a fine speckle of crowd under the lights, fading into the pitch. */
+.mdc-stage__crowd {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 110px;
+    background-image:
+        radial-gradient(circle, rgba(255, 255, 255, 0.14) 0.8px, transparent 1.4px),
+        radial-gradient(circle, rgba(226, 194, 117, 0.12) 0.8px, transparent 1.5px);
+    background-size: 7px 6px, 11px 9px;
+    background-position: 0 0, 3px 2px;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 30%, #000 62%, transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0, #000 30%, #000 62%, transparent 100%);
+}
+
+/* Mown stripes on the grass, tipped back so they recede towards the goal. */
+.mdc-stage__pitch {
+    position: absolute;
+    left: -20%;
+    right: -20%;
+    top: 98px;
+    bottom: -40px;
+    background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0 80px, transparent 80px 160px);
+    transform-origin: 50% 0;
+    transform: perspective(420px) rotateX(38deg);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 40px);
+    mask-image: linear-gradient(180deg, transparent 0, #000 40px);
+}
+
+/* Goal and ball fill whatever width the title leaves between it and the countdown. */
+.mdc-head__art {
+    position: relative;
+    flex: 1 1 0;
+    align-self: stretch;
+    min-width: 0;
+    margin: -14px 0 -12px;
+    container-type: inline-size;
+}
+
+.mdc-head__art svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+/* Squeezed down to a toy-sized goal it only adds clutter. */
+@container (max-width: 300px) {
+    .mdc-head__art svg {
+        display: none;
+    }
+}
+
+/* ── Header ─────────────────────────────────────────────────────────── */
+.mdc-head,
+.mdc-body {
+    position: relative;
+    z-index: 1;
+}
+
+.mdc-head {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 14px 20px 12px;
+}
+
+.mdc-date {
+    flex: 0 0 auto;
+    width: 66px;
+    overflow: hidden;
+    text-align: center;
+    border-radius: 12px;
+    background: rgba(5, 10, 21, 0.78);
+    border: 1.5px solid #C6A15B;
+    box-shadow: 0 0 0 4px rgba(198, 161, 91, 0.08), 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.mdc-date__wk {
+    display: block;
+    padding: 3px 0;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: #0E1830;
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+}
+
+.mdc-date__day {
+    display: block;
+    padding-top: 4px;
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+}
+
+.mdc-date__mon {
+    display: block;
+    padding-bottom: 5px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.85);
+}
+
+.mdc-head__main {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.mdc-badges {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.mdc-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #0E1830;
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+    box-shadow: 0 4px 14px rgba(198, 161, 91, 0.3);
+}
+
+.mdc-badge--live {
+    color: #FFFFFF;
+    background: linear-gradient(135deg, #FF6B6B 0%, #D9363E 100%);
+    box-shadow: 0 4px 14px rgba(217, 54, 62, 0.35);
+}
+
+.mdc-badge--live::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    animation: mdc-pulse 1.4s ease-in-out infinite;
+}
+
+.mdc-badge--muted {
+    color: #F5F7FA;
+    background: rgba(255, 255, 255, 0.12);
+    box-shadow: none;
+}
+
+@keyframes mdc-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+}
+
+.mdc-flag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #F5C76A;
+    background: rgba(8, 14, 28, 0.7);
+    border: 1px solid rgba(245, 184, 65, 0.45);
+}
+
+.mdc-title {
+    margin: 5px 0 6px;
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #FFFFFF;
+    overflow-wrap: anywhere;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+}
+
+.mdc-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 6px;
+    font-size: 13.5px;
+    color: rgba(245, 247, 250, 0.92);
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+}
+
+.mdc-meta__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.mdc-meta__item + .mdc-meta__item {
+    margin-left: 16px;
+    padding-left: 16px;
+    border-left: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.mdc-meta__item .anticon {
+    font-size: 15px;
+    color: #E2C275;
+}
+
+/* Right column: countdown, then the page's tools */
+.mdc-side {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.mdc-kickoff {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.mdc-kickoff__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 1.3px;
+    text-transform: uppercase;
+    color: #F5F7FA;
+}
+
+.mdc-kickoff__label .anticon {
+    font-size: 15px;
+    color: #E2C275;
+}
+
+.mdc-kickoff__done {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.mdc-kickoff__done .anticon {
+    color: #E2C275;
+}
+
+.mdc .club-countdown__unit {
+    min-width: 50px;
+    padding: 6px 5px 5px;
+    border-radius: 9px;
+    background: rgba(5, 10, 21, 0.72);
+    border: 1.5px solid rgba(198, 161, 91, 0.8);
+    box-shadow: inset 0 0 14px rgba(198, 161, 91, 0.12);
+}
+
+.mdc .club-countdown__value {
+    font-size: 22px;
+}
+
+.mdc .club-countdown__label {
+    font-size: 9.5px;
+    color: #E2C275;
+}
+
+.mdc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.mdc-actions .ant-btn {
+    height: 32px;
+    border-radius: 9px;
+    font-weight: 600;
+    color: #F5F7FA !important;
+    background: rgba(5, 10, 21, 0.66) !important;
+    border: 1px solid rgba(198, 161, 91, 0.5) !important;
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+}
+
+.mdc-actions .ant-btn .anticon {
+    color: #E2C275;
+}
+
+.mdc-actions .ant-btn:hover,
+.mdc-actions .ant-btn:focus-visible {
+    border-color: #E2C275 !important;
+    background: rgba(198, 161, 91, 0.18) !important;
+}
+
+.mdc-actions .ant-btn.mdc-action--primary {
+    color: #0E1830 !important;
+    border: 0 !important;
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%) !important;
+    box-shadow: 0 4px 14px rgba(198, 161, 91, 0.3);
+}
+
+.mdc-actions .ant-btn.mdc-action--primary .anticon {
+    color: inherit;
+}
+
+.mdc-actions .ant-btn.mdc-action--primary:hover {
+    filter: brightness(1.06);
+}
+
+/* ── Body: squad | your call ─────────────────────────────────────────── */
+.mdc-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: 14px;
+    padding: 2px 20px 18px;
+}
+
+.mdc-body--single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.mdc-panel {
+    --pad-y: 14px;
+    --pad-x: 18px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: var(--pad-y) var(--pad-x);
+    border-radius: 14px;
+    /* Clips the corner tab to the panel's rounded corner. */
+    overflow: hidden;
+    background: linear-gradient(180deg, rgba(10, 18, 34, 0.86) 0%, rgba(6, 12, 24, 0.9) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+/* Gold tab flush with the panel's top-left corner, trailed by a few slanted stripes */
+.mdc-tabrow {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: stretch;
+    height: 26px;
+    margin: calc(-1 * var(--pad-y)) 0 0 calc(-1 * var(--pad-x));
+}
+
+.mdc-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 26px 0 var(--pad-x);
+    font-size: 12px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #0E1830;
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+}
+
+.mdc-tab .anticon {
+    font-size: 14px;
+}
+
+.mdc-tab__stripes {
+    width: 120px;
+    margin-left: -6px;
+    background: repeating-linear-gradient(118deg, transparent 0 7px, rgba(226, 194, 117, 0.65) 7px 9px);
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0%, transparent 100%);
+}
+
+/* ── Squad: striped meter, slanted tiles ────────────────────────────── */
+.mdc-squad {
+    gap: 12px;
+    container-type: inline-size;
+}
+
+/* Headline on the left, meter on the right */
+.mdc-squad__summary {
+    display: grid;
+    grid-template-columns: auto minmax(160px, 1fr);
+    align-items: center;
+    gap: 10px 28px;
+}
+
+.mdc-squad__headline {
+    min-width: 0;
+}
+
+.mdc-squad__line {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 2px 9px;
+}
+
+.mdc-squad__count {
+    font-size: 34px;
+    font-weight: 900;
+    font-style: italic;
+    line-height: 1;
+    color: #4BD37A;
+    text-shadow: 0 0 18px rgba(67, 196, 111, 0.45);
+    font-variant-numeric: tabular-nums;
+}
+
+.mdc-squad__of {
+    font-size: 16px;
+    font-weight: 800;
+    color: #FFFFFF;
+}
+
+.mdc-squad__note {
+    margin-top: 3px;
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.65);
+}
+
+.mdc-meter {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    padding: 0 6px;
+}
+
+.mdc-meter__track {
+    position: relative;
+    flex: 1 1 auto;
+    height: 16px;
+    overflow: hidden;
+    border-radius: 3px;
+    transform: skewX(-20deg);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.mdc-meter__fill {
+    height: 100%;
+    background:
+        repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.24) 0 5px, transparent 5px 12px),
+        linear-gradient(90deg, #23894C 0%, #43C46F 70%, #6BE596 100%);
+    box-shadow: 0 0 14px rgba(67, 196, 111, 0.6);
+    transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mdc-meter__badge {
+    flex: 0 0 auto;
+    padding: 3px 14px;
+    border-radius: 3px;
+    white-space: nowrap;
+    transform: skewX(-20deg);
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+    box-shadow: 0 4px 14px rgba(198, 161, 91, 0.35);
+}
+
+.mdc-meter__badge > span {
+    display: inline-block;
+    font-size: 14px;
+    font-weight: 900;
+    font-style: italic;
+    color: #0E1830;
+    transform: skewX(20deg);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Slanted, glowing status tiles */
+.mdc-tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    /* The slant pushes each tile's corners sideways; keep them inside the panel. */
+    padding: 2px 8px 0;
+}
+
+.mdc-tile {
+    --c: #43C46F;
+    position: relative;
+    min-width: 0;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font: inherit;
+    text-align: left;
+    color: #F5F7FA;
+    cursor: pointer;
+    transform: skewX(-14deg);
+    background: linear-gradient(100deg, var(--c-bg) 0%, rgba(6, 12, 24, 0.75) 70%);
+    border: 1.5px solid var(--c-bd);
+    box-shadow: 0 0 16px var(--c-glow), inset 0 0 22px var(--c-bg);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.mdc-tile:hover {
+    transform: skewX(-14deg) translateY(-2px);
+    border-color: var(--c);
+    box-shadow: 0 0 26px var(--c-glow), inset 0 0 26px var(--c-bg);
+}
+
+.mdc-tile:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 3px;
+}
+
+.mdc-tile__inner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    transform: skewX(14deg);
+}
+
+.mdc-tile__icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    font-size: 15px;
+    color: #0B1426;
+    background: var(--c);
+    box-shadow: 0 0 12px var(--c-glow);
+}
+
+.mdc-tile__num {
+    font-size: 28px;
+    font-weight: 900;
+    font-style: italic;
+    line-height: 1;
+    color: var(--c);
+    text-shadow: 0 0 14px var(--c-glow);
+    font-variant-numeric: tabular-nums;
+}
+
+.mdc-tile__text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.mdc-tile__label {
+    font-size: 13px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 0.6px;
+    line-height: 1.15;
+    text-transform: uppercase;
+    color: #FFFFFF;
+}
+
+.mdc-tile__hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.7);
+    transition: gap 0.18s ease, color 0.18s ease;
+}
+
+.mdc-tile:hover .mdc-tile__hint {
+    gap: 8px;
+    color: #FFFFFF;
+}
+
+/* The panel's own width decides how much fits, whichever page it sits on. */
+@container (max-width: 720px) {
+    .mdc-tile__icon {
+        display: none;
+    }
+
+    .mdc-tile__num {
+        font-size: 30px;
+    }
+}
+
+@container (max-width: 520px) {
+    .mdc-squad__summary {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .mdc-squad__count {
+        font-size: 32px;
+    }
+
+    .mdc-squad__of {
+        font-size: 15px;
+    }
+
+    .mdc-tiles {
+        gap: 10px;
+        padding: 0 5px;
+    }
+
+    .mdc-tile {
+        padding: 10px;
+        transform: skewX(-8deg);
+    }
+
+    .mdc-tile:hover {
+        transform: skewX(-8deg) translateY(-2px);
+    }
+
+    .mdc-tile__inner {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        transform: skewX(8deg);
+    }
+
+    .mdc-tile__num {
+        font-size: 26px;
+    }
+
+    .mdc-tile__label {
+        font-size: 12px;
+    }
+
+    .mdc-tile__hint {
+        display: none;
+    }
+}
+
+/* Small phones: "CONFIRMED" must fit inside its tile. */
+@container (max-width: 300px) {
+    .mdc-tiles {
+        gap: 8px;
+    }
+
+    .mdc-tile {
+        padding: 9px 8px;
+    }
+
+    .mdc-tile__num {
+        font-size: 24px;
+    }
+
+    .mdc-tile__label {
+        font-size: 10.5px;
+        letter-spacing: 0.2px;
+    }
+}
+
+/* ── Your call: question, where you stand, pill answers ─────────────── */
+.mdc-call {
+    gap: 11px;
+}
+
+.mdc-call__head {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.mdc-call__q {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: -0.2px;
+    color: #FFFFFF;
+}
+
+.mdc-call__state {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+.mdc-call__state .anticon {
+    flex: 0 0 auto;
+    font-size: 14px;
+}
+
+.mdc-call__state--in { color: #5BD687; }
+.mdc-call__state--out { color: #FF8A8A; }
+.mdc-call__state--none { color: #F5C76A; }
+
+.mdc-choice {
+    display: grid;
+    grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
+    gap: 10px;
+}
+
+.mdc-choice__btn {
+    --c: #43C46F;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(255, 255, 255, 0.4);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: #FFFFFF;
+    background: rgba(3, 7, 15, 0.35);
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.mdc-choice__btn .anticon {
+    font-size: 16px;
+    color: var(--c);
+}
+
+.mdc-choice__btn:hover:not(:disabled) {
+    border-color: var(--c);
+    background: rgba(255, 255, 255, 0.04);
+    transform: translateY(-1px);
+}
+
+.mdc-choice__btn:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 2px;
+}
+
+.mdc-choice__btn.is-active,
+.mdc-choice__btn.is-active:hover:not(:disabled) {
+    color: #08131F;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0) 60%), var(--c);
+    border-color: var(--c);
+    box-shadow: 0 0 18px var(--c-glow, rgba(0, 0, 0, 0.35));
+}
+
+.mdc-choice__btn.is-active .anticon {
+    color: inherit;
+}
+
+.mdc-choice__btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+}
+
+/* A locked answer still has to read as *your* answer. */
+.mdc-choice__btn.is-active:disabled {
+    opacity: 0.8;
+}
+
+/* Note to the organisers, with a pencil inside the field */
+.mdc-note {
+    position: relative;
+}
+
+.mdc-note > .anticon {
+    position: absolute;
+    top: 50%;
+    left: 14px;
+    z-index: 1;
+    transform: translateY(-50%);
+    font-size: 15px;
+    color: rgba(245, 247, 250, 0.55);
+    pointer-events: none;
+}
+
+/* The comment input carries inline underline styles; these win so it reads as a field on navy. */
+.mdc-comment.ant-input {
+    height: 38px;
+    padding: 4px 14px 4px 40px;
+    font-size: 14px;
+    color: #F5F7FA;
+    background: rgba(3, 7, 15, 0.6) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-radius: 10px !important;
+}
+
+.mdc-comment.ant-input::placeholder {
+    color: rgba(245, 247, 250, 0.5);
+}
+
+.mdc-comment.ant-input:hover:not(:disabled) {
+    border-color: rgba(198, 161, 91, 0.45) !important;
+}
+
+.mdc-comment.ant-input:focus {
+    border-color: rgba(198, 161, 91, 0.7) !important;
+    box-shadow: 0 0 0 2px rgba(198, 161, 91, 0.15) !important;
+}
+
+.mdc-comment.ant-input:disabled {
+    color: rgba(245, 247, 250, 0.45);
+    opacity: 0.6;
+}
+
+.mdc-call__locked {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: rgba(245, 247, 250, 0.7);
+}
+
+.mdc-call__locked .anticon {
+    margin-top: 3px;
+    color: #E2C275;
+}
+
+/* Full-width gold link along the bottom of the panel */
+.mdc-call__cta,
+.mdc-call__cta:hover,
+.mdc-call__cta:focus {
+    color: #0E1830;
+}
+
+.mdc-call__cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    height: 38px;
+    margin-top: auto;
+    border-radius: 10px;
+    font-size: 14.5px;
+    font-weight: 800;
+    text-decoration: none;
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+    box-shadow: 0 6px 18px rgba(198, 161, 91, 0.28);
+    transition: filter 0.18s ease, box-shadow 0.18s ease;
+}
+
+.mdc-call__cta .anticon {
+    transition: transform 0.18s ease;
+}
+
+.mdc-call__cta:hover {
+    filter: brightness(1.06);
+    box-shadow: 0 8px 22px rgba(198, 161, 91, 0.4);
+}
+
+.mdc-call__cta:hover .anticon {
+    transform: translateX(3px);
+}
+
+.mdc-call__cta:focus-visible {
+    outline: 2px solid #FFFFFF;
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mdc-meter__fill,
+    .mdc-tile,
+    .mdc-choice__btn,
+    .mdc-call__cta,
+    .mdc-call__cta .anticon {
+        transition: none;
+    }
+
+    .mdc-badge--live::before {
+        animation: none;
+    }
+}
+
+/* ── Narrower screens ───────────────────────────────────────────────── */
+@media (max-width: 1279px) {
+    /* Too little open space between the title and the countdown for the goal and ball. */
+    .mdc-head__art {
+        display: none;
+    }
+
+    .mdc-head__main {
+        flex: 1 1 auto;
+    }
+}
+
+@media (max-width: 991px) {
+    .mdc-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .mdc-title {
+        font-size: 24px;
+    }
+}
+
+@media (max-width: 767px) {
+    .mdc-head {
+        flex-wrap: wrap;
+    }
+
+    .mdc-head__main {
+        flex: 1 1 calc(100% - 100px);
+    }
+
+    /* Countdown and tools take their own row under the title. */
+    .mdc-side {
+        flex: 1 1 100%;
+        align-items: stretch;
+        padding-top: 12px;
+        border-top: 1px dashed rgba(255, 255, 255, 0.14);
+    }
+
+    .mdc-kickoff {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .mdc-actions {
+        justify-content: stretch;
+    }
+
+    .mdc-actions > .ant-btn {
+        flex: 1 1 0;
+    }
+}
+
+@media (max-width: 575px) {
+    .mdc-head {
+        gap: 14px;
+        padding: 16px 14px 14px;
+    }
+
+    .mdc-date {
+        width: 62px;
+        border-radius: 12px;
+    }
+
+    .mdc-date__wk {
+        font-size: 11px;
+    }
+
+    .mdc-date__day {
+        font-size: 24px;
+    }
+
+    .mdc-date__mon {
+        font-size: 10.5px;
+        padding-bottom: 6px;
+    }
+
+    .mdc-head__main {
+        flex: 1 1 calc(100% - 80px);
+    }
+
+    .mdc-title {
+        margin: 6px 0;
+        font-size: 19px;
+    }
+
+    .mdc-meta {
+        flex-direction: column;
+        align-items: flex-start;
+        font-size: 13px;
+    }
+
+    .mdc-meta__item + .mdc-meta__item {
+        margin-left: 0;
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    .mdc .club-countdown {
+        gap: 5px;
+    }
+
+    .mdc .club-countdown__unit {
+        min-width: 46px;
+        padding: 7px 4px 5px;
+    }
+
+    .mdc .club-countdown__value {
+        font-size: 19px;
+    }
+
+    .mdc .club-countdown__label {
+        font-size: 9px;
+    }
+
+    .mdc-body {
+        gap: 12px;
+        padding: 0 12px 14px;
+    }
+
+    .mdc-panel {
+        --pad-x: 14px;
+        --pad-y: 14px;
+    }
+
+    .mdc-call__q {
+        font-size: 17px;
+    }
+
+    .mdc-choice {
+        gap: 8px;
+    }
+
+    .mdc-choice__btn {
+        gap: 6px;
+        padding: 0 8px;
+        font-size: 14px;
+    }
+}
+
+/* Small phones (360px class): keep "Kick-off in" on one line beside the countdown. */
+@media (max-width: 400px) {
+    .mdc-kickoff__label {
+        white-space: nowrap;
+        font-size: 11px;
+        letter-spacing: 0.8px;
+    }
+
+    .mdc-kickoff__label .anticon {
+        display: none;
+    }
+
+    .mdc .club-countdown {
+        gap: 4px;
+    }
+
+    .mdc .club-countdown__unit {
+        min-width: 42px;
+    }
+}

@@ -1,0 +1,648 @@
+/*
+ * Club UI primitives — the navy/gold "matchday" surfaces shared by the dashboard, the tournament
+ * list and the single-tournament page. The panels stay navy in both light and dark mode (as the
+ * dashboard cards always have), so text and controls inside them are styled for navy explicitly.
+ */
+
+/* ── Hero header ──────────────────────────────────────────────────────── */
+.club-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 16px;
+    padding: 22px 24px;
+    color: #F5F7FA;
+    background:
+        radial-gradient(900px 260px at 100% -30%, rgba(198, 161, 91, 0.20), transparent 60%),
+        linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+    border: 1px solid rgba(198, 161, 91, 0.28);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+}
+
+/* Centre-circle watermark — a quiet pitch cue behind the content. */
+.club-hero::after {
+    content: "";
+    position: absolute;
+    right: -70px;
+    top: 50%;
+    width: 240px;
+    height: 240px;
+    border: 2px solid rgba(255, 255, 255, 0.045);
+    border-radius: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+.club-hero > * {
+    position: relative;
+    z-index: 1;
+}
+
+.club-hero__top {
+    display: flex;
+    gap: 20px;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.club-hero__identity {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    min-width: 0;
+    flex: 1 1 380px;
+}
+
+.club-hero__badge {
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    color: #0E1830;
+    background: linear-gradient(135deg, #D8BC84 0%, #C6A15B 100%);
+    box-shadow: 0 4px 14px rgba(198, 161, 91, 0.32);
+    flex-shrink: 0;
+}
+
+.club-hero__kicker {
+    text-transform: uppercase;
+    letter-spacing: 1.4px;
+    font-weight: 700;
+    font-size: 11px;
+    color: #C6A15B;
+    margin-bottom: 4px;
+}
+
+.club-hero__title {
+    margin: 0;
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.3px;
+    color: #F5F7FA;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    min-width: 0;
+    word-break: break-word;
+}
+
+.club-hero__subtitle {
+    margin-top: 6px;
+    font-size: 13.5px;
+    color: rgba(245, 247, 250, 0.68);
+}
+
+.club-hero__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-top: 8px;
+    font-size: 13px;
+    color: rgba(245, 247, 250, 0.72);
+    font-variant-numeric: tabular-nums;
+}
+
+.club-hero__meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.club-hero__meta-item .anticon {
+    color: #C6A15B;
+}
+
+.club-hero__aside {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.club-hero__aside-label {
+    text-transform: uppercase;
+    letter-spacing: 1.4px;
+    font-weight: 700;
+    font-size: 10px;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.club-hero__stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.club-hero__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.club-hero__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+/* The right-hand group stays right-aligned even after it wraps under the left one. */
+.club-hero__actions:last-child {
+    margin-left: auto;
+    justify-content: flex-end;
+}
+
+.club-hero__actions:empty {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .club-hero {
+        padding: 16px;
+        border-radius: 14px;
+    }
+
+    .club-hero__badge {
+        width: 44px;
+        height: 44px;
+        font-size: 20px;
+        border-radius: 12px;
+    }
+
+    .club-hero__title {
+        font-size: 20px;
+    }
+
+    .club-hero__aside {
+        align-items: flex-start;
+        width: 100%;
+    }
+}
+
+/* Controls rendered inside a navy hero read as glass, whatever the app theme. Portaled popups
+   (dropdowns, modals, drawers) are outside this subtree and keep the app theme. */
+.club-hero .ant-btn-default,
+.club-hero .ant-btn-default:disabled {
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: #F5F7FA;
+    box-shadow: none;
+}
+
+.club-hero .ant-btn-default:disabled {
+    opacity: 0.45;
+}
+
+.club-hero .ant-btn-default:not(:disabled):hover {
+    background: rgba(198, 161, 91, 0.14) !important;
+    border-color: rgba(198, 161, 91, 0.6) !important;
+    color: #F5F7FA !important;
+}
+
+.club-hero .ant-btn-primary {
+    background: linear-gradient(135deg, #D8BC84 0%, #C6A15B 100%);
+    border: none;
+    color: #0E1830;
+    font-weight: 700;
+    box-shadow: 0 2px 10px rgba(198, 161, 91, 0.3);
+}
+
+.club-hero .ant-btn-primary:not(:disabled):hover {
+    background: linear-gradient(135deg, #E4CC9B 0%, #D0AD6A 100%) !important;
+    color: #0E1830 !important;
+}
+
+.club-hero .ant-input-affix-wrapper,
+.club-hero .ant-select .ant-select-selector {
+    background: rgba(255, 255, 255, 0.05) !important;
+    border-color: rgba(198, 161, 91, 0.3) !important;
+    color: #F5F7FA !important;
+    box-shadow: none !important;
+}
+
+.club-hero .ant-input-affix-wrapper:hover,
+.club-hero .ant-input-affix-wrapper-focused,
+.club-hero .ant-select:hover .ant-select-selector,
+.club-hero .ant-select-focused .ant-select-selector {
+    border-color: rgba(198, 161, 91, 0.65) !important;
+}
+
+.club-hero .ant-input {
+    background: transparent !important;
+    color: #F5F7FA !important;
+}
+
+.club-hero .ant-input::placeholder {
+    color: rgba(245, 247, 250, 0.4) !important;
+}
+
+.club-hero .ant-input-prefix,
+.club-hero .ant-input-clear-icon,
+.club-hero .ant-select-arrow,
+.club-hero .ant-select-selection-item {
+    color: rgba(245, 247, 250, 0.75) !important;
+}
+
+/* ── Stat chips ───────────────────────────────────────────────────────── */
+.club-stat {
+    --club-stat-color: #F5F7FA;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 112px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    text-align: left;
+    color: #F5F7FA;
+    font: inherit;
+    transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+button.club-stat {
+    cursor: pointer;
+}
+
+button.club-stat:hover {
+    transform: translateY(-2px);
+    border-color: rgba(198, 161, 91, 0.55);
+    background: rgba(198, 161, 91, 0.08);
+}
+
+button.club-stat:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 2px;
+}
+
+.club-stat--active {
+    border-color: #C6A15B !important;
+    background: rgba(198, 161, 91, 0.15) !important;
+}
+
+.club-stat__value {
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.4px;
+    color: var(--club-stat-color);
+    font-variant-numeric: tabular-nums;
+}
+
+.club-stat__label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.5px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: rgba(245, 247, 250, 0.6);
+    white-space: nowrap;
+}
+
+.club-stat__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--club-stat-color);
+    flex-shrink: 0;
+}
+
+@media (max-width: 576px) {
+    .club-stat {
+        min-width: calc(50% - 5px);
+        flex: 1 1 calc(50% - 5px);
+    }
+}
+
+/* ── Status pill ──────────────────────────────────────────────────────── */
+.club-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    line-height: 18px;
+    padding: 2px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.club-status__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+}
+
+.club-status--live .club-status__dot {
+    animation: club-live-pulse 1.6s ease-out infinite;
+}
+
+@keyframes club-live-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(67, 196, 111, 0.65); }
+    70% { box-shadow: 0 0 0 7px rgba(67, 196, 111, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(67, 196, 111, 0); }
+}
+
+/* ── Live countdown ───────────────────────────────────────────────────── */
+.club-countdown {
+    display: flex;
+    gap: 8px;
+}
+
+.club-countdown__unit {
+    min-width: 56px;
+    padding: 8px 6px 6px;
+    border-radius: 10px;
+    text-align: center;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1px solid rgba(198, 161, 91, 0.25);
+}
+
+.club-countdown__value {
+    display: block;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1;
+    color: #F5F7FA;
+    font-variant-numeric: tabular-nums;
+}
+
+.club-countdown__value--tick {
+    animation: club-tick 0.35s ease-out;
+}
+
+@keyframes club-tick {
+    from { opacity: 0.35; transform: translateY(-3px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.club-countdown__label {
+    display: block;
+    margin-top: 5px;
+    font-size: 9.5px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: rgba(216, 188, 132, 0.85);
+}
+
+.club-countdown--compact {
+    gap: 6px;
+}
+
+.club-countdown--compact .club-countdown__unit {
+    min-width: 44px;
+    padding: 6px 4px 5px;
+    border-radius: 8px;
+}
+
+.club-countdown--compact .club-countdown__value {
+    font-size: 17px;
+}
+
+.club-countdown--compact .club-countdown__label {
+    font-size: 8.5px;
+    margin-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .club-countdown__value--tick,
+    .club-status--live .club-status__dot {
+        animation: none;
+    }
+}
+
+/* ── Section header ───────────────────────────────────────────────────── */
+.club-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.club-section-head__label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+}
+
+.club-section-head__bar {
+    width: 4px;
+    height: 18px;
+    border-radius: 2px;
+    background: #C6A15B;
+}
+
+.club-section-head__icon {
+    color: #C6A15B;
+    font-size: 15px;
+}
+
+/* ── Clickable navy tiles (dashboard KPI cards) ───────────────────────── */
+.club-kpi {
+    position: relative;
+    overflow: hidden;
+    height: 100%;
+    border-radius: 14px;
+    background: linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+    border: 1px solid rgba(198, 161, 91, 0.28);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    color: #F5F7FA;
+}
+
+.club-kpi--link {
+    cursor: pointer;
+}
+
+.club-kpi--link:hover,
+.club-kpi--link:focus-visible {
+    transform: translateY(-3px);
+    border-color: rgba(198, 161, 91, 0.55);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+    outline: none;
+}
+
+.club-kpi__cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: rgba(216, 188, 132, 0.7);
+    transition: color 0.2s ease, gap 0.2s ease;
+}
+
+.club-kpi--link:hover .club-kpi__cta,
+.club-kpi--link:focus-visible .club-kpi__cta {
+    color: #D8BC84;
+    gap: 8px;
+}
+
+/* Compact KPI: icon beside the figure, one-line footer. */
+.club-kpi--compact {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 16px 14px 18px;
+}
+
+.club-kpi__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.club-kpi__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    font-size: 18px;
+}
+
+.club-kpi__main {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.club-kpi__title {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 1.3px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #D8BC84;
+}
+
+.club-kpi__go {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    align-self: flex-start;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    font-size: 11px;
+    color: rgba(216, 188, 132, 0.65);
+    border: 1px solid rgba(216, 188, 132, 0.25);
+    transition: color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+}
+
+.club-kpi--link:hover .club-kpi__go,
+.club-kpi--link:focus-visible .club-kpi__go {
+    color: #0E1830;
+    background: #D8BC84;
+    border-color: #D8BC84;
+    transform: translateX(2px);
+}
+
+.club-kpi__foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 16px;
+    font-size: 11.5px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.club-kpi__foot .club-meter {
+    flex: 1 1 auto;
+}
+
+.club-kpi__foot-text {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.club-kpi__foot-text b {
+    color: #F5F7FA;
+    font-variant-numeric: tabular-nums;
+}
+
+.club-meter {
+    height: 6px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.08);
+    overflow: hidden;
+}
+
+.club-meter__fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ── Quick links (dashboard hero) ─────────────────────────────────────── */
+.club-quick-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #F5F7FA !important;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    transition: background 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.club-quick-link .anticon {
+    color: #C6A15B;
+}
+
+.club-quick-link:hover {
+    background: rgba(198, 161, 91, 0.14);
+    border-color: rgba(198, 161, 91, 0.6);
+    transform: translateY(-1px);
+}
+
+/* ── Entrance animation for page sections ─────────────────────────────── */
+.club-rise {
+    animation: club-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes club-rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .club-rise {
+        animation: none;
+    }
+}
