@@ -158,13 +158,6 @@ export default function JoinTournament() {
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
 
-      {/* ── 0. Navigation bar ─────────────────────────────────────────── */}
-      <div className="jt-navbar">
-        <Button type="text" icon={<ArrowLeftOutlined />} onClick={() => navigate("/tournaments")}>
-          All tournaments
-        </Button>
-      </div>
-
       {/* ── 1. Matchday hero: when, who's coming, your answer, the page's tools ── */}
       <MatchdayHero
         tournamentDate={nextTournament?.tournamentDate}
@@ -176,6 +169,10 @@ export default function JoinTournament() {
         flags={votingLocked ? <span className="mdc-flag"><LockOutlined /> Team list locked</span> : undefined}
         actions={
           <>
+            {/* The way back lives in the hero, as on team building, rather than in a strip of its own. */}
+            <Button icon={<ArrowLeftOutlined />} onClick={() => navigate("/tournaments")}>
+              All tournaments
+            </Button>
             {/* The goalkeeper queue ranks only the players confirmed here, so it stays one click
                 from where people confirm. */}
             <GoalKeeperPriorityDrawer tournamentId={tournamentId} />

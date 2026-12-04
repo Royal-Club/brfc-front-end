@@ -181,10 +181,12 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
     const isOnDashboard = location.pathname === "/" || location.pathname === "/dashboard";
     const isOnTournamentList = location.pathname === "/tournaments";
     const isOnTeamBuilding = location.pathname.startsWith("/tournaments/team-building/");
+    const isOnJoinTournament = location.pathname.startsWith("/tournaments/join-tournament/");
     // These pages open straight onto their own full-width header. Profile and logout stay in the
     // sidebar footer, and the sidebar has its own collapse button. Phones keep the bar, because its
     // button is the only way to open the menu there.
-    const headerHiddenHere = (isOnDashboard || isOnTournamentList || isOnTeamBuilding) && !isMobile;
+    const headerHiddenHere =
+        (isOnDashboard || isOnTournamentList || isOnTeamBuilding || isOnJoinTournament) && !isMobile;
     const showHeader = Boolean(user?.token) && !headerHiddenHere;
 
     const items: MenuProps['items'] = [

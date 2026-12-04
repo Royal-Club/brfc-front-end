@@ -1,12 +1,13 @@
 import React from "react";
-import { Button, Dropdown, Tooltip } from "antd";
+import { Avatar, Button, Dropdown, Tooltip } from "antd";
 import type { MenuProps } from "antd";
 import { Player } from "../tournamentTypes";
+import { toAbsolutePlayerPhotoUrl } from "../../../utils/playerPhotoUtils";
+import { initialsOf } from "../squadUtils";
 import {
     MoreOutlined,
     CrownOutlined,
     EditOutlined,
-    HolderOutlined,
     MessageOutlined,
     UserDeleteOutlined,
     SafetyOutlined,
@@ -38,6 +39,7 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
     accentColor = "#C6A15B",
 }) => {
     const isKeeper = player.playingPosition === "GOALKEEPER";
+    const photoSrc = toAbsolutePlayerPhotoUrl(player.photoUrl);
 
     const menu: MenuProps = {
         items: [
@@ -62,7 +64,18 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
 
     const body = (
         <div className="tb-pcard">
-            <HolderOutlined className="tb-pcard__grip" />
+            {/* A plain avatar, not the click-to-enlarge one: the whole row is the drag handle, and
+                the grab cursor says so without a grip icon taking up room. */}
+            <Avatar
+                className="tb-pcard__avatar"
+                size={30}
+                src={photoSrc}
+                alt=""
+                draggable={false}
+                style={{ "--c": accentColor } as React.CSSProperties}
+            >
+                {initialsOf(player.playerName)}
+            </Avatar>
             <div className="tb-pcard__text">
                 <span className="tb-pcard__name" title={player.playerName}>
                     {player.playerName || "processing..."}

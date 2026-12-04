@@ -10,6 +10,8 @@ export interface Player {
     isCaptain?: boolean;
     teamPlayerRole?: string;
     jerseyNumber?: number;
+    /** As the API sends it: usually a relative /files/... path. */
+    photoUrl?: string;
 }
 
 // Team Type

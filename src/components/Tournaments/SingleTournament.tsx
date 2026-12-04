@@ -26,7 +26,6 @@ import {
   CalendarOutlined,
   CheckSquareOutlined,
   EnvironmentOutlined,
-  FileExcelOutlined,
   MessageOutlined,
   SafetyOutlined,
   SearchOutlined,
@@ -34,13 +33,13 @@ import {
   TrophyOutlined,
   UsergroupAddOutlined,
 } from "@ant-design/icons";
-import { exportToExcel } from "../../utils/utils";
 import FixturesPanel from "./Fixtures/FixturesPanel";
 import PrizesPanel from "./Prizes/PrizesPanel";
 import StatsLeaderboardPanel from "./Statistics/StatsLeaderboardPanel";
 import { useGetMyTeamChatRoomQuery } from "../../state/features/teamChat/teamChatSlice";
 import { LiveCountdown, StatusPill } from "../CommonAtoms/ClubUI";
 import TournamentHero, { ArmbandIcon, GlovesIcon, LayersIcon, TournamentHeroStat } from "./Atoms/TournamentHero";
+import TeamSheetExport from "./Atoms/TeamSheetExport";
 import { formatMatchDate, serverTime } from "../../utils/matchTime";
 
 function SingleTournament() {
@@ -188,19 +187,6 @@ function SingleTournament() {
     }
   };
 
-  // Function to handle export of teams data
-  const handleExportTeams = () => {
-    const maxPlayersCount = Math.max(...teams.map((team) => team.players.length));
-    const dataToExport = Array.from({ length: maxPlayersCount }, (_, index) => {
-      const row: { [key: string]: string } = {};
-      teams.forEach((team) => {
-        row[team.teamName] = team.players[index]?.playerName || "";
-      });
-      return row;
-    });
-
-    exportToExcel(dataToExport, `Tournament_Teams_${tournamentId}`);
-  };
 
   const meta = [
     ...(tournament?.tournamentDate
@@ -296,11 +282,6 @@ function SingleTournament() {
             <GoalKeeperDrawer tournamentId={tournamentId} triggerIcon={<SafetyOutlined />} />
             <GoalKeeperPriorityDrawer tournamentId={tournamentId} />
             {isAdmin && <PickerWheelModal teams={teams} />}
-            <Tooltip title={hasTeams ? "Download squads as a spreadsheet" : "Add a team first"}>
-              <Button icon={<FileExcelOutlined />} onClick={handleExportTeams} disabled={!hasTeams}>
-                Export
-              </Button>
-            </Tooltip>
             {isAdmin && (
               <VotingLockControl
                 tournamentId={tournamentId}
@@ -355,6 +336,14 @@ function SingleTournament() {
                           handleAddPlayerToTeam={handleAddPlayerToTeam}
                         />
                       ))}
+                      {/* Last on the board, so it takes the free slot after the squads it exports. */}
+                      <TeamSheetExport
+                        teams={teams}
+                        tournamentName={tournament?.name || tournament?.tournamentName || "Tournament"}
+                        tournamentDate={tournament?.tournamentDate}
+                        venueName={tournament?.venueName}
+                        teamSize={tournament?.teamSize}
+                      />
                     </div>
                   ) : (
                     <div

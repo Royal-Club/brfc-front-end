@@ -500,6 +500,64 @@
     color: #C6A15B;
 }
 
+/* Team sheet export: the last card on the squads board, so it fills the free slot after the teams.
+   Same shape and navy as a team card, picked out in gold. */
+.tb-export {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 14px 14px 14px;
+    text-align: center;
+    border-radius: 14px;
+    color: #F5F7FA;
+    background:
+        radial-gradient(ellipse 90% 55% at 50% 0%, rgba(198, 161, 91, 0.16), transparent 70%),
+        linear-gradient(180deg, #15223F 0%, #0E1830 100%);
+    border: 1px solid rgba(198, 161, 91, 0.7);
+    box-shadow: 0 0 0 1px rgba(198, 161, 91, 0.12), 0 10px 28px rgba(198, 161, 91, 0.14);
+}
+
+.tb-export__art {
+    width: 156px;
+    height: 104px;
+    margin: -4px 0 2px;
+}
+
+.tb-export__title {
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+    color: #FFFFFF;
+}
+
+.tb-export__desc {
+    max-width: 230px;
+    margin-top: 4px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: rgba(245, 247, 250, 0.68);
+    text-wrap: balance;
+}
+
+.tb-export .tb-export__cta.ant-btn {
+    height: 38px;
+    margin-top: 12px;
+    border-radius: 10px;
+    font-weight: 700;
+    color: #0E1830 !important;
+    background: linear-gradient(135deg, #E2C275 0%, #C6A15B 100%) !important;
+    border: none !important;
+    box-shadow: 0 4px 14px rgba(198, 161, 91, 0.3);
+}
+
+.tb-export .tb-export__cta.ant-btn:not(:disabled):hover {
+    background: linear-gradient(135deg, #EDD39A 0%, #D0AD6A 100%) !important;
+}
+
+.tb-export .tb-export__cta.ant-btn:disabled {
+    opacity: 0.75;
+}
+
 .st-count {
     display: inline-flex;
     align-items: center;
@@ -676,7 +734,7 @@
 }
 
 .tb-player {
-    padding: 6px 6px 6px 4px;
+    padding: 6px;
     border-radius: 10px;
     background: rgba(255, 255, 255, 0.035);
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -712,10 +770,19 @@
     min-width: 0;
 }
 
-.tb-pcard__grip {
+/* Player face; initials on the team colour when there is no photo. */
+.tb-pcard__avatar.ant-avatar {
+    --c: #C6A15B;
     flex-shrink: 0;
-    font-size: 12px;
-    color: rgba(245, 247, 250, 0.28);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--c);
+    background: #1B2A4A;
+    border: 1.5px solid var(--c);
+}
+
+.tb-pcard__avatar.ant-avatar img {
+    pointer-events: none;
 }
 
 .tb-pcard__text {
@@ -1179,22 +1246,6 @@
     }
 }
 
-
-/* ── Join Tournament navigation bar ─────────────────────────────── */
-.jt-navbar__actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-.jt-navbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-bottom: -8px;
-}
 
 /* ── Tournaments page ───────────────────────────────────────────── */
 .tg-page {
@@ -1789,4 +1840,355 @@
 
 .logged-in-player-row:hover > td {
     background-color: rgba(198, 161, 91, 0.1) !important;
+}
+
+/* ── Team sheet image (export) ─────────────────────────────────────
+   Drawn off-screen and captured with html2canvas, so it sticks to what that library paints well:
+   flat colours, linear gradients and background images. Sized for a phone, because it is read in a
+   group chat: two team columns, large names. */
+.tsheet-host {
+    position: fixed;
+    top: 0;
+    left: -20000px;
+    pointer-events: none;
+}
+
+.tsheet {
+    box-sizing: border-box;
+    width: 820px;
+    padding: 36px 36px 26px;
+    color: #F5F7FA;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.3;
+    background: linear-gradient(165deg, #1B2A4A 0%, #14213D 42%, #0E1830 100%);
+}
+
+.tsheet *,
+.tsheet *::before,
+.tsheet *::after {
+    box-sizing: border-box;
+}
+
+.tsheet-head {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.tsheet-crest {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 92px;
+    height: 92px;
+    border-radius: 50%;
+    background: linear-gradient(160deg, #FBF7EE 0%, #EDE3CC 100%);
+    border: 2px solid #C6A15B;
+}
+
+.tsheet-crest img {
+    width: auto;
+    height: 74px;
+}
+
+.tsheet-head__text {
+    flex: 1;
+    min-width: 0;
+}
+
+.tsheet-title {
+    font-size: 36px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: #FFFFFF;
+    word-break: break-word;
+}
+
+.tsheet-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 22px;
+    margin-top: 10px;
+    font-size: 16px;
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.92);
+}
+
+.tsheet-meta__label {
+    margin-right: 7px;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: #C6A15B;
+}
+
+.tsheet-date {
+    flex-shrink: 0;
+    width: 96px;
+    overflow: hidden;
+    text-align: center;
+    border: 1.5px solid #C6A15B;
+    border-radius: 14px;
+    background: rgba(14, 24, 48, 0.6);
+}
+
+.tsheet-date__wd {
+    display: block;
+    padding: 4px 0;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #0E1830;
+    background: #C6A15B;
+}
+
+.tsheet-date__day {
+    display: block;
+    padding-top: 4px;
+    font-size: 38px;
+    font-weight: 800;
+    line-height: 1.05;
+    color: #FFFFFF;
+}
+
+.tsheet-date__mon {
+    display: block;
+    padding-bottom: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.75);
+}
+
+.tsheet-rule {
+    height: 2px;
+    margin: 24px 0 22px;
+    background: linear-gradient(90deg, #C6A15B 0%, rgba(198, 161, 91, 0.35) 55%, rgba(198, 161, 91, 0) 100%);
+}
+
+.tsheet-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    align-items: start;
+}
+
+.tsheet-grid--single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.tsheet-team {
+    overflow: hidden;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* The odd team out, centred under the pairs. */
+.tsheet-team--solo {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc((100% - 18px) / 2);
+}
+
+.tsheet-team__band {
+    height: 6px;
+}
+
+.tsheet-team__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tsheet-team__crest {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    font-size: 18px;
+    font-weight: 800;
+    color: #0E1830;
+    background-size: cover;
+    background-position: center;
+}
+
+.tsheet-team__name {
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.15;
+    color: #FFFFFF;
+    word-break: break-word;
+}
+
+.tsheet-team__count {
+    margin-top: 2px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.tsheet-team__list {
+    padding: 4px 10px 8px;
+}
+
+.tsheet-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 6px;
+}
+
+.tsheet-row + .tsheet-row {
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.tsheet-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 2px solid #C6A15B;
+    font-size: 15px;
+    font-weight: 800;
+    background-color: #1B2A4A;
+    background-size: cover;
+    background-position: center;
+}
+
+.tsheet-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 19px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #F5F7FA;
+    word-break: break-word;
+}
+
+.tsheet-badges {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.tsheet-num {
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 800;
+    color: #F5F7FA;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.tsheet-c {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 900;
+    color: #0E1830;
+    background: #F5B841;
+}
+
+.tsheet-gloves {
+    width: 24px;
+    height: auto;
+}
+
+.tsheet-empty {
+    padding: 18px 6px;
+    font-size: 15px;
+    font-style: italic;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.tsheet-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 22px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 13.5px;
+    color: rgba(245, 247, 250, 0.66);
+}
+
+.tsheet-legend {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.tsheet-legend__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.tsheet-foot__club {
+    margin-left: auto;
+    text-align: right;
+}
+
+/* Preview in the export dialog: the generated PNG itself, scaled to fit whole (no scrolling). The
+   top margin keeps it clear of the dialog's close button, as the dialog has no title row. */
+.tsheet-preview {
+    display: flex;
+    justify-content: center;
+    margin-top: 26px;
+}
+
+.tsheet-preview img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 68vh;
+    border-radius: 12px;
+}
+
+/* The loading and error states fill the space the image will take. */
+.tsheet-preview__wait {
+    flex: 1;
+    border-radius: 12px;
+    background: #0E1830;
+}
+
+.tsheet-preview__wait {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 320px;
+    padding: 24px;
+    text-align: center;
+    color: rgba(245, 247, 250, 0.8);
+}
+
+.tsheet-preview__hint {
+    margin-top: 10px;
+    font-size: 12.5px;
+    opacity: 0.7;
 }

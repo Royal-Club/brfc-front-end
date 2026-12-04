@@ -12,6 +12,7 @@ import {
     usePresignTeamLogoUploadMutation,
 } from "../state/features/tournaments/tournamentTeamSlice";
 import { normalizeErrorMessage } from "../utils/normalizeErrorMessage";
+import usePlayerPhotos from "./usePlayerPhotos";
 
 const MAX_LOGO_FILE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_LOGO_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
@@ -25,6 +26,7 @@ interface Player {
     participationStatus: boolean;
     comments: string;
     tournamentParticipantId: number;
+    photoUrl?: string;
 }
 
 interface TeamPlayer {
@@ -36,6 +38,7 @@ interface TeamPlayer {
     isCaptain?: boolean;
     teamPlayerRole?: string;
     jerseyNumber?: number;
+    photoUrl?: string;
 }
 
 interface Teams {
@@ -54,6 +57,10 @@ const useTournamentTeams = (tournamentId: number) => {
 
     const { data: playerListToAddToTeam, refetch: refetchPlayer } =
         usePlayerListToAddToTeamQuery(tournamentQueryParams);
+
+    // Fallback faces from the player list, for any server that does not yet put a photo on each
+    // available player. Squad players already carry theirs.
+    const photoById = usePlayerPhotos();
 
     const [addPlayerToTeam] = useAddPlayerToTeamMutation();
     const [updatePlayerInTeam] = useUpdatePlayerInTeamMutation();
@@ -85,6 +92,7 @@ const useTournamentTeams = (tournamentId: number) => {
                     isCaptain: player.isCaptain,
                     teamPlayerRole: player.teamPlayerRole,
                     jerseyNumber: player.jerseyNumber,
+                    photoUrl: player.photoUrl || photoById[player.playerId],
                 })),
             }));
             setTeams(teams);
@@ -99,10 +107,11 @@ const useTournamentTeams = (tournamentId: number) => {
                 participationStatus: player.participationStatus,
                 comments: player.comments,
                 tournamentParticipantId: player.tournamentParticipantId,
+                photoUrl: player.photoUrl || photoById[player.playerId],
             }));
             setPlayers(players);
         }
-    }, [tournamentSummary, playerListToAddToTeam]);
+    }, [tournamentSummary, playerListToAddToTeam, photoById]);
 
     const handleAddPlayerToTeam = async (
         playingPosition: string,

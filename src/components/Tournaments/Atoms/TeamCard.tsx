@@ -27,10 +27,7 @@ import { useSelector } from "react-redux";
 import { selectLoginInfo } from "../../../state/slices/loginInfoSlice";
 import { canManageTeams } from "../../../utils/roleUtils";
 import { API_URL } from "../../../settings";
-
-/** Kit colours handed out by team id, so a squad keeps its colour wherever it appears. */
-const TEAM_COLORS = ["#C6A15B", "#4C8DFF", "#2E9E5B", "#E5484D", "#8E6CEF", "#14B8A6", "#F59E0B", "#EC4899"];
-export const teamColor = (teamId: number) => TEAM_COLORS[Math.abs(teamId) % TEAM_COLORS.length];
+import { teamColor } from "../squadUtils";
 
 interface TeamCardProps {
     team: Team;
