@@ -1,0 +1,429 @@
+/* Left sidebar: brand block, sectioned menu, account card and collapse toggle.
+   Colours for the menu rows themselves come from the Menu tokens in App.tsx; this file adds the
+   panel, the section labels, the selected bar and the parts antd does not draw. */
+
+/* ── Panel ─────────────────────────────────────────────────────────────── */
+.brfc-side--dark.ant-layout-sider {
+    background: linear-gradient(180deg, #14233F 0%, #0E1830 42%, #0A1426 100%);
+    border-right: 1px solid rgba(198, 161, 91, 0.14);
+}
+
+.brfc-side--light.ant-layout-sider {
+    background: linear-gradient(180deg, #FFFFFF 0%, #F7F8FB 100%);
+    border-right: 1px solid rgba(20, 33, 61, 0.08);
+}
+
+/* Full height of what is actually visible. On a phone 100vh reaches behind the address bar and
+   would hide the account card at the bottom; dvh follows the bar as it shows and hides. */
+.brfc-side.ant-layout-sider {
+    height: 100vh;
+}
+
+@supports (height: 100dvh) {
+    .brfc-side.ant-layout-sider {
+        height: 100dvh;
+    }
+}
+
+.brfc-side__inner {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    /* Keeps the account card clear of the home indicator on notched phones. */
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ── Brand row: crest, wordmark and the menu toggle ───────────────────── */
+.brfc-side__top {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    height: 64px;
+    padding: 0 12px 0 18px;
+}
+
+/* Gold hairline under the brand row, fading out to the right. */
+.brfc-side__top::after {
+    content: "";
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 0;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(198, 161, 91, 0.55) 0%, rgba(198, 161, 91, 0) 100%);
+}
+
+.brfc-side__brand {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    cursor: pointer;
+    outline: none;
+}
+
+.brfc-side__brand:focus-visible .brfc-side__crest {
+    box-shadow: 0 0 0 2px #C6A15B, 0 0 0 5px rgba(198, 161, 91, 0.35);
+}
+
+.brfc-side__crest {
+    box-shadow: 0 0 0 2px #C6A15B, 0 0 0 5px rgba(198, 161, 91, 0.35);
+}
+
+.brfc-side__crest {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(160deg, #FBF7EE 0%, #EDE3CC 100%);
+    box-shadow: 0 0 0 2px #C6A15B, 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+.brfc-side__crest img {
+    width: auto;
+    height: 32px;
+}
+
+.brfc-side__wordmark {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.brfc-side__name {
+    font-size: 22px;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 1.5px;
+    color: #FFFFFF;
+}
+
+.brfc-side__tag {
+    margin-top: 5px;
+    overflow: hidden;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 1.1px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #C6A15B;
+}
+
+.brfc-side--light .brfc-side__name {
+    color: #14213D;
+}
+
+.brfc-side--light .brfc-side__tag {
+    color: #9A7B3E;
+}
+
+/* Collapsed: crest on top, the toggle under it. */
+.brfc-side.is-collapsed .brfc-side__top {
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    height: auto;
+    padding: 12px 0 10px;
+}
+
+.brfc-side.is-collapsed .brfc-side__top::after {
+    left: 14px;
+    right: 14px;
+}
+
+.brfc-side.is-collapsed .brfc-side__brand {
+    flex: 0 0 auto;
+    justify-content: center;
+}
+
+/* Menu toggle: an icon button, quiet until pointed at. */
+.brfc-side__toggle {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    font-size: 16px;
+    color: rgba(245, 247, 250, 0.5);
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease;
+}
+
+.brfc-side__toggle:hover {
+    color: #FFFFFF;
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.brfc-side__toggle:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 1px;
+}
+
+.brfc-side--light .brfc-side__toggle {
+    color: rgba(20, 33, 61, 0.5);
+}
+
+.brfc-side--light .brfc-side__toggle:hover {
+    color: #14213D;
+    background: rgba(20, 33, 61, 0.06);
+}
+
+/* ── Menu ──────────────────────────────────────────────────────────────── */
+.brfc-side .brfc-side__menu {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 4px 0 10px;
+    border-inline-end: 0 !important;
+    background: transparent;
+}
+
+/* Section labels: small tracked capitals above each group. */
+.brfc-side .brfc-side__menu .ant-menu-item-group-title {
+    padding: 16px 24px 6px;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.36);
+}
+
+.brfc-side--light .brfc-side__menu .ant-menu-item-group-title {
+    color: rgba(20, 33, 61, 0.42);
+}
+
+.brfc-side .brfc-side__menu > .ant-menu-item-group:first-child > .ant-menu-item-group-title {
+    padding-top: 10px;
+}
+
+/* Collapsed, a label becomes a short divider between the groups' icons. */
+.brfc-side .ant-menu-inline-collapsed .ant-menu-item-group-title {
+    height: 1px;
+    margin: 10px 22px;
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.brfc-side--light .ant-menu-inline-collapsed .ant-menu-item-group-title {
+    background: rgba(20, 33, 61, 0.1);
+}
+
+/* Nothing to divide above the first group; the brand's hairline already sits there. */
+.brfc-side .ant-menu-inline-collapsed > .ant-menu-item-group:first-child > .ant-menu-item-group-title {
+    display: none;
+}
+
+.brfc-side .brfc-side__menu .ant-menu-item,
+.brfc-side .brfc-side__menu .ant-menu-submenu-title {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+/* Selected row: the tint from the theme, a gold bar down the left edge and a bolder label. */
+.brfc-side .brfc-side__menu .ant-menu-item-selected {
+    font-weight: 700;
+    box-shadow: inset 3px 0 0 #C6A15B;
+}
+
+.brfc-side--dark .brfc-side__menu .ant-menu-item-selected {
+    background: linear-gradient(90deg, rgba(198, 161, 91, 0.26) 0%, rgba(198, 161, 91, 0.07) 100%);
+}
+
+.brfc-side--dark .brfc-side__menu .ant-menu-item-selected .anticon {
+    color: #E2C275;
+}
+
+/* Rows inside an open submenu: a little smaller, hung off a faint guide line. */
+.brfc-side .brfc-side__menu .ant-menu-sub.ant-menu-inline {
+    position: relative;
+    background: transparent;
+}
+
+/* antd already uses this pseudo-element as a clearfix with display: table, which would collapse the
+   line to nothing; display: block is what lets top/bottom stretch it. */
+.brfc-side .brfc-side__menu .ant-menu-sub.ant-menu-inline::before {
+    content: "";
+    display: block;
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 42px;
+    width: 1px;
+    background: rgba(255, 255, 255, 0.09);
+}
+
+.brfc-side .brfc-side__menu .ant-menu-sub.ant-menu-inline .ant-menu-sub.ant-menu-inline::before {
+    left: 66px;
+}
+
+.brfc-side--light .brfc-side__menu .ant-menu-sub.ant-menu-inline::before {
+    background: rgba(20, 33, 61, 0.1);
+}
+
+.brfc-side .brfc-side__menu .ant-menu-sub .ant-menu-item,
+.brfc-side .brfc-side__menu .ant-menu-sub .ant-menu-submenu-title {
+    height: 36px;
+    line-height: 36px;
+    font-size: 13.5px;
+}
+
+/* ── Account card ──────────────────────────────────────────────────────── */
+.brfc-side__foot {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 10px 10px;
+    padding: 10px 8px 10px 10px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.brfc-side--light .brfc-side__foot {
+    background: rgba(20, 33, 61, 0.03);
+    border-color: rgba(20, 33, 61, 0.08);
+}
+
+.brfc-side__me {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 0;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    background: none;
+    border: 0;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.brfc-side__me:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 3px;
+}
+
+.brfc-side__avatar.ant-avatar {
+    flex-shrink: 0;
+    font-size: 13px;
+    font-weight: 800;
+    color: #E2C275;
+    background: linear-gradient(160deg, #22355C 0%, #14213D 100%);
+    box-shadow: 0 0 0 2px #0E1830, 0 0 0 3.5px #C6A15B;
+}
+
+.brfc-side--light .brfc-side__avatar.ant-avatar {
+    box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3.5px #C6A15B;
+}
+
+.brfc-side__me-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.brfc-side__me-name {
+    overflow: hidden;
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #F5F7FA;
+}
+
+.brfc-side--light .brfc-side__me-name {
+    color: #14213D;
+}
+
+.brfc-side__me-role {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.brfc-side__role {
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 800;
+    line-height: 17px;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: #0E1830;
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+}
+
+.brfc-side__role-more {
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(245, 247, 250, 0.5);
+}
+
+.brfc-side--light .brfc-side__role-more {
+    color: rgba(20, 33, 61, 0.5);
+}
+
+.brfc-side__logout.ant-btn {
+    flex-shrink: 0;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.brfc-side--light .brfc-side__logout.ant-btn {
+    color: rgba(20, 33, 61, 0.5);
+}
+
+.brfc-side__logout.ant-btn:hover,
+.brfc-side__logout.ant-btn:focus-visible {
+    color: #FF6B6B !important;
+    background: rgba(255, 107, 107, 0.12) !important;
+}
+
+/* Collapsed: avatar over the logout button, no card around them. */
+.brfc-side.is-collapsed .brfc-side__foot {
+    flex-direction: column;
+    gap: 6px;
+    margin: 8px 8px 10px;
+    padding: 8px 0;
+    background: transparent;
+    border-color: transparent;
+}
+
+.brfc-side.is-collapsed .brfc-side__me {
+    flex: 0 0 auto;
+}
+
+/* ── Touch screens ─────────────────────────────────────────────────────── */
+/* Thumb-sized targets for the icon buttons, and full-strength colours since there is no hover. */
+@media (hover: none) and (pointer: coarse) {
+    .brfc-side__toggle,
+    .brfc-side__logout.ant-btn {
+        width: 40px;
+        height: 40px;
+        font-size: 17px;
+    }
+
+    .brfc-side--dark .brfc-side__toggle,
+    .brfc-side--dark .brfc-side__logout.ant-btn {
+        color: rgba(245, 247, 250, 0.8);
+    }
+}

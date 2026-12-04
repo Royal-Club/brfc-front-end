@@ -1,30 +1,31 @@
 import {
     BookOutlined,
     CrownOutlined,
-    DollarOutlined,
-    EyeOutlined,
+    DashboardOutlined,
+    EnvironmentOutlined,
     FireOutlined,
     LogoutOutlined,
     MenuFoldOutlined,
     MenuUnfoldOutlined,
-    PieChartOutlined,
-    ProjectOutlined,
-    RadarChartOutlined,
+    PlayCircleOutlined,
     ReadOutlined,
     SafetyCertificateOutlined,
+    TeamOutlined,
     TrophyOutlined,
+    WalletOutlined,
 } from "@ant-design/icons";
 import type { MenuProps } from "antd";
-import { Avatar, Button, Layout, Menu, Modal, theme, Tooltip, Typography } from "antd";
+import { Avatar, Button, Layout, Menu, Modal, Tooltip } from "antd";
 import React, { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthHook } from "../../hooks/useAuthHook";
 import { selectLoginInfo, selectUserImage } from "../../state/slices/loginInfoSlice";
+import { initialsOf } from "../Tournaments/squadUtils";
 import companyLogo from "./../../assets/logo.png";
+// Styles: theme/sidebar.css, loaded once in index.tsx.
 
 const { Sider } = Layout;
-const { Title, Text } = Typography;
 type MenuItem = Required<MenuProps>["items"][number];
 function getItem(
   label: React.ReactNode,
@@ -43,6 +44,10 @@ function getItem(
     disabled,
   } as MenuItem;
 }
+
+/** A labelled section of the menu. Collapsed, the label becomes a thin divider. */
+const group = (key: string, label: string, children: MenuItem[]): MenuItem =>
+  ({ type: "group", key, label, children } as MenuItem);
 
 /**
  * Maps a leaf route path to the submenu key(s) that must be open for that
@@ -70,11 +75,22 @@ const ROUTE_ANCESTORS: Record<string, string[]> = {
   "/ac/reports/balance-sheet": ["financeSubMenu", "acReportsSubMenu"],
   "/ac/reports/contributions": ["financeSubMenu", "acReportsSubMenu"],
   "/ac/reports/bill-payments": ["financeSubMenu", "acReportsSubMenu"],
-  "/venues": ["venueSubMenu"],
-  "/tournaments": ["tournamentSubMenu"],
 };
 
 const getAncestorKeys = (pathname: string): string[] => ROUTE_ANCESTORS[pathname] ?? [];
+
+/** Sections whose detail pages keep the section's own entry highlighted. */
+const SECTION_ROOTS = ["/resources", "/tournaments"];
+
+/** Highest role first, for the one chip the profile card has room for. */
+const ROLE_ORDER = ["SUPERADMIN", "ADMIN", "COORDINATOR", "ACCOUNTANT", "PLAYER"];
+const ROLE_LABEL: Record<string, string> = { SUPERADMIN: "Super admin" };
+const roleLabel = (role: string) =>
+  ROLE_LABEL[role] ?? role.charAt(0) + role.slice(1).toLowerCase().replace(/_/g, " ");
+const roleRank = (role: string) => {
+  const i = ROLE_ORDER.indexOf(role);
+  return i < 0 ? ROLE_ORDER.length : i;
+};
 
 interface LeftSidebarComponentProps {
   collapsed: boolean;
@@ -92,17 +108,13 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
   const loginInfo = useSelector(selectLoginInfo);
   const userImage = useSelector(selectUserImage);
   const { logout } = useAuthHook();
-  const {
-    token: { colorBorderSecondary, colorFillTertiary, colorTextSecondary },
-  } = theme.useToken();
 
   // Root path renders the Dashboard, so highlight the Dashboard item there.
   const currentPath =
     location.pathname === "/" ? "/dashboard" : location.pathname;
-  // A resource detail page keeps its library entry highlighted.
-  const selectedKey = currentPath.startsWith("/resources/")
-    ? "/resources"
-    : currentPath;
+  // A detail page (a resource, a tournament's RSVP or team building) keeps its section highlighted.
+  const selectedKey =
+    SECTION_ROOTS.find((root) => currentPath.startsWith(`${root}/`)) ?? currentPath;
   const [isMobile, setIsMobile] = useState(false);
   const [openKeys, setOpenKeys] = useState<string[]>(() =>
     getAncestorKeys(selectedKey)
@@ -119,60 +131,63 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
   const canManageCostTypes = isUserAdmin || loginInfo.roles.includes("ACCOUNTANT");
 
   const items: MenuProps["items"] = [
-    getItem("Dashboard", "/dashboard", <PieChartOutlined />),
-    getItem("Match Center", "/tournament-viewer", <EyeOutlined />),
-    getItem("Player", "setupSubMenu", <RadarChartOutlined />, [
-      getItem(
-        "Player Registration",
-        "/player",
-        null,
-        undefined,
-        undefined,
-        !isUserAdmin
-      ),
-      getItem("Player List", "/players"),
-      getItem("Player Statistics", "/player-statistics"),
-      getItem("Compare Players", "/player-comparison"),
-      getItem("Attendance", "/player-attendance"),
+    group("grp-matchday", "Matchday", [
+      getItem("Dashboard", "/dashboard", <DashboardOutlined />),
+      getItem("Match Center", "/tournament-viewer", <PlayCircleOutlined />),
+      // Each used to be a submenu holding a single link of the same name.
+      getItem("Tournaments", "/tournaments", <TrophyOutlined />),
+      getItem("Venues", "/venues", <EnvironmentOutlined />),
     ]),
-    getItem("Hall of Fame", "/hall-of-fame", <CrownOutlined />),
-    getItem("Finance", "financeSubMenu", <DollarOutlined />, [
-      getItem("Configuration", "ConfigurationSubMenu", null, [
-        getItem("Voucher Types", "/ac/voucher-types", null, undefined, undefined, !isUserAdmin),
-        getItem("AC Natures", "/ac/natures", null, undefined, undefined, !isUserAdmin),
-        getItem("Chart of Account", "/ac/charts", null, undefined, undefined, !isUserAdmin),
-        getItem("Cost Types", "/ac/cost-types", null, undefined, undefined, !canManageCostTypes),
+    group("grp-squad", "Squad", [
+      getItem("Players", "setupSubMenu", <TeamOutlined />, [
+        getItem(
+          "Player Registration",
+          "/player",
+          null,
+          undefined,
+          undefined,
+          !isUserAdmin
+        ),
+        getItem("Player List", "/players"),
+        getItem("Player Statistics", "/player-statistics"),
+        getItem("Compare Players", "/player-comparison"),
+        getItem("Attendance", "/player-attendance"),
       ]),
-      getItem("Collections (+)", "/ac/collections"),
-      getItem("Bill Payment (-)", "/ac/bill-payments"),
-      getItem("Voucher", "VoucherSubMenu", null, [
-        getItem("Voucher Register", "/ac/vouchers"),
+      getItem("Hall of Fame", "/hall-of-fame", <CrownOutlined />),
+      getItem("Auction", "/auction", <FireOutlined />),
+    ]),
+    group("grp-club", "Club", [
+      getItem("Finance", "financeSubMenu", <WalletOutlined />, [
+        getItem("Configuration", "ConfigurationSubMenu", null, [
+          getItem("Voucher Types", "/ac/voucher-types", null, undefined, undefined, !isUserAdmin),
+          getItem("AC Natures", "/ac/natures", null, undefined, undefined, !isUserAdmin),
+          getItem("Chart of Account", "/ac/charts", null, undefined, undefined, !isUserAdmin),
+          getItem("Cost Types", "/ac/cost-types", null, undefined, undefined, !canManageCostTypes),
+        ]),
+        getItem("Collections (+)", "/ac/collections"),
+        getItem("Bill Payment (-)", "/ac/bill-payments"),
+        getItem("Voucher", "VoucherSubMenu", null, [
+          getItem("Voucher Register", "/ac/vouchers"),
+        ]),
+        getItem("Transaction Log", "/ac/transaction-logs"),
+        getItem("Accounts Reports", "acReportsSubMenu", null, [
+          // Open to every member: the club publishes its position, spending and who is behind on
+          // dues to the whole squad rather than to admins alone.
+          getItem("Financial Health", "/ac/reports/financial-health"),
+          // Only for members who might be holding money. Everyone else has no balance of their own,
+          // and sees the club-wide split on Financial Health instead.
+          getItem("My Cash in Hand", "/ac/reports/my-cash-in-hand", null, undefined, undefined, !holdsClubCash),
+          getItem("Accounts Report", "/ac/reports/accounts-summary"),
+          getItem("Balances Summary", "/ac/reports/balance-summary"),
+          getItem("Balances Sheet", "/ac/reports/balance-sheet"),
+          getItem("Contribution Report", "/ac/reports/contributions"),
+          getItem("Bill Payment Report", "/ac/reports/bill-payments"),
+        ]),
       ]),
-      getItem("Transaction Log", "/ac/transaction-logs"),
-      getItem("Accounts Reports", "acReportsSubMenu", null, [
-        // Open to every member: the club publishes its position, spending and who is behind on
-        // dues to the whole squad rather than to admins alone.
-        getItem("Financial Health", "/ac/reports/financial-health"),
-        // Only for members who might be holding money. Everyone else has no balance of their own,
-        // and sees the club-wide split on Financial Health instead.
-        getItem("My Cash in Hand", "/ac/reports/my-cash-in-hand", null, undefined, undefined, !holdsClubCash),
-        getItem("Accounts Report", "/ac/reports/accounts-summary"),
-        getItem("Balances Summary", "/ac/reports/balance-summary"),
-        getItem("Balances Sheet", "/ac/reports/balance-sheet"),
-        getItem("Contribution Report", "/ac/reports/contributions"),
-        getItem("Bill Payment Report", "/ac/reports/bill-payments"),
-      ]),
+      getItem("Club Rules", "/club-rules", <BookOutlined />),
+      getItem("Resources", "/resources", <ReadOutlined />),
+      getItem("Role Management", "/role-management", <SafetyCertificateOutlined />),
     ]),
-    getItem("Venue", "venueSubMenu", <ProjectOutlined />, [
-      getItem("Venues", "/venues"),
-    ]),
-    getItem("Tournaments", "tournamentSubMenu", <TrophyOutlined />, [
-      getItem("Tournaments", "/tournaments"),
-    ]),
-    getItem("Club Rules", "/club-rules", <BookOutlined />),
-    getItem("Resources", "/resources", <ReadOutlined />),
-    getItem("Auction", "/auction", <FireOutlined />),
-    getItem("Role Management", "/role-management", <SafetyCertificateOutlined />),
   ];
 
   useEffect(() => {
@@ -207,10 +222,23 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
     setOpenKeys(keys as string[]);
   };
 
-  const roleLabel = useMemo(
-    () => loginInfo?.roles?.filter(Boolean).join(", ") || "User",
+  // One chip for the highest role; the full list is in the tooltip.
+  const roles = useMemo(
+    () => [...(loginInfo?.roles ?? [])].filter(Boolean).sort((a, b) => roleRank(a) - roleRank(b)),
     [loginInfo?.roles]
   );
+  const primaryRole = roles[0];
+  const allRoles = roles.map(roleLabel).join(", ") || "Member";
+  const userName = loginInfo?.username || "User";
+
+  // No hover tooltips in the phone drawer: a tap opens one, and when the drawer then slides away
+  // the tooltip is left floating on the page. Every button there has an aria-label instead.
+  const hint = (text: string) => (isMobile ? undefined : text);
+
+  const goToProfile = () => {
+    navigate("/profile");
+    if (isMobile) onToggleCollapse(true);
+  };
 
   const confirmLogout = () => {
     Modal.confirm({
@@ -223,6 +251,14 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
       },
     });
   };
+
+  const siderClass = [
+    "brfc-side",
+    isDarkMode ? "brfc-side--dark" : "brfc-side--light",
+    collapsed ? "is-collapsed" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <>
@@ -244,6 +280,7 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
 
       <Sider
         width={260}
+        className={siderClass}
         theme={isDarkMode ? "dark" : "light"}
         breakpoint="lg"
         onBreakpoint={(broken: any) => {
@@ -255,48 +292,57 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
         onCollapse={(collapsed: any, type: any) => {
           onToggleCollapse(collapsed);
         }}
+        // Height lives in theme/sidebar.css: 100dvh where supported, so on a phone the account card
+        // is not hidden behind the browser's address bar.
         style={{
-          height: "100vh",
           position: isMobile ? 'fixed' : 'relative',
           left: isMobile && collapsed ? '-260px' : '0',
           zIndex: isMobile ? 1000 : 'auto',
           transition: isMobile ? 'left 0.2s ease-in-out' : 'all 0.2s ease-in-out',
-          // Match the menu's navy so logo + nav + footer read as one panel.
-          background: isDarkMode ? "#0E1830" : undefined,
         }}
         trigger={null}
         collapsible
         collapsed={collapsed}
       >
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            height: "100%",
-          }}
-        >
-          {/* Logo — fixed 64px to align with the header row */}
-          <div
-            className="demo-logo-vertical"
-            onClick={() => navigate("/")}
-            style={{
-              cursor: "pointer",
-              height: 64,
-              flexShrink: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: collapsed ? "center" : "flex-start",
-              gap: 10,
-              padding: collapsed ? "0" : "0 16px",
-              margin: 0,
-            }}
-          >
-            <img src={companyLogo} alt="BRFC" />
-            {!collapsed && (
-              <Title level={2} style={{ margin: 0, fontSize: 32 }}>
-                BRFC
-              </Title>
-            )}
+        <div className="brfc-side__inner">
+          {/* Brand and menu toggle — 64px expanded, to line up with the header row. Collapsed,
+              the toggle drops under the crest. */}
+          <div className="brfc-side__top">
+            <div
+              className="brfc-side__brand"
+              onClick={() => navigate("/")}
+              role="link"
+              tabIndex={0}
+              aria-label="BRFC, BJIT Royal Football Club: home"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") navigate("/");
+              }}
+            >
+              {/* On a light badge: the crest's navy outline vanishes against the navy panel. */}
+              <span className="brfc-side__crest">
+                <img src={companyLogo} alt="" />
+              </span>
+              {!collapsed && (
+                <span className="brfc-side__wordmark">
+                  <span className="brfc-side__name">BRFC</span>
+                  <span className="brfc-side__tag">Royal Football Club</span>
+                </span>
+              )}
+            </div>
+
+            {/* The top bar's menu button is missing on pages that hide that bar, so the sidebar
+                carries its own. On a phone it closes the drawer. */}
+            <Tooltip title={hint(collapsed ? "Expand menu" : "Collapse menu")} placement="right">
+              <button
+                type="button"
+                className="brfc-side__toggle"
+                onClick={() => onToggleCollapse(!collapsed)}
+                aria-label={isMobile ? "Close menu" : collapsed ? "Expand menu" : "Collapse menu"}
+                aria-expanded={!collapsed}
+              >
+                {collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+              </button>
+            </Tooltip>
           </div>
 
           {/* Navigation */}
@@ -307,103 +353,44 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
             onOpenChange={onOpenChange}
             items={items}
             mode="inline"
-            className="sidebarScroll"
-            style={{
-              borderRight: 0,
-              flex: 1,
-              minHeight: 0,
-              overflow: "auto",
-            }}
+            className="brfc-side__menu sidebarScroll"
             theme={isDarkMode ? "dark" : "light"}
           />
 
-          {/* Account footer */}
-          <div
-            style={{
-              flexShrink: 0,
-              borderTop: `1px solid ${colorBorderSecondary}`,
-              padding: collapsed ? "12px 0" : "12px 16px",
-              display: "flex",
-              flexDirection: collapsed ? "column" : "row",
-              alignItems: "center",
-              justifyContent: collapsed ? "center" : "space-between",
-              gap: collapsed ? 8 : 12,
-            }}
-          >
-            <div
-              onClick={() => {
-                navigate("/profile");
-                if (isMobile) onToggleCollapse(true);
-              }}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 10,
-                cursor: "pointer",
-                minWidth: 0,
-                flex: collapsed ? "unset" : 1,
-              }}
-            >
-              <Tooltip title={collapsed ? loginInfo?.username : ""} placement="right">
-                <Avatar src={userImage} alt={loginInfo?.username} size={collapsed ? 32 : 36} />
-              </Tooltip>
-              {!collapsed && (
-                <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-                  <Text strong ellipsis style={{ fontSize: 14, lineHeight: "18px" }}>
-                    {loginInfo?.username || "User"}
-                  </Text>
-                  <Text
-                    type="secondary"
-                    ellipsis
-                    style={{ fontSize: 12, lineHeight: "16px" }}
-                  >
-                    {roleLabel}
-                  </Text>
-                </div>
-              )}
-            </div>
+          {/* Account card */}
+          <div className="brfc-side__foot">
+            <Tooltip title={hint(collapsed ? `${userName} · ${allRoles}` : allRoles)} placement={collapsed ? "right" : "top"}>
+              <button type="button" className="brfc-side__me" onClick={goToProfile} aria-label={`${userName}, open profile`}>
+                <Avatar
+                  className="brfc-side__avatar"
+                  src={userImage || undefined}
+                  alt=""
+                  size={collapsed ? 32 : 36}
+                >
+                  {initialsOf(userName)}
+                </Avatar>
+                {!collapsed && (
+                  <span className="brfc-side__me-text">
+                    <span className="brfc-side__me-name">{userName}</span>
+                    <span className="brfc-side__me-role">
+                      <span className="brfc-side__role">{primaryRole ? roleLabel(primaryRole) : "Member"}</span>
+                      {roles.length > 1 && <span className="brfc-side__role-more">+{roles.length - 1}</span>}
+                    </span>
+                  </span>
+                )}
+              </button>
+            </Tooltip>
 
-            <Tooltip title="Logout" placement={collapsed ? "right" : "top"}>
+            <Tooltip title={hint("Logout")} placement={collapsed ? "right" : "top"}>
               <Button
                 type="text"
+                className="brfc-side__logout"
                 icon={<LogoutOutlined />}
                 onClick={confirmLogout}
                 aria-label="Logout"
-                style={{
-                  color: "#ff4d4f",
-                  flexShrink: 0,
-                  background: collapsed ? "transparent" : colorFillTertiary,
-                }}
               />
             </Tooltip>
           </div>
-
-          {/* The top bar's menu button is missing on pages that hide that bar, so the sidebar
-              carries its own. Phones close the drawer by tapping outside it instead. */}
-          {!isMobile && (
-            <Tooltip title={collapsed ? "Expand menu" : ""} placement="right">
-              <Button
-                type="text"
-                block
-                icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-                onClick={() => onToggleCollapse(!collapsed)}
-                aria-label={collapsed ? "Expand menu" : "Collapse menu"}
-                aria-expanded={!collapsed}
-                style={{
-                  flexShrink: 0,
-                  height: 40,
-                  borderRadius: 0,
-                  borderTop: `1px solid ${colorBorderSecondary}`,
-                  justifyContent: collapsed ? "center" : "flex-start",
-                  padding: collapsed ? 0 : "0 20px",
-                  fontSize: 13,
-                  color: colorTextSecondary,
-                }}
-              >
-                {!collapsed && "Collapse menu"}
-              </Button>
-            </Tooltip>
-          )}
         </div>
       </Sider>
     </>

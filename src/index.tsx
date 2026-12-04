@@ -7,6 +7,7 @@ import "./theme/clubUI.css";
 // use both, and importing them per chunk gave a production build a conflicting CSS order.
 import "./theme/matchdayCard.css";
 import "./theme/squadListModal.css";
+import "./theme/sidebar.css";
 import "./components/Tournaments/Atoms/GoalKeeperPriorityDrawer.css";
 import reportWebVitals from "./reportWebVitals";
 import { Provider } from "react-redux";

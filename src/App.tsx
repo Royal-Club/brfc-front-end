@@ -228,16 +228,24 @@ function App() {
                         colorText: isDarkMode ? "#ffffff" : "#000000",
                     },
                     Menu: {
-                        // Dark sidebar — club navy panel with clearly readable
-                        // light text and a gold "selected" pill (navy text on gold).
+                        // Sidebar rhythm: 40px rows, inset 10px with rounded corners.
+                        itemHeight: 40,
+                        itemBorderRadius: 10,
+                        itemMarginInline: 10,
+                        itemMarginBlock: 2,
+                        iconSize: 16,
+                        collapsedIconSize: 17,
+                        // Dark sidebar — club navy panel with clearly readable light text. The
+                        // selected row is a gold tint with gold text; theme/sidebar.css adds the
+                        // gold bar down its left edge.
                         darkItemBg: club.navyDeep,
-                        darkSubMenuItemBg: "#0A1526",
+                        darkSubMenuItemBg: "transparent",
                         darkPopupBg: club.navy,
-                        darkItemColor: "rgba(245, 247, 250, 0.78)",
+                        darkItemColor: "rgba(245, 247, 250, 0.74)",
                         darkItemHoverColor: "#ffffff",
-                        darkItemHoverBg: "rgba(198, 161, 91, 0.14)",
-                        darkItemSelectedBg: club.gold,
-                        darkItemSelectedColor: club.navyDeep,
+                        darkItemHoverBg: "rgba(255, 255, 255, 0.06)",
+                        darkItemSelectedBg: "rgba(198, 161, 91, 0.18)",
+                        darkItemSelectedColor: "#F1D58F",
                         darkGroupTitleColor: "rgba(245, 247, 250, 0.45)",
                         darkItemDisabledColor: "rgba(245, 247, 250, 0.28)",
                         // Light sidebar counterpart.
