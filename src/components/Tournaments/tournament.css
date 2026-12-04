@@ -945,6 +945,13 @@
     color: rgba(245, 247, 250, 0.8);
 }
 
+/* Touch screens have no hover to bring the options up, so show them at full strength there. */
+@media (hover: none) {
+    .tb-pcard__badges .ant-btn {
+        color: rgba(245, 247, 250, 0.8);
+    }
+}
+
 .tb-pcard__badges .ant-btn:hover {
     color: #E2C275 !important;
     background: rgba(255, 255, 255, 0.08) !important;
