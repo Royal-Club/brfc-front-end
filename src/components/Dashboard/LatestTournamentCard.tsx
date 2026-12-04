@@ -17,7 +17,7 @@ import { selectLoginInfo } from '../../state/slices/loginInfoSlice';
 import { Link } from 'react-router-dom';
 import { normalizeErrorMessage } from '../../utils/normalizeErrorMessage';
 import { isRsvpUnchanged } from '../../utils/rsvpAnswer';
-import { MatchdayHero, ReplyPanel, SquadPanel, SquadStatusKey } from '../CommonAtoms/MatchdayHero';
+import { MatchdayHero, ReplyPanel, SquadPanel, SquadStatusKey, kickersFrom } from '../CommonAtoms/MatchdayHero';
 import SquadListModal from '../CommonAtoms/SquadListModal';
 import GoalKeeperPriorityDrawer from '../Tournaments/Atoms/GoalKeeperPriorityDrawer';
 import { formatDayPhrase, serverTime } from '../../utils/matchTime';
@@ -176,6 +176,7 @@ const LatestTournamentCard: React.FC = () => {
                 upcomingLabel="Upcoming"
                 flags={votingLocked ? <span className="mdc-flag"><LockOutlined /> Team list locked</span> : undefined}
                 actions={<GoalKeeperPriorityDrawer tournamentId={tournament.id} />}
+                kickers={kickersFrom(tournamentPlayers)}
             >
                 <SquadPanel
                     confirmed={confirmedCount}

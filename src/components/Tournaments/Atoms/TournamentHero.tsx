@@ -1,5 +1,5 @@
 import React from "react";
-import { StadiumArt } from "../../CommonAtoms/MatchdayHero";
+import { StadiumArt } from "../../CommonAtoms/MatchdayShot";
 
 // ─── Stat icons that antd does not ship ─────────────────────────────────────
 

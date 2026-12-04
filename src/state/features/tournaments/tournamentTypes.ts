@@ -38,6 +38,8 @@ export interface TournamentPlayerInfoType {
     jerseyNumber?: number;
     photoUrl?: string;
     photoKey?: string;
+    /** When the current answer was given (server time, no offset); null before any answer. */
+    answeredAt?: string | null;
 }
 
 export interface IoTournamentSummaryResType extends BasicResType {

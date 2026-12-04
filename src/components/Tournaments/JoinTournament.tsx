@@ -22,7 +22,7 @@ import { club } from "../../theme/clubTheme";
 import useIsMobile from "../../hooks/useIsMobile";
 import { useGetMyTeamChatRoomQuery } from "../../state/features/teamChat/teamChatSlice";
 import { useGetTournamentSummaryQuery } from "../../state/features/tournaments/tournamentsSlice";
-import { MatchdayHero, ReplyPanel, SquadPanel, SquadStatusKey } from "../CommonAtoms/MatchdayHero";
+import { MatchdayHero, ReplyPanel, SquadPanel, SquadStatusKey, kickersFrom } from "../CommonAtoms/MatchdayHero";
 import SquadListModal from "../CommonAtoms/SquadListModal";
 import { formatDayPhrase, serverTime } from "../../utils/matchTime";
 
@@ -147,6 +147,7 @@ export default function JoinTournament() {
         status={tournamentInfo?.tournamentStatus}
         upcomingLabel="Upcoming matchday"
         singleColumn={!loggedInPlayer}
+        kickers={kickersFrom(players)}
         flags={votingLocked ? <span className="mdc-flag"><LockOutlined /> Team list locked</span> : undefined}
         actions={
           <>

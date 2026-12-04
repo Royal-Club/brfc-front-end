@@ -89,6 +89,70 @@
     }
 }
 
+/* ── The shot ───────────────────────────────────────────────────────────
+   Text in the goal art (components/CommonAtoms/MatchdayShot.tsx). The kicker, ball, net and score
+   are moved by that component's clock, not by CSS, so there are no animations here. */
+.mdc-shot__score {
+    font-weight: 900;
+    font-style: italic;
+    font-variant-numeric: tabular-nums;
+    paint-order: stroke;
+    stroke: rgba(5, 10, 21, 0.8);
+    stroke-width: 5px;
+    stroke-linejoin: round;
+}
+
+/* Same green as the confirmed count in the squad panel: this is that count, one goal at a time. */
+.mdc-shot__num {
+    font-size: 48px;
+    fill: #4BD37A;
+}
+
+.mdc-shot__unit {
+    font-size: 17px;
+    letter-spacing: 1.5px;
+    fill: #F5F7FA;
+}
+
+.mdc-shot__goal {
+    font-size: 34px;
+    letter-spacing: 1px;
+    fill: #EACB7E;
+}
+
+/* The scorer's shirt name, under the score. */
+.mdc-shot__name {
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    fill: #F5F7FA;
+    paint-order: stroke;
+    stroke: rgba(5, 10, 21, 0.85);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+}
+
+.mdc-kicker__shirt-num {
+    font-size: 13px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    fill: #0E1830;
+}
+
+/* Name and number over the kicker on the run-up. */
+.mdc-kicker__tag {
+    fill: rgba(5, 10, 21, 0.82);
+    stroke: #C6A15B;
+    stroke-width: 1;
+}
+
+.mdc-kicker__tag-text {
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    fill: #EACB7E;
+}
+
 /* ── Header ─────────────────────────────────────────────────────────── */
 .mdc-head,
 .mdc-body {
@@ -906,6 +970,7 @@
     .mdc-badge--live::before {
         animation: none;
     }
+
 }
 
 /* ── Narrower screens ───────────────────────────────────────────────── */
