@@ -1,314 +1,59 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { serverTime } from "../../utils/matchTime";
+import {
+    BACK,
+    GROUND,
+    KEEPER,
+    K_HIP,
+    K_NECK,
+    K_SHOULDER,
+    K_THIGH,
+    K_UPPER,
+    K_WAIST,
+    NET_FLOOR,
+    NET_R,
+    RESPOT,
+    SHIN,
+    SHOTS,
+    STILL,
+    STRIKE,
+    THIGH,
+    TORSO,
+    TURN,
+    UPPER_ARM,
+    ballAt,
+    crossTime,
+    hitTime,
+    keeperAt,
+    keeperPlan,
+    kickerAt,
+    kickerJoints,
+    lerp,
+    netBulge,
+    shouting,
+    span,
+} from "./matchdayMotion";
+import type { Shot } from "./matchdayMotion";
 
 // ─── The matchday shot ──────────────────────────────────────────────────────
 // An original drawing (goal, net, ball, six-yard box) behind the matchday header. Decorative only.
 // On a loop the squad take their kicks: each confirmed player, in the order they said yes, runs up,
-// plants beside the ball and strikes it into the net, a different part of the goal each time, then
-// celebrates while their place in the squad and their shirt name come up in the net ("3 IN").
+// plants beside the ball and strikes it past the goalkeeper into the net, a different part of the goal
+// each time, then celebrates while their place in the squad and their full name come up in the net
+// ("3 IN"). The keeper dives every time, a hand's width short or the wrong way, and gets back up.
 //
-// The kicker is a jointed figure (hips, knees, ankles, shoulders, elbows) posed frame by frame from a
-// running stride and a set of key poses, so the run and the strike move like a footballer's. One clock
-// drives the kicker, the ball, the net and the score, so they always agree; it pauses while the art is
-// off screen. With reduced motion nothing moves: the ball is already in the net and the whole squad's
-// count shows. Styles: the mdc-shot rules in theme/matchdayCard.css.
+// Both players are jointed figures; matchdayMotion.ts poses them and moves the ball. One clock drives
+// everything, so the boot, the ball, the keeper, the net and the score always agree; it pauses while
+// the art is off screen. With reduced motion nothing moves: the ball is already in the net past the
+// beaten keeper, and the whole squad's count shows. Styles: the mdc-shot rules in theme/matchdayCard.css.
 //
 // Lengths are SVG user units: the viewBox is 520 x 160.
 
-// ─── Scene ──────────────────────────────────────────────────────────────────
-
-/** Grass under the kicker and the ball's spot; nearer the viewer than the goal line (y 132). */
-const GROUND = 155;
-/** The ball at rest on its spot. */
-const SPOT = { x: 398, y: 145, r: 10 };
 /** The ball is drawn about this point at this size, then moved and scaled into place. */
 const BALL = { x: 432, y: 110, r: 36 };
-/** Floor of the net at the back of the goal, and the ball's size once it is back there. */
-const NET_FLOOR = 124;
-const NET_R = 7.8;
-/** Where the back of the goal is, for the score to sit inside. */
-const BACK = { left: 94, right: 286 };
-/** How fast a ball drops in the net, units/s², and how much of its speed a bounce keeps. */
-const GRAVITY = 1400;
-const BOUNCE = 0.35;
 
-interface Shot {
-    /** Where the ball meets the net. */
-    x: number;
-    y: number;
-    /** How far the flight rises above the higher end of it: a lofted strike or a drive. */
-    lift: number;
-    /** Where it ends up on the floor of the net. */
-    restX: number;
-}
-
-/**
- * Every goal goes somewhere else, in this order. Each flight stays under the crossbar (y 48) once it
- * is across the right post (x 310), and every resting place leaves room for the score beside it.
- */
-const SHOTS: Shot[] = [
-    { x: 110, y: 70, lift: 22, restX: 112 }, // top left
-    { x: 268, y: 113, lift: 6, restX: 264 }, // bottom right
-    { x: 270, y: 70, lift: 18, restX: 266 }, // top right
-    { x: 112, y: 113, lift: 6, restX: 114 }, // bottom left
-    { x: 186, y: 66, lift: 22, restX: 152 }, // high, through the middle; rolls left
-    { x: 122, y: 92, lift: 12, restX: 120 }, // left, half height
-    { x: 256, y: 90, lift: 12, restX: 252 }, // right, half height
-];
-
-// ─── Timing, seconds into a turn ────────────────────────────────────────────
-
-/** One player's turn, from the run-up to the ball back on its spot. */
-const TURN = 6.4;
-/** The run-up hands over to the plant and strike. */
-const RUN_END = 0.9;
-/** Boot meets ball. */
-const STRIKE = 1.24;
-/** Turns round after celebrating, and jogs off. */
-const TURN_ROUND = 3.0;
-const JOG = 3.15;
-const GONE = 4.15;
-/** The ball and score fade from the net, and the ball is put back on its spot. */
-const CLEAR = 4.5;
-const RESPOT = 5.0;
-
-/** Seconds a shot takes to reach the net: longer flights take a little longer. */
-const flightTime = (s: Shot) => 0.42 + Math.hypot(s.x - SPOT.x, s.y - SPOT.y) / 900;
-
-// ─── The kicker ─────────────────────────────────────────────────────────────
-
-/** Limb lengths. Standing, the hips are 64.5 above the grass and the head tops out near y 30. */
-const THIGH = 30;
-const SHIN = 28;
-const UPPER_ARM = 18;
-const TORSO = 35;
-
-const SKIN = { near: "#B97A56", far: "#96603F", line: "#6E4129" };
-const HAIR = "#1D1410";
-const KIT = {
-    shorts: "#14213D",
-    shortsFar: "#0D172C",
-    socks: "#EEF2F7",
-    socksFar: "#C3CAD5",
-    band: "#C6A15B",
-    boots: "#0A0E16",
-    sleeve: "#D9B567",
-    sleeveFar: "#AC8541",
-    trim: "#0E1830",
-};
-
-/**
- * Joint angles in degrees. Hips and shoulders swing positive forward (towards the goal, on the left);
- * knees and elbows bend positive; ankles point the toe positive. "Near" is the side facing the viewer,
- * the left: the planting leg. "Far" is the right: the kicking leg.
- */
-interface Pose {
-    nh: number;
-    nk: number;
-    na: number;
-    fh: number;
-    fk: number;
-    fa: number;
-    ns: number;
-    ne: number;
-    fs: number;
-    fe: number;
-    /** Torso tilt: negative leans forward. */
-    lean: number;
-    /** Height off the grass, for jumps and the run's moment in the air. */
-    lift: number;
-}
-
-const POSE_KEYS: (keyof Pose)[] = ["nh", "nk", "na", "fh", "fk", "fa", "ns", "ne", "fs", "fe", "lean", "lift"];
-
-const mixPose = (a: Pose, b: Pose, u: number): Pose => {
-    const out = { ...a };
-    POSE_KEYS.forEach((k) => {
-        out[k] = a[k] + (b[k] - a[k]) * u;
-    });
-    return out;
-};
-
-/**
- * A running stride at `phase` (one cycle is two steps). The thigh drives through, the knee folds high
- * behind as the leg swings forward and opens out before the foot lands; each arm, bent at the elbow,
- * pumps against its leg; the body leans into the run. `drive` 1 is a full run, less a jog.
- */
-const stride = (phase: number, drive: number): Pose => {
-    const leg = (w: number) => ({
-        hip: 8 + 36 * drive * Math.sin(w),
-        knee: 22 + 88 * drive * Math.pow((1 + Math.cos(w + 0.25)) / 2, 2.2),
-        ankle: 8 + 22 * Math.max(0, Math.sin(w - 0.9)),
-    });
-    const w = 2 * Math.PI * phase;
-    const near = leg(w);
-    const far = leg(w + Math.PI);
-    return {
-        nh: near.hip,
-        nk: near.knee,
-        na: near.ankle,
-        fh: far.hip,
-        fk: far.knee,
-        fa: far.ankle,
-        ns: -40 * drive * Math.sin(w),
-        ne: 85 - 20 * Math.sin(w),
-        fs: 40 * drive * Math.sin(w),
-        fe: 85 + 20 * Math.sin(w),
-        lean: -14 * drive,
-        lift: 3 * drive * Math.pow(Math.sin(2 * w + 0.6), 2),
-    };
-};
-
-const STAND: Pose = { nh: 6, nk: 12, na: 0, fh: -4, fk: 10, fa: 0, ns: 8, ne: 25, fs: -8, fe: 25, lean: 0, lift: 0 };
-
-/** Run-up stride: arrives at RUN_END with the near (planting) leg reaching for the grass. */
-const runPhase = (t: number) => t / 0.44 + 0.205;
-const jogPhase = (t: number) => (t - JOG) / 0.5;
-
-/** From the last stride of the run-up to the turn: plant, strike, follow through, land, celebrate. */
-const KEYS: { t: number; pose: Pose }[] = [
-    { t: RUN_END, pose: stride(runPhase(RUN_END), 1) },
-    // Long last stride: planting foot lands beside the ball, kicking leg drawn back with the knee folded.
-    // The arms work against the legs: the left thrown up and out for balance, the right swung back.
-    { t: 1.12, pose: { nh: 20, nk: 16, na: 0, fh: -42, fk: 105, fa: 35, ns: 62, ne: 48, fs: -55, fe: 35, lean: -2, lift: 0 } },
-    // Through the ball: the thigh drives, the knee snaps straight, toe locked down; over the ball.
-    // The right arm comes through with the hip as the left starts to drop.
-    { t: STRIKE, pose: { nh: 14, nk: 14, na: 0, fh: 25, fk: 15, fa: 40, ns: 42, ne: 55, fs: -12, fe: 60, lean: -10, lift: 0 } },
-    { t: 1.3, pose: { nh: 8, nk: 16, na: 5, fh: 48, fk: 8, fa: 40, ns: 30, ne: 60, fs: 8, fe: 70, lean: -6, lift: 0 } },
-    // Follow-through: leg up high, body back to balance it, up on the toes, right arm across the front
-    { t: 1.48, pose: { nh: 2, nk: 10, na: 22, fh: 80, fk: 16, fa: 30, ns: 8, ne: 62, fs: 42, fe: 80, lean: 8, lift: 2 } },
-    // Lands on the kicking foot and steps through
-    { t: 1.68, pose: { nh: -25, nk: 45, na: 20, fh: 20, fk: 22, fa: 0, ns: -12, ne: 50, fs: 22, fe: 60, lean: -4, lift: 0 } },
-    { t: 1.9, pose: STAND },
-    { t: 2.05, pose: STAND },
-    // Celebration: crouch, spring up with a fist punched at the sky, land, and pump it
-    { t: 2.22, pose: { nh: 30, nk: 58, na: 10, fh: 24, fk: 52, fa: 10, ns: -20, ne: 80, fs: -25, fe: 80, lean: -10, lift: 0 } },
-    { t: 2.42, pose: { nh: 70, nk: 110, na: 25, fh: 8, fk: 95, fa: 30, ns: 175, ne: 5, fs: -30, fe: 95, lean: -4, lift: 20 } },
-    { t: 2.62, pose: { nh: 25, nk: 40, na: 15, fh: 15, fk: 35, fa: 15, ns: 165, ne: 15, fs: -20, fe: 80, lean: -4, lift: 0 } },
-    { t: 2.75, pose: { nh: 26, nk: 50, na: 5, fh: 20, fk: 48, fa: 5, ns: 150, ne: 60, fs: -10, fe: 70, lean: -8, lift: 0 } },
-    { t: 2.92, pose: { nh: 8, nk: 15, na: 0, fh: -2, fk: 12, fa: 0, ns: 60, ne: 125, fs: 0, fe: 40, lean: -6, lift: 0 } },
-    { t: JOG, pose: STAND },
-];
-
-/** Where the kicker's hips are along the grass, over the same stretch. */
-const X_KEYS: { t: number; x: number }[] = [
-    { t: 0, x: 560 },
-    { t: RUN_END, x: 452 },
-    { t: 1.12, x: 430 },
-    { t: STRIKE, x: 423 },
-    { t: 1.48, x: 414 },
-    { t: 1.68, x: 398 },
-    { t: 1.9, x: 396 },
-    { t: 2.22, x: 396 },
-    { t: 2.62, x: 390 },
-    { t: JOG, x: 390 },
-    { t: GONE, x: 560 },
-];
-
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-const smooth = (v: number) => v * v * (3 - 2 * v);
-/** How far `t` is through [a, b], 0 to 1. */
-const span = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
-const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
-const rad = (deg: number) => (deg * Math.PI) / 180;
-
-const poseAt = (t: number): Pose => {
-    if (t < RUN_END) return stride(runPhase(t), 1);
-    if (t >= JOG) {
-        // Eases from standing into the jog rather than snapping into stride.
-        return mixPose(STAND, stride(jogPhase(t), 0.75), smooth(span(t, JOG, JOG + 0.18)));
-    }
-    const i = KEYS.findIndex((_, n) => n === KEYS.length - 1 || KEYS[n + 1].t > t);
-    const a = KEYS[i];
-    const b = KEYS[Math.min(i + 1, KEYS.length - 1)];
-    return b === a ? a.pose : mixPose(a.pose, b.pose, smooth(span(t, a.t, b.t)));
-};
-
-const kickerX = (t: number) => {
-    const i = X_KEYS.findIndex((_, n) => n === X_KEYS.length - 1 || X_KEYS[n + 1].t > t);
-    const a = X_KEYS[i];
-    const b = X_KEYS[Math.min(i + 1, X_KEYS.length - 1)];
-    if (b === a) return a.x;
-    const u = span(t, a.t, b.t);
-    // The run-up eases off into the plant; the jog off picks up speed.
-    return lerp(a.x, b.x, a.t === 0 ? 1 - Math.pow(1 - u, 1.3) : a.t === JOG ? u * u : smooth(u));
-};
-
-/** How far below the hips a leg reaches in this pose: the lower of its toe and heel. */
-const legReach = (hip: number, knee: number, ankle: number) => {
-    const turn = rad(hip - knee - ankle);
-    const ankleY = THIGH * Math.cos(rad(hip)) + SHIN * Math.cos(rad(hip - knee));
-    // The sole runs from the toe (-12, 6.5) to the heel (3, 6.5) in the boot's own frame.
-    const soleY = (x: number, y: number) => x * Math.sin(turn) + y * Math.cos(turn);
-    return ankleY + Math.max(soleY(-12, 6.5), soleY(3, 6.5));
-};
-
-// ─── The ball ───────────────────────────────────────────────────────────────
-
-interface BallState {
-    x: number;
-    y: number;
-    r: number;
-    spin: number;
-    opacity: number;
-    /** The grass or net floor under it, for its shadow. */
-    floor: number;
-}
-
-/** Up and down off the floor of the net: a drop of `height`, then bounces losing speed each time. */
-const settle = (time: number, height: number) => {
-    let h = Math.max(0, height);
-    let fall = Math.sqrt((2 * h) / GRAVITY);
-    if (time < fall) return h - 0.5 * GRAVITY * time * time;
-    let t = time - fall;
-    for (let i = 0; i < 3; i++) {
-        h *= BOUNCE * BOUNCE;
-        const hop = 2 * Math.sqrt((2 * h) / GRAVITY);
-        if (t < hop) return GRAVITY * (hop / 2) * t - 0.5 * GRAVITY * t * t;
-        t -= hop;
-    }
-    return 0;
-};
-
-const ballAt = (t: number, s: Shot): BallState => {
-    const atSpot: BallState = { x: SPOT.x, y: SPOT.y, r: SPOT.r, spin: 0, opacity: 1, floor: GROUND };
-    const flight = flightTime(s);
-    const hit = STRIKE + flight;
-    if (t < STRIKE) return atSpot;
-
-    if (t < hit) {
-        // A curve from the spot to the net, rising by `lift`, slowing a little as it goes.
-        const tau = (t - STRIKE) / flight;
-        const u = tau * (1.3 - 0.3 * tau);
-        const cx = (SPOT.x + s.x) / 2;
-        const cy = Math.min(SPOT.y, s.y) - s.lift;
-        const x = (1 - u) * (1 - u) * SPOT.x + 2 * u * (1 - u) * cx + u * u * s.x;
-        const y = (1 - u) * (1 - u) * SPOT.y + 2 * u * (1 - u) * cy + u * u * s.y;
-        return { x, y, r: lerp(SPOT.r, NET_R + 0.4, u), spin: -1100 * (t - STRIKE), opacity: 1, floor: lerp(GROUND, NET_FLOOR + 1, u) };
-    }
-
-    // In the net: it pushes in, drops to the floor and settles where it ends up.
-    const inNet = t - hit;
-    const floorY = NET_FLOOR - NET_R;
-    const pushed = { x: s.x - 3 * clamp01(inNet / 0.06), y: s.y + 1 };
-    const dropFrom = floorY - pushed.y;
-    const roll = smooth(clamp01(inNet / 0.9));
-    const fade = t < CLEAR ? 1 : 1 - span(t, CLEAR, CLEAR + 0.4);
-    if (t < RESPOT) {
-        return {
-            x: lerp(pushed.x, s.restX, roll),
-            y: floorY - settle(inNet, dropFrom),
-            r: NET_R,
-            spin: -1100 * flight - 500 * Math.min(inNet, 0.6),
-            opacity: fade,
-            floor: NET_FLOOR + 1,
-        };
-    }
-
-    // Back on its spot: dropped in from just above it, out of sight until then.
-    const back = t - RESPOT;
-    return { ...atSpot, y: SPOT.y - settle(back, 16), opacity: span(t, RESPOT, RESPOT + 0.2) };
-};
+/** Every shot's keeper, worked out once. */
+const KEEPER_PLANS = SHOTS.map(keeperPlan);
 
 // ─── Names ──────────────────────────────────────────────────────────────────
 
@@ -338,24 +83,27 @@ export const kickersFrom = (players: SquadReply[]): Kicker[] =>
         )
         .map(({ p }) => ({ id: p.playerId, name: p.playerName }));
 
-/**
- * The name on the shirt: a nickname in brackets if the player has one, otherwise the last word of the
- * name, as kits carry a surname. Abbreviated prefixes ("Md.", "Md") never count as that word.
- */
-export const shirtNameOf = (name: string): string => {
-    const nick = /\(([^)]+)\)/.exec(name)?.[1]?.trim();
-    if (nick) return nick.toUpperCase();
-    const parts = name.replace(/\([^)]*\)/g, " ").trim().split(/\s+/).filter(Boolean);
-    const core = parts.filter((p) => !p.endsWith(".") && !/^(md|mohd)$/i.test(p));
-    const words = core.length ? core : parts;
-    return (words[words.length - 1] || "").toUpperCase();
+/** Characters that fit on one line of the name in the net. */
+const NAME_LINE = 22;
+/** Widest a line of the name may run: from its centre to the nearer post and back. */
+const NAME_MAX = 150;
+
+/** The scorer's full name for the net: one line, or two split at the space nearest the middle when it is long. */
+const nameLines = (name: string): string[] => {
+    const clean = name.replace(/\s+/g, " ").trim();
+    if (clean.length <= NAME_LINE) return [clean];
+    let split = -1;
+    for (let i = 0; i < clean.length; i++) {
+        if (clean[i] === " " && (split < 0 || Math.abs(i - clean.length / 2) < Math.abs(split - clean.length / 2))) split = i;
+    }
+    return split < 0 ? [clean] : [clean.slice(0, split), clean.slice(split + 1)];
 };
 
-/** Squeezes a line of capitals into `max` units when it would run wider, rather than cutting it off. */
+/** Squeezes a line of text into `max` units when it would run wider, rather than cutting it off. */
 const fitTo = (text: string, fontSize: number, max: number): React.SVGProps<SVGTextElement> =>
-    text.length * fontSize * 0.7 > max ? { textLength: max, lengthAdjust: "spacingAndGlyphs" } : {};
+    text.length * fontSize * 0.6 > max ? { textLength: max, lengthAdjust: "spacingAndGlyphs" } : {};
 
-// ─── Drawing ────────────────────────────────────────────────────────────────
+// ─── The ball ───────────────────────────────────────────────────────────────
 
 const polygon = (cx: number, cy: number, r: number, rotationDeg: number) =>
     Array.from({ length: 5 }, (_, i) => {
@@ -432,8 +180,27 @@ const BallArt = React.forwardRef<SVGGElement>((_, spinRef) => (
 ));
 BallArt.displayName = "BallArt";
 
-/** Refs to every part the clock moves. */
-interface Rig {
+// ─── The kicker ─────────────────────────────────────────────────────────────
+// Side on, facing the goal on our left. Limbs taper (thigh to knee, calf to ankle), the shirt has a
+// chest and a back, and the far side of the body is a shade darker, so the figure reads as solid.
+
+const SKIN = { near: "#B97A56", far: "#93603F", shade: "#A36A48", line: "#6E4129" };
+const HAIR = "#1D1410";
+const KIT = {
+    shorts: "#14213D",
+    shortsFar: "#0C1528",
+    socks: "#EEF2F7",
+    socksFar: "#BEC6D2",
+    band: "#C6A15B",
+    boots: "#0A0E16",
+    stud: "#6B7383",
+    sleeve: "#E4C373",
+    sleeveFar: "#A57E3E",
+    trim: "#0E1830",
+};
+
+/** Refs to every part of the kicker the clock moves; the parts drawn in both layers are kept in lists. */
+interface KickerRig {
     roots: SVGGElement[];
     pelvises: SVGGElement[];
     leans: SVGGElement[];
@@ -447,138 +214,263 @@ interface Rig {
     nElbow?: SVGGElement;
     fShoulder?: SVGGElement;
     fElbow?: SVGGElement;
+    head?: SVGGElement;
     mouthShut?: SVGElement;
     mouthOpen?: SVGElement;
     shadow?: SVGEllipseElement;
-    tag?: SVGGElement;
 }
 
-type Collect = (key: keyof Rig) => (el: SVGElement | null) => void;
+type Collect = (key: keyof KickerRig) => (el: SVGElement | null) => void;
 
-/** A leg from the hip down: shorts over the thigh, bare knee, sock and boot, toe towards the goal. */
+/** A boot from the ankle: toe towards the goal, studs under the sole (their tips are where it meets the grass). */
+const Boot: React.FC = () => (
+    <>
+        <path
+            d="M3.2 -4.6 C4.9 -2.4 5 2.4 4.6 4.6 Q4.4 5.6 3 5.6 L-11.6 5.6 Q-14.8 5.4 -14.6 3.2 Q-14.2 1.2 -11 0.3 L-4.6 -1.8 Q-2.4 -5 0 -5.1 Z"
+            fill={KIT.boots}
+        />
+        <path d="M-11.5 5.6 v1 M-7.5 5.6 v1 M-3.5 5.6 v1 M2.2 5.6 v1" stroke={KIT.stud} strokeWidth="1.4" />
+        <path d="M-13.4 5.4 L4 5.4" stroke={KIT.band} strokeWidth="0.8" />
+        <path d="M-9.4 2.6 Q-4 1.2 2.6 -2.4" stroke={KIT.band} strokeWidth="0.9" fill="none" strokeLinecap="round" />
+    </>
+);
+
+/** A leg from the hip down: shorts over the thigh, bare knee, sock over shin pad and calf, boot. */
 const Leg: React.FC<{ side: "n" | "f"; collect: Collect }> = ({ side, collect }) => {
     const far = side === "f";
+    const skin = far ? SKIN.far : SKIN.near;
     return (
         <g ref={collect(far ? "fHip" : "nHip")}>
-            <path d={`M0 0 L0 ${THIGH}`} stroke={far ? SKIN.far : SKIN.near} strokeWidth="7.5" strokeLinecap="round" />
-            <path d="M0 -2 L0 13" stroke={far ? KIT.shortsFar : KIT.shorts} strokeWidth="10.5" strokeLinecap="round" />
+            {/* thigh: quads in front, hamstrings behind, narrowing to the knee */}
+            <path d="M-6.4 4 C-7.8 12 -6.8 22 -4.6 29.5 Q0 33.6 4.4 29.6 C5.6 22 6.6 12 6.2 4 Z" fill={skin} />
+            <path d="M-8.2 2 L8 2 L8.8 14.6 Q0 17.4 -8.6 13.8 Z" fill={far ? KIT.shortsFar : KIT.shorts} />
+            <path d="M-8.6 13.8 Q0 17.4 8.8 14.6" stroke={KIT.band} strokeWidth="1.1" fill="none" />
             <g ref={collect(far ? "fKnee" : "nKnee")} transform={`translate(0 ${THIGH})`}>
-                <path d={`M0 4 L0 ${SHIN}`} stroke={far ? KIT.socksFar : KIT.socks} strokeWidth="7" strokeLinecap="round" />
-                <path d="M0 6 L0 9.5" stroke={KIT.band} strokeWidth="7.2" />
+                <path d="M-4.6 -2 C-4.9 1 -4.6 4 -4.3 7 L4.9 7 C5.3 3.5 5 0 4.2 -2.5 Z" fill={skin} />
+                {/* sock: straight down the shin pad in front, the calf rounding it out behind */}
+                <path d="M-4.4 5.5 C-5.2 12 -3.8 21 -2.6 29 L2.6 29.5 C3.6 22 6.6 14 5 5.5 Z" fill={far ? KIT.socksFar : KIT.socks} />
+                <path d="M-4.5 6.2 L5 6.2 L5.2 9.2 L-4.6 9.2 Z" fill={KIT.band} />
                 <g ref={collect(far ? "fAnkle" : "nAnkle")} transform={`translate(0 ${SHIN})`}>
-                    <path d="M3 -3 L3 5 Q3 6.5 1.5 6.5 L-9 6.5 Q-12 6.5 -12 4 Q-12 2 -9 1.5 L-3 0 Q-1 -3 3 -3 Z" fill={KIT.boots} />
-                    <path d="M-11 5.6 L2 5.6" stroke={KIT.band} strokeWidth="1" />
+                    <Boot />
                 </g>
             </g>
         </g>
     );
 };
 
-/** An arm from the shoulder: sleeve, forearm, fist. */
+/** An arm from the shoulder: sleeve, upper arm, forearm, fist. */
 const Arm: React.FC<{ side: "n" | "f"; collect: Collect }> = ({ side, collect }) => {
     const far = side === "f";
     const skin = far ? SKIN.far : SKIN.near;
     return (
-        <g transform={`translate(0 ${-TORSO + 2})`}>
-            <g ref={collect(far ? "fShoulder" : "nShoulder")}>
-                <path d={`M0 0 L0 ${UPPER_ARM}`} stroke={skin} strokeWidth="5.5" strokeLinecap="round" />
-                <path d="M0 -1 L0 8" stroke={far ? KIT.sleeveFar : KIT.sleeve} strokeWidth="7.5" strokeLinecap="round" />
-                <g ref={collect(far ? "fElbow" : "nElbow")} transform={`translate(0 ${UPPER_ARM})`}>
-                    <path d="M0 0 L0 15" stroke={skin} strokeWidth="5" strokeLinecap="round" />
-                    <circle cy="16.5" r="3.2" fill={skin} />
-                </g>
+        <g ref={collect(far ? "fShoulder" : "nShoulder")} transform={`translate(0 ${-TORSO + 3})`}>
+            <path d="M-3.3 5 C-3.9 11 -3.3 17 -2.7 21.5 L2.7 21.5 C3.4 16 4 10 3.5 5 Z" fill={skin} />
+            <path d="M-5 -3.8 Q0 -6.4 5 -3.8 L5.2 9.6 Q0 11.2 -5 9.6 Z" fill={far ? KIT.sleeveFar : KIT.sleeve} />
+            <path d="M-5 9.6 Q0 11.2 5.2 9.6" stroke={KIT.trim} strokeWidth="1.1" fill="none" />
+            <g ref={collect(far ? "fElbow" : "nElbow")} transform={`translate(0 ${UPPER_ARM})`}>
+                <circle r="2.7" fill={skin} />
+                <path d="M-2.8 -0.5 C-3.2 5 -2.5 12 -2.1 16.5 L2.1 16.5 C2.7 11 3.4 5 2.8 -0.5 Z" fill={skin} />
+                <ellipse cy="18.6" rx="3.1" ry="3.5" fill={skin} />
             </g>
         </g>
     );
 };
 
-/** Hair, from a few cuts, picked by player so the squad do not all look alike. */
+/** Hair, from a few cuts, picked by player so the squad do not all look alike. Drawn about the head's centre. */
 const HAIRCUTS = [
     // short crop
-    "M-9 -3 Q-10 -11 -2 -11.5 Q8 -12 10 -3 Q10.5 3 8 6 Q7 1 4 -1 Q-2 -5 -9 -3 Z",
-    // spiky top
-    "M-9 -3 L-8.5 -10 L-5.5 -8.5 L-3.5 -13.5 L-0.5 -9.5 L2.5 -14 L4.5 -9.5 L8 -11.5 L10 -3 Q10.5 3 8 6 Q7 1 4 -1 Q-2 -5 -9 -3 Z",
-    // swept fringe
-    "M-11 -2 Q-12 -9 -4 -12 Q6 -14 10 -5 Q11 2 8 6 Q7 1 4 -1 Q-1 -6 -6 -5 Q-9 -4 -11 -2 Z",
+    "M-7.2 -4.6 C-7.4 -8.8 -3.6 -10.9 0.8 -10.7 C5 -10.5 8.3 -7.6 8.3 -3 C8.3 0.4 7.4 3 5.6 4.8 C5.4 2.4 4.6 0.6 3.4 -0.6 C2.4 -3.4 -1.4 -5.2 -7.2 -4.6 Z",
+    // longer on top
+    "M-7.6 -5 C-8 -9.6 -3 -12.6 1.6 -12 C6.2 -11.4 8.8 -7.8 8.2 -3.6 C7.8 -0.6 6.9 2.6 5.5 4.5 C5.1 2 4.2 0.2 3 -0.8 C2 -3.6 -2 -5.6 -7.6 -5 Z",
     // curls
-    "M-9 -3 Q-11 -8 -7 -10 Q-6 -14 -1 -13 Q3 -15 6 -12 Q10 -12 10 -7 Q13 -3 10 2 Q10 6 7 6 Q7 1 4 -1 Q-2 -5 -9 -3 Z",
+    "M-7.4 -4.6 Q-8.8 -7.4 -6.6 -8.8 Q-6.4 -11.6 -3.2 -11.4 Q-1 -13.4 1.8 -12 Q4.6 -12.8 6.2 -10.4 Q9 -9.6 8.8 -6.6 Q10 -3.6 8.4 -1 Q8.4 2.6 5.6 4.6 Q5.2 1.8 3.2 -0.6 Q1.6 -3.8 -2.2 -4.6 Q-5 -5 -7.4 -4.6 Z",
+    // swept fringe
+    "M-8.2 -3.6 Q-8.6 -8.6 -4 -10.8 Q2 -12.6 6.4 -9.6 Q9 -7.2 8.4 -2.6 Q8 1.8 5.6 4.6 Q5 1.6 3.2 -0.6 Q0.8 -3.8 -3.4 -4.2 Q-6 -4.4 -8.2 -3.6 Z",
 ];
 
-/** A face in profile, looking at the goal; the head is drawn about its centre. */
+/** A head in profile, looking at the goal, drawn from the top of the neck (it nods about that point). */
 const Head: React.FC<{ id: number; collect: Collect }> = ({ id, collect }) => {
     const beard = Math.floor(id / HAIRCUTS.length) % 3 === 0;
     return (
-        <g transform={`translate(-1 ${-TORSO - 13})`}>
-            <path d="M-2.5 9 L-2.5 14 L2.5 14 L2.5 9 Z" fill={SKIN.near} />
-            <circle r="10" fill={SKIN.near} />
+        <g transform="translate(-0.6 -8.6)">
+            <path
+                d="M0.6 -9.8 C-3.4 -9.9 -6.2 -7.6 -7.4 -4.6 L-7.9 -2.6 Q-7.6 -1.9 -7.5 -1.4 L-10 1.5 Q-10 2.4 -8.1 2.6 L-8.3 3.6 Q-7.5 4.2 -8.1 5 Q-7.2 5.6 -7.4 6 L-7.7 7.2 Q-7.4 8.4 -6 8.5 C-4 8.7 -1.5 8.4 1 7.4 L5.2 5 C7.8 2.4 8.2 -3.2 6.6 -6.2 C5.2 -8.8 3 -9.8 0.6 -9.8 Z"
+                fill={SKIN.near}
+            />
             <path d={HAIRCUTS[Math.abs(id) % HAIRCUTS.length]} fill={HAIR} />
-            {beard && <path d="M-9 3 Q-8 9.5 -1 9.8 Q5 9.5 7 5 Q4 7.4 -1 7.4 Q-6 7.4 -9 3 Z" fill={HAIR} />}
-            <circle cx="3" cy="0.5" r="2.2" fill={SKIN.far} />
-            <path d="M-8.2 -4.4 L-3.6 -4.9" stroke={HAIR} strokeWidth="1.2" strokeLinecap="round" />
-            <circle cx="-5.6" cy="-1.6" r="1.2" fill="#14100E" />
-            <path d="M-9.6 -1 Q-12.2 2.4 -9.4 3.2" fill={SKIN.near} stroke={SKIN.line} strokeWidth="0.8" />
-            <path ref={collect("mouthShut")} d="M-8.4 5.6 Q-6.6 6.5 -4.8 5.4" stroke="#4A2617" strokeWidth="1" fill="none" strokeLinecap="round" />
-            <ellipse ref={collect("mouthOpen")} cx="-7" cy="5.9" rx="1.9" ry="2.2" fill="#3A1A10" opacity="0" />
+            {beard && <path d="M-7.6 4.2 Q-7.4 8.6 -5.6 8.8 Q-1.2 9 1.4 7.2 L4.4 5 Q2.8 6.2 0.4 5.4 Q-2.4 4.4 -4.6 4.8 Q-6.2 5 -7.6 4.2 Z" fill={HAIR} />}
+            <path d="M0.6 -2.6 C2.8 -3.2 3.4 -0.6 3 1.2 C2.7 2.6 1.4 2.8 0.8 2 Z" fill={SKIN.shade} stroke={SKIN.line} strokeWidth="0.6" />
+            <path d="M-7.4 -3.9 L-4.2 -4.3" stroke={HAIR} strokeWidth="1.1" strokeLinecap="round" />
+            <ellipse cx="-5.3" cy="-1.7" rx="1.1" ry="0.8" fill="#14100E" />
+            <path ref={collect("mouthShut")} d="M-8.1 4.3 L-6.3 4.4" stroke="#4A2617" strokeWidth="0.9" strokeLinecap="round" />
+            <ellipse ref={collect("mouthOpen")} cx="-7.3" cy="4.7" rx="1.5" ry="2" fill="#3A1A10" opacity="0" />
         </g>
     );
 };
 
-/** Draws one frame: every joint of the kicker, then the ball, the net, the flash and the score. */
-const drawFrame = (
-    t: number,
-    shot: Shot,
-    rig: Rig,
-    scene: {
-        ball?: SVGGElement | null;
-        spin?: SVGGElement | null;
-        ballShadow?: SVGEllipseElement | null;
-        net?: SVGGElement | null;
-        burst?: SVGCircleElement | null;
-        score?: SVGGElement | null;
-    },
-    scoreAt: { x: number; y: number },
-) => {
+// ─── The goalkeeper ─────────────────────────────────────────────────────────
+// Facing us from his line in a kit that stands out from the kicker's, long sleeves and big gloves.
+// Drawn at full size about his pelvis; the clock scales him down to stand in the goal.
+
+const KEEPER_KIT = { shirt: "#F08A3C", shade: "#B9561F", shorts: "#17171F", socks: "#EE8436", glove: "#F4F6F8", strap: "#F08A3C", boots: "#0A0E16" };
+const KEEPER_SKIN = { base: "#C68B62", shade: "#A8714D" };
+
+const KEEPER_PARTS = ["root", "torso", "head", "lHip", "lThigh", "lKnee", "rHip", "rThigh", "rKnee", "lArm", "lElbow", "rArm", "rElbow"] as const;
+type KeeperPart = (typeof KEEPER_PARTS)[number];
+/** He is drawn twice, behind the ball and in front of it; each part's two copies move together. */
+type KeeperRig = Record<KeeperPart, SVGGElement[]>;
+type KeeperCollect = (key: KeeperPart) => (el: SVGGElement | null) => void;
+
+const KeeperLeg: React.FC<{ side: "l" | "r"; collect: KeeperCollect }> = ({ side, collect }) => {
+    const l = side === "l";
+    return (
+        <g ref={collect(l ? "lHip" : "rHip")} transform={`translate(${l ? -K_HIP : K_HIP} 0)`}>
+            <g ref={collect(l ? "lThigh" : "rThigh")}>
+                <path d="M-5.6 6 C-6.1 15 -5 24 -4.3 31 L4.3 31 C5 24 6.1 15 5.6 6 Z" fill={KEEPER_SKIN.base} />
+                <path d="M-6.6 -3 L6.6 -3 L7.2 13 Q0 14.6 -7.2 13 Z" fill={KEEPER_KIT.shorts} />
+            </g>
+            <g ref={collect(l ? "lKnee" : "rKnee")} transform={`translate(0 ${K_THIGH})`}>
+                <path d="M-4.5 -1.5 C-4.9 2 -4.7 5 -4.5 7 L4.5 7 C4.7 5 4.9 2 4.5 -1.5 Z" fill={KEEPER_SKIN.base} />
+                <path d="M-4.6 5 C-5.2 12 -4.1 21 -3 28 L3 28 C4.1 21 5.2 12 4.6 5 Z" fill={KEEPER_KIT.socks} />
+                <path d="M-4.7 5.4 L4.7 5.4 L4.8 8 L-4.8 8 Z" fill={KEEPER_KIT.shorts} />
+                <path d="M-3.9 26.5 L3.9 26.5 L4.8 32.6 Q4.8 35 2.6 35 L-2.6 35 Q-4.8 35 -4.8 32.6 Z" fill={KEEPER_KIT.boots} />
+            </g>
+        </g>
+    );
+};
+
+const KeeperArm: React.FC<{ side: "l" | "r"; collect: KeeperCollect }> = ({ side, collect }) => {
+    const l = side === "l";
+    return (
+        <g ref={collect(l ? "lArm" : "rArm")} transform={`translate(${l ? -K_SHOULDER.x : K_SHOULDER.x} ${K_SHOULDER.y})`}>
+            <path d="M-4.4 -3 Q0 -5.8 4.4 -3 L3.7 21.6 L-3.7 21.6 Z" fill={KEEPER_KIT.shirt} />
+            <g ref={collect(l ? "lElbow" : "rElbow")} transform={`translate(0 ${K_UPPER})`}>
+                <circle r="3.6" fill={KEEPER_KIT.shirt} />
+                <path d="M-3.6 -0.5 L3.6 -0.5 L3 14.5 L-3 14.5 Z" fill={KEEPER_KIT.shade} />
+                <rect x="-5" y="13" width="10" height="11.5" rx="3.6" fill={KEEPER_KIT.glove} />
+                <rect x="-3.8" y="14.6" width="7.6" height="2.8" rx="1.2" fill={KEEPER_KIT.strap} />
+            </g>
+        </g>
+    );
+};
+
+const KeeperFigure: React.FC<{ collect: KeeperCollect }> = ({ collect }) => (
+    <g ref={collect("root")} transform={`translate(${KEEPER.x} ${KEEPER.ground - 34}) scale(${KEEPER.scale})`}>
+        <KeeperLeg side="l" collect={collect} />
+        <KeeperLeg side="r" collect={collect} />
+        <path d="M-10.6 -3 L10.6 -3 L11.2 9 L-11.2 9 Z" fill={KEEPER_KIT.shorts} />
+        <g ref={collect("torso")}>
+            <path d="M-3.3 -32 L3.3 -32 L3.5 -40 L-3.5 -40 Z" fill={KEEPER_SKIN.shade} />
+            <path
+                d="M-9.8 4.5 L-10.8 -12 Q-12.4 -26 -13.8 -30.5 Q-10 -34.8 -4.3 -35.6 L4.3 -35.6 Q10 -34.8 13.8 -30.5 Q12.4 -26 10.8 -12 L9.8 4.5 Z"
+                fill={KEEPER_KIT.shirt}
+            />
+            <path d="M4.6 -35.4 Q10 -34.8 13.8 -30.5 Q12.4 -26 10.8 -12 L9.8 4.5 L5.4 4.5 Q6.6 -16 4.6 -35.4 Z" fill={KEEPER_KIT.shade} opacity="0.45" />
+            <path d="M-11.8 -23 L11.8 -23 L11.3 -19 L-11.3 -19 Z" fill="rgba(0,0,0,0.2)" />
+            <path d="M-4.3 -35.6 Q0 -30.6 4.3 -35.6" stroke="#2A1A12" strokeWidth="1.6" fill="none" />
+            <text className="mdc-keeper__num" x="0" y="-6" textAnchor="middle">
+                1
+            </text>
+            <KeeperArm side="l" collect={collect} />
+            <KeeperArm side="r" collect={collect} />
+            <g ref={collect("head")}>
+                <ellipse cx="-7.3" cy="-46" rx="1.7" ry="2.5" fill={KEEPER_SKIN.shade} />
+                <ellipse cx="7.3" cy="-46" rx="1.7" ry="2.5" fill={KEEPER_SKIN.shade} />
+                <ellipse cx="0" cy="-46" rx="7.3" ry="8.8" fill={KEEPER_SKIN.base} />
+                <path d="M-7.5 -46.5 Q-8.4 -55.8 0 -56.2 Q8.4 -55.8 7.5 -46.5 Q6.4 -51.6 0 -51.8 Q-6.4 -51.6 -7.5 -46.5 Z" fill={HAIR} />
+                <path d="M-4.4 -48.8 L-1.6 -48.4 M1.6 -48.4 L4.4 -48.8" stroke={HAIR} strokeWidth="1" strokeLinecap="round" />
+                <circle cx="-2.8" cy="-46.4" r="0.95" fill="#14100E" />
+                <circle cx="2.8" cy="-46.4" r="0.95" fill="#14100E" />
+                <path d="M-1.8 -41.4 Q0 -40.8 1.8 -41.4" stroke="#5A2E1C" strokeWidth="0.9" fill="none" strokeLinecap="round" />
+            </g>
+        </g>
+    </g>
+);
+
+// ─── Drawing ────────────────────────────────────────────────────────────────
+
+interface SceneRefs {
+    ball?: SVGGElement | null;
+    spin?: SVGGElement | null;
+    ballShadow?: SVGEllipseElement | null;
+    streak?: SVGPathElement | null;
+    net?: SVGGElement | null;
+    bulge?: SVGGElement | null;
+    bulgeMesh?: SVGGElement | null;
+    burst?: SVGCircleElement | null;
+    score?: SVGGElement | null;
+    keeperBack?: SVGGElement | null;
+    keeperFront?: SVGGElement | null;
+}
+
+const f2 = (v: number) => v.toFixed(2);
+
+/** Draws one frame: the kicker, the keeper, the ball, the net, the flash and the score. */
+const drawFrame = (t: number, shotIndex: number, kicker: KickerRig, keeper: KeeperRig, scene: SceneRefs) => {
+    const shot = SHOTS[shotIndex];
     const set = (el: Element | null | undefined, attr: string, value: string | number) => {
-        if (el) el.setAttribute(attr, typeof value === "number" ? value.toFixed(2) : value);
+        if (el) el.setAttribute(attr, typeof value === "number" ? f2(value) : value);
     };
+    const setAll = (els: Element[], attr: string, value: string) => els.forEach((el) => el.setAttribute(attr, value));
 
     // The kicker
-    const pose = poseAt(t);
-    const reach = Math.max(legReach(pose.nh, pose.nk, pose.na), legReach(pose.fh, pose.fk, pose.fa));
-    const hipsY = GROUND - reach - pose.lift;
-    const x = kickerX(t);
-    const facing = t < TURN_ROUND ? 1 : Math.cos(Math.PI * span(t, TURN_ROUND, JOG));
-    const shown = t < GONE ? Math.min(span(t, 0, 0.12), 1 - span(t, GONE - 0.45, GONE)) : 0;
-    rig.roots.forEach((g) => {
-        set(g, "transform", `translate(${x.toFixed(2)} 0) scale(${facing.toFixed(3)} 1)`);
+    const { pose, hipsY, facing, shown } = kickerAt(t);
+    const j = kickerJoints(pose);
+    kicker.roots.forEach((g) => {
+        set(g, "transform", `translate(${f2(pose.x)} 0) scale(${facing.toFixed(3)} 1)`);
         set(g, "opacity", shown);
     });
-    rig.pelvises.forEach((g) => set(g, "transform", `translate(0 ${hipsY.toFixed(2)})`));
-    rig.leans.forEach((g) => set(g, "transform", `rotate(${pose.lean.toFixed(2)})`));
-    set(rig.nHip, "transform", `rotate(${pose.nh.toFixed(2)})`);
-    set(rig.nKnee, "transform", `translate(0 ${THIGH}) rotate(${(-pose.nk).toFixed(2)})`);
-    set(rig.nAnkle, "transform", `translate(0 ${SHIN}) rotate(${(-pose.na).toFixed(2)})`);
-    set(rig.fHip, "transform", `rotate(${pose.fh.toFixed(2)})`);
-    set(rig.fKnee, "transform", `translate(0 ${THIGH}) rotate(${(-pose.fk).toFixed(2)})`);
-    set(rig.fAnkle, "transform", `translate(0 ${SHIN}) rotate(${(-pose.fa).toFixed(2)})`);
-    set(rig.nShoulder, "transform", `rotate(${pose.ns.toFixed(2)})`);
-    set(rig.nElbow, "transform", `translate(0 ${UPPER_ARM}) rotate(${pose.ne.toFixed(2)})`);
-    set(rig.fShoulder, "transform", `rotate(${pose.fs.toFixed(2)})`);
-    set(rig.fElbow, "transform", `translate(0 ${UPPER_ARM}) rotate(${pose.fe.toFixed(2)})`);
-    const shouting = t > 2.2 && t < 3.05;
-    set(rig.mouthShut, "opacity", shouting ? 0 : 1);
-    set(rig.mouthOpen, "opacity", shouting ? 1 : 0);
-    set(rig.shadow, "cx", x);
-    set(rig.shadow, "rx", 15 * (1 - pose.lift / 45));
-    set(rig.shadow, "opacity", shown * (1 - pose.lift / 35));
-    // The name tag rides over the runner until the ball is on its way.
-    set(rig.tag, "transform", `translate(${x.toFixed(2)} 0)`);
-    set(rig.tag, "opacity", Math.min(span(t, 0.05, 0.3), 1 - span(t, 1.6, 1.9)));
+    setAll(kicker.pelvises, "transform", `translate(0 ${f2(hipsY)})`);
+    setAll(kicker.leans, "transform", `rotate(${f2(pose.lean)})`);
+    set(kicker.nHip, "transform", `translate(${f2(j.nearHip.x)} ${f2(j.nearHip.y)}) rotate(${f2(pose.nh)})`);
+    set(kicker.nKnee, "transform", `translate(0 ${THIGH}) rotate(${f2(-pose.nk)})`);
+    set(kicker.nAnkle, "transform", `translate(0 ${SHIN}) rotate(${f2(-pose.na)})`);
+    set(kicker.fHip, "transform", `translate(${f2(j.farHip.x)} ${f2(j.farHip.y)}) rotate(${f2(pose.fh)})`);
+    set(kicker.fKnee, "transform", `translate(0 ${THIGH}) rotate(${f2(-pose.fk)})`);
+    set(kicker.fAnkle, "transform", `translate(0 ${SHIN}) rotate(${f2(-pose.fa)})`);
+    set(kicker.nShoulder, "transform", `translate(${f2(j.nearShoulder.x)} ${f2(j.nearShoulder.y)}) rotate(${f2(pose.ns)})`);
+    set(kicker.nElbow, "transform", `translate(0 ${UPPER_ARM}) rotate(${f2(pose.ne)})`);
+    set(kicker.fShoulder, "transform", `translate(${f2(j.farShoulder.x)} ${f2(j.farShoulder.y)}) rotate(${f2(pose.fs)})`);
+    set(kicker.fElbow, "transform", `translate(0 ${UPPER_ARM}) rotate(${f2(pose.fe)})`);
+    set(kicker.head, "transform", `translate(0.2 ${-TORSO - 6.5}) rotate(${f2(pose.head)})`);
+    const shout = shouting(t);
+    set(kicker.mouthShut, "opacity", shout ? 0 : 1);
+    set(kicker.mouthOpen, "opacity", shout ? 1 : 0);
+    const air = Math.max(0, pose.lift);
+    set(kicker.shadow, "cx", pose.x);
+    set(kicker.shadow, "rx", 16 * (1 - air / 50));
+    set(kicker.shadow, "opacity", shown * (1 - air / 40));
 
-    // The ball and its shadow
+    // The keeper, in front of the ball once it is past him
+    const kf = keeperAt(t, KEEPER_PLANS[shotIndex]);
+    const kp = kf.pose;
+    const s = KEEPER.scale;
+    setAll(keeper.root, "transform", `translate(${f2(kf.x)} ${f2(kf.y)}) scale(${f2(kf.mirror * s)} ${s}) rotate(${f2(kp.roll)})`);
+    setAll(keeper.torso, "transform", `rotate(${f2(kp.bend)} ${K_WAIST.x} ${K_WAIST.y})`);
+    setAll(keeper.head, "transform", `rotate(${f2(kp.head)} ${K_NECK.x} ${K_NECK.y})`);
+    setAll(keeper.lHip, "transform", `translate(${-K_HIP} 0) rotate(${f2(kp.lh)})`);
+    setAll(keeper.rHip, "transform", `translate(${K_HIP} 0) rotate(${f2(-kp.rh)})`);
+    setAll(keeper.lThigh, "transform", `scale(1 ${kp.fold.toFixed(3)})`);
+    setAll(keeper.rThigh, "transform", `scale(1 ${kp.fold.toFixed(3)})`);
+    setAll(keeper.lKnee, "transform", `translate(0 ${f2(K_THIGH * kp.fold)}) rotate(${f2(-kp.lk)})`);
+    setAll(keeper.rKnee, "transform", `translate(0 ${f2(K_THIGH * kp.fold)}) rotate(${f2(kp.rk)})`);
+    setAll(keeper.lArm, "transform", `translate(${-K_SHOULDER.x} ${K_SHOULDER.y}) rotate(${f2(kp.ls)})`);
+    setAll(keeper.rArm, "transform", `translate(${K_SHOULDER.x} ${K_SHOULDER.y}) rotate(${f2(-kp.rs)})`);
+    setAll(keeper.lElbow, "transform", `translate(0 ${K_UPPER}) rotate(${f2(kp.le)})`);
+    setAll(keeper.rElbow, "transform", `translate(0 ${K_UPPER}) rotate(${f2(-kp.re)})`);
+    const beaten = t >= crossTime(shot) && t < RESPOT;
+    set(scene.keeperBack, "visibility", beaten ? "hidden" : "visible");
+    set(scene.keeperFront, "visibility", beaten ? "visible" : "hidden");
+
+    // The ball, squashed for a moment off the boot, and its shadow
     const ball = ballAt(t, shot);
     const k = ball.r / BALL.r;
-    set(scene.ball, "transform", `translate(${ball.x.toFixed(2)} ${ball.y.toFixed(2)}) scale(${k.toFixed(4)}) translate(${-BALL.x} ${-BALL.y})`);
+    const sq = ball.squash;
+    set(
+        scene.ball,
+        "transform",
+        `translate(${f2(ball.x)} ${f2(ball.y)}) rotate(${f2(ball.heading)}) scale(${(k * (1 + 0.2 * sq)).toFixed(4)} ${(k * (1 - 0.16 * sq)).toFixed(4)}) rotate(${f2(-ball.heading)}) translate(${-BALL.x} ${-BALL.y})`,
+    );
     set(scene.ball, "opacity", ball.opacity);
     set(scene.spin, "transform", `rotate(${ball.spin.toFixed(1)} ${BALL.x} ${BALL.y})`);
     const height = ball.floor - (ball.y + ball.r);
@@ -588,10 +480,27 @@ const drawFrame = (
     set(scene.ballShadow, "ry", ball.r * 0.22);
     set(scene.ballShadow, "opacity", ball.opacity * 0.6 * Math.max(0.12, 1 - height / 50));
 
-    // The net gives where the ball hits it, springs back past rest and settles; a flash goes off there.
-    const hit = STRIKE + flightTime(shot);
+    // A short streak behind it while it flies
+    const hit = hitTime(shot);
+    if (t > STRIKE && t < hit) {
+        const tail = ballAt(Math.max(STRIKE, t - 0.06), shot);
+        const dx = ball.x - tail.x;
+        const dy = ball.y - tail.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const w = ball.r * 0.8;
+        const px = (-dy / len) * w;
+        const py = (dx / len) * w;
+        set(scene.streak, "d", `M${f2(tail.x)} ${f2(tail.y)} L${f2(ball.x + px)} ${f2(ball.y + py)} L${f2(ball.x - px)} ${f2(ball.y - py)} Z`);
+        set(scene.streak, "opacity", 0.3 * (1 - span(t, hit - 0.12, hit)));
+    } else set(scene.streak, "opacity", 0);
+
+    // The net bellies back where the ball hits it and springs back; the frame shudders, a flash goes off.
+    const bulge = netBulge(t, shot);
+    set(scene.bulge, "transform", `translate(${shot.x} ${shot.y})`);
+    set(scene.bulge, "opacity", Math.min(1, Math.abs(bulge) * 1.5));
+    set(scene.bulgeMesh, "transform", `scale(${(1 - 0.34 * bulge).toFixed(4)}) translate(${-shot.x} ${-shot.y})`);
     const since = t - hit;
-    const give = since > 0 && since < 0.6 ? 1 - 0.075 * Math.exp(-6 * since) * Math.sin(2 * Math.PI * 2.5 * since) : 1;
+    const give = since > 0 && since < 0.6 ? 1 - 0.04 * Math.exp(-6 * since) * Math.sin(2 * Math.PI * 2.5 * since) : 1;
     set(scene.net, "transform", `translate(${shot.x} ${shot.y}) scale(${give.toFixed(4)}) translate(${-shot.x} ${-shot.y})`);
     const flash = span(t, hit - 0.03, hit + 0.45);
     set(scene.burst, "cx", shot.x - 4);
@@ -600,9 +509,10 @@ const drawFrame = (
     set(scene.burst, "opacity", flash > 0 && flash < 1 ? Math.min(flash * 4, 1 - flash) * 1.3 : 0);
 
     // The score pops up just after the ball goes in and fades with it.
+    const scoreAt = scoreSpot(shot);
     const pop = span(t, hit + 0.15, hit + 0.48);
     const grow = pop < 0.65 ? lerp(0.3, 1.14, pop / 0.65) : lerp(1.14, 1, (pop - 0.65) / 0.35);
-    const scoreShown = Math.min(Math.min(pop * 1.6, 1), 1 - span(t, CLEAR, CLEAR + 0.4));
+    const scoreShown = Math.min(Math.min(pop * 1.6, 1), ball.opacity);
     set(scene.score, "transform", `translate(${scoreAt.x} ${scoreAt.y - 14}) scale(${grow.toFixed(3)}) translate(0 14)`);
     set(scene.score, "opacity", t < RESPOT ? scoreShown : 0);
 };
@@ -628,10 +538,16 @@ export const StadiumArt: React.FC<{
     const ballRef = useRef<SVGGElement>(null);
     const spinRef = useRef<SVGGElement>(null);
     const ballShadowRef = useRef<SVGEllipseElement>(null);
+    const streakRef = useRef<SVGPathElement>(null);
     const netRef = useRef<SVGGElement>(null);
+    const bulgeRef = useRef<SVGGElement>(null);
+    const bulgeMeshRef = useRef<SVGGElement>(null);
     const burstRef = useRef<SVGCircleElement>(null);
     const scoreRef = useRef<SVGGElement>(null);
-    const rig = useRef<Rig>({ roots: [], pelvises: [], leans: [] });
+    const keeperBackRef = useRef<SVGGElement>(null);
+    const keeperFrontRef = useRef<SVGGElement>(null);
+    const rig = useRef<KickerRig>({ roots: [], pelvises: [], leans: [] });
+    const keeperRig = useRef<KeeperRig>(Object.fromEntries(KEEPER_PARTS.map((p) => [p, []])) as unknown as KeeperRig);
 
     // The clock reads these between renders.
     const latestKickers = useRef(kickers);
@@ -662,31 +578,32 @@ export const StadiumArt: React.FC<{
 
     const current = kickers.length ? play.turn % kickers.length : -1;
     const kicker = current >= 0 ? kickers[current] : undefined;
-    const shot = SHOTS[reduced ? 0 : play.shot % SHOTS.length];
+    const shotIndex = reduced ? 0 : play.shot % SHOTS.length;
+    const shot = SHOTS[shotIndex];
     const scoreAt = scoreSpot(shot);
-    const shirtName = kicker ? shirtNameOf(kicker.name) : "";
+    const scorerName = !reduced && kicker ? nameLines(kicker.name) : [];
 
     const draw = () =>
-        drawFrame(
-            clock.current,
-            SHOTS[playRef.current.shot % SHOTS.length],
-            rig.current,
-            {
-                ball: ballRef.current,
-                spin: spinRef.current,
-                ballShadow: ballShadowRef.current,
-                net: netRef.current,
-                burst: burstRef.current,
-                score: scoreRef.current,
-            },
-            scoreSpot(SHOTS[playRef.current.shot % SHOTS.length]),
-        );
+        drawFrame(reduced ? STILL : clock.current, reduced ? 0 : playRef.current.shot % SHOTS.length, rig.current, keeperRig.current, {
+            ball: ballRef.current,
+            spin: spinRef.current,
+            ballShadow: ballShadowRef.current,
+            streak: streakRef.current,
+            net: netRef.current,
+            bulge: bulgeRef.current,
+            bulgeMesh: bulgeMeshRef.current,
+            burst: burstRef.current,
+            score: scoreRef.current,
+            keeperBack: keeperBackRef.current,
+            keeperFront: keeperFrontRef.current,
+        });
     const drawRef = useRef(draw);
     drawRef.current = draw;
 
-    // Each render can move the score or swap the kicker's drawing: pose them again before paint.
+    // Each render can move the score or swap the kicker's drawing: pose them again before paint. With
+    // reduced motion this is the only drawing: the one still moment.
     useLayoutEffect(() => {
-        if (!reduced) drawRef.current();
+        drawRef.current();
     });
 
     useEffect(() => {
@@ -755,11 +672,15 @@ export const StadiumArt: React.FC<{
             (r as unknown as Record<string, SVGElement>)[key] = el;
         }
     };
+    const keeperCollect: KeeperCollect = (key) => (el) => {
+        if (!el) return;
+        const list = keeperRig.current[key].filter((g) => g.isConnected);
+        if (!list.includes(el)) list.push(el);
+        keeperRig.current[key] = list;
+    };
 
     const hideKicker = !kicker || reduced;
     const number = current + 1;
-    const tagText = `${shirtName} ${number}`;
-    const tagWidth = tagText.length * 6.4 + 14;
 
     return (
         // Keyed so that turning reduced motion on or off redraws it from scratch rather than freezing a frame.
@@ -789,9 +710,23 @@ export const StadiumArt: React.FC<{
                     <stop offset="0%" stopColor="rgba(210,255,215,0.28)" />
                     <stop offset="100%" stopColor="rgba(210,255,215,0)" />
                 </radialGradient>
-                <linearGradient id="mdc-kit" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#F0D48D" />
-                    <stop offset="100%" stopColor="#B98F45" />
+                {/* The pocket the ball punches in the net: darker towards the middle, where it is deepest. */}
+                <radialGradient id="mdc-pocket" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="rgba(2,6,12,0.7)" />
+                    <stop offset="100%" stopColor="rgba(2,6,12,0)" />
+                </radialGradient>
+                <radialGradient id="mdc-pocket-fade" cx="50%" cy="50%" r="50%">
+                    <stop offset="55%" stopColor="#FFFFFF" />
+                    <stop offset="100%" stopColor="#000000" />
+                </radialGradient>
+                <mask id="mdc-pocket-mask" maskUnits="userSpaceOnUse" x="-32" y="-32" width="64" height="64">
+                    <circle r="30" fill="url(#mdc-pocket-fade)" />
+                </mask>
+                {/* Shirt lit from the front: the chest catches the floodlights, the back falls into shade. */}
+                <linearGradient id="mdc-kit" x1="0" y1="0" x2="1" y2="0.35">
+                    <stop offset="0%" stopColor="#F3D894" />
+                    <stop offset="60%" stopColor="#D6AF5E" />
+                    <stop offset="100%" stopColor="#A98140" />
                 </linearGradient>
                 <clipPath id="mdc-ball-clip">
                     <circle cx={BALL.x} cy={BALL.y} r={BALL.r} />
@@ -828,6 +763,15 @@ export const StadiumArt: React.FC<{
                     <path d="M70 48 L94 58 M310 48 L286 58 M70 132 L94 124 M310 132 L286 124" />
                 </g>
             </g>
+            {/* Where the ball hits, the mesh is pushed back: drawn smaller there, over a shadowed pocket. */}
+            <g ref={bulgeRef} transform={`translate(${shot.x} ${shot.y})`} opacity="0">
+                <g mask="url(#mdc-pocket-mask)">
+                    <circle r="30" fill="url(#mdc-pocket)" />
+                    <g ref={bulgeMeshRef} transform={`translate(${-shot.x} ${-shot.y})`}>
+                        <rect x="70" y="48" width="240" height="84" fill="url(#mdc-net)" />
+                    </g>
+                </g>
+            </g>
             <path
                 d="M70 132 V48 H310 V132"
                 stroke="#FFFFFF"
@@ -837,37 +781,45 @@ export const StadiumArt: React.FC<{
                 filter="url(#mdc-glow)"
             />
 
-            {/* The score: the kicker's place in the squad and the name on their shirt. With motion reduced, the
-                ball is already in and the net counts the whole squad. */}
+            {/* The score: the kicker's place in the squad and their full name. A name on two lines takes the
+                score up a little and down a size, so it stays under the crossbar and above a keeper lying on his
+                line. With motion reduced, the ball is already in and the net counts the whole squad. */}
             <g ref={scoreRef} transform={`translate(${scoreAt.x} ${scoreAt.y})`}>
-                <text className="mdc-shot__score" textAnchor="middle">
-                    {reduced ? (
-                        kickers.length ? (
+                <g transform={scorerName.length > 1 ? "translate(0 -10) scale(0.88)" : undefined}>
+                    <text className="mdc-shot__score" textAnchor="middle">
+                        {reduced ? (
+                            kickers.length ? (
+                                <>
+                                    <tspan className="mdc-shot__num">{kickers.length}</tspan>
+                                    <tspan className="mdc-shot__unit" dx="5">IN</tspan>
+                                </>
+                            ) : (
+                                <tspan className="mdc-shot__goal">GOAL!</tspan>
+                            )
+                        ) : kicker ? (
                             <>
-                                <tspan className="mdc-shot__num">{kickers.length}</tspan>
+                                <tspan className="mdc-shot__num">{number}</tspan>
                                 <tspan className="mdc-shot__unit" dx="5">IN</tspan>
                             </>
                         ) : (
                             <tspan className="mdc-shot__goal">GOAL!</tspan>
-                        )
-                    ) : kicker ? (
-                        <>
-                            <tspan className="mdc-shot__num">{number}</tspan>
-                            <tspan className="mdc-shot__unit" dx="5">IN</tspan>
-                        </>
-                    ) : (
-                        <tspan className="mdc-shot__goal">GOAL!</tspan>
-                    )}
-                </text>
-                {!reduced && kicker && (
-                    <text className="mdc-shot__name" y="17" textAnchor="middle" {...fitTo(shirtName, 14, 110)}>
-                        {shirtName}
+                        )}
                     </text>
-                )}
+                    {scorerName.map((line, i) => (
+                        <text key={i} className="mdc-shot__name" y={17 + 14 * i} textAnchor="middle" {...fitTo(line, 13, NAME_MAX)}>
+                            {line}
+                        </text>
+                    ))}
+                </g>
             </g>
 
             {/* Flash where the ball meets the net */}
             <circle ref={burstRef} cx={shot.x} cy={shot.y} r="22" fill="url(#mdc-burst)" opacity="0" />
+
+            {/* The keeper while the ball is still coming at him: it passes in front of him. */}
+            <g ref={keeperBackRef}>
+                <KeeperFigure collect={keeperCollect} />
+            </g>
 
             {/* The ball's shadow, then the kicker's far side: the ball passes between their legs' sides. */}
             <ellipse ref={ballShadowRef} cx={shot.restX} cy={NET_FLOOR + 1} rx={NET_R} ry="2" fill="rgba(0,0,0,0.6)" filter="url(#mdc-soft)" />
@@ -876,7 +828,7 @@ export const StadiumArt: React.FC<{
                     ref={collect("shadow") as React.Ref<SVGEllipseElement>}
                     cx="0"
                     cy={GROUND}
-                    rx="15"
+                    rx="16"
                     ry="3"
                     fill="rgba(0,0,0,0.5)"
                     filter="url(#mdc-soft)"
@@ -892,6 +844,7 @@ export const StadiumArt: React.FC<{
                 </g>
             </g>
 
+            <path ref={streakRef} fill="rgba(255,255,255,0.9)" opacity="0" />
             <g
                 ref={ballRef}
                 transform={`translate(${shot.restX} ${NET_FLOOR - NET_R}) scale(${NET_R / BALL.r}) translate(${-BALL.x} ${-BALL.y})`}
@@ -899,16 +852,26 @@ export const StadiumArt: React.FC<{
                 <BallArt ref={spinRef} />
             </g>
 
+            {/* The keeper once the ball is past him, so it drops into the net behind him. */}
+            <g ref={keeperFrontRef} visibility="hidden">
+                <KeeperFigure collect={keeperCollect} />
+            </g>
+
             {/* The kicker's near side, in front of the ball: shorts, shirt, planting leg, arm and head */}
             <g visibility={hideKicker ? "hidden" : undefined}>
                 <g ref={collect("roots")} opacity="0">
                     <g ref={collect("pelvises")}>
-                        <path d="M-9 -4 Q-10 8 -8 12 L9 12 Q11 6 10 -4 Z" fill={KIT.shorts} />
+                        <path d="M-9.4 -5 Q-10.4 6 -8.6 12.5 L9.4 12.5 Q11.4 5 10.4 -5 Z" fill={KIT.shorts} />
                         <g ref={collect("leans")}>
-                            {/* Shirt, with the player's number on it */}
-                            <path d="M-8 3 Q-10.5 -14 -8.5 -30 Q-7 -36 0 -36.5 Q7.5 -36 9.5 -30 Q11 -14 9.5 3 Z" fill="url(#mdc-kit)" />
-                            <path d="M-5.5 -35.5 Q-4 -32 -1 -32" stroke={KIT.trim} strokeWidth="1.8" fill="none" strokeLinecap="round" />
-                            <text className="mdc-kicker__shirt-num" x="1" y="-12" textAnchor="middle">
+                            {/* Shirt: chest in front, shoulder blades behind, hanging over the shorts */}
+                            <path
+                                d="M-7.6 4.5 C-8.8 -6 -9.6 -18 -9 -27 Q-8.4 -34.4 -3.8 -37 L3.4 -37 Q8.4 -34.8 8.8 -28 C9.2 -18 8.6 -6 7.8 4.5 Q0 6.4 -7.6 4.5 Z"
+                                fill="url(#mdc-kit)"
+                            />
+                            <path d="M1.2 -31 C0.6 -19 1 -7 1.6 4.8" stroke={KIT.trim} strokeWidth="0.9" opacity="0.35" fill="none" />
+                            <path d="M-3.6 -35 L-3.2 -41.8 L3.4 -42.2 L4.4 -35 Z" fill={SKIN.shade} />
+                            <path d="M-4.4 -36.4 Q-3 -33 -0.2 -32.6" stroke={KIT.trim} strokeWidth="1.6" fill="none" strokeLinecap="round" />
+                            <text className="mdc-kicker__shirt-num" x="-1" y="-13" textAnchor="middle">
                                 {number > 0 ? number : ""}
                             </text>
                         </g>
@@ -916,18 +879,12 @@ export const StadiumArt: React.FC<{
                         {/* The arm goes under the head: raised in profile it would cross the face. */}
                         <g ref={collect("leans")}>
                             <Arm side="n" collect={collect} />
-                            <Head id={kicker?.id ?? 0} collect={collect} />
+                            <g ref={collect("head") as React.Ref<SVGGElement>} transform={`translate(0.2 ${-TORSO - 6.5})`}>
+                                <Head id={kicker?.id ?? 0} collect={collect} />
+                            </g>
                         </g>
                     </g>
                 </g>
-            </g>
-
-            {/* Who is taking this kick: their shirt name and number, over their head on the run-up */}
-            <g ref={collect("tag") as React.Ref<SVGGElement>} visibility={hideKicker ? "hidden" : undefined} opacity="0">
-                <rect x={-tagWidth / 2} y="8" width={tagWidth} height="14" rx="7" className="mdc-kicker__tag" />
-                <text className="mdc-kicker__tag-text" y="18.4" textAnchor="middle">
-                    {tagText}
-                </text>
             </g>
         </svg>
     );
