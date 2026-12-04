@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
-import { Typography, message, theme, Modal, List, Avatar, Skeleton } from 'antd';
+import { message, Skeleton } from 'antd';
 import {
-    UserOutlined,
     CheckCircleOutlined,
     CloseCircleOutlined,
     QuestionCircleOutlined,
@@ -16,17 +15,14 @@ import {
 import { useSelector } from 'react-redux';
 import { selectLoginInfo } from '../../state/slices/loginInfoSlice';
 import { Link } from 'react-router-dom';
-import { TournamentPlayerInfoType } from '../../state/features/tournaments/tournamentTypes';
 import { normalizeErrorMessage } from '../../utils/normalizeErrorMessage';
 import { isRsvpUnchanged } from '../../utils/rsvpAnswer';
-import { MatchdayHero, ReplyPanel, SquadPanel } from '../CommonAtoms/MatchdayHero';
+import { MatchdayHero, ReplyPanel, SquadPanel, SquadStatusKey } from '../CommonAtoms/MatchdayHero';
+import SquadListModal from '../CommonAtoms/SquadListModal';
 import GoalKeeperPriorityDrawer from '../Tournaments/Atoms/GoalKeeperPriorityDrawer';
 import { formatDayPhrase, serverTime } from '../../utils/matchTime';
 
-const { Text } = Typography;
-
 type RsvpValue = 'true' | 'false' | 'null';
-type StatusKey = 'confirmed' | 'pending' | 'not-joining';
 
 const CHOICES: { value: RsvpValue; label: string; icon: React.ReactNode; color: string }[] = [
     { value: 'true', label: "I'm in", icon: <CheckCircleOutlined />, color: '#43C46F' },
@@ -42,8 +38,7 @@ const LatestTournamentCard: React.FC = () => {
     const loginInfo = useSelector(selectLoginInfo);
     const [savingChoice, setSavingChoice] = useState<RsvpValue | null>(null);
     const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
-    const [selectedStatus, setSelectedStatus] = useState<StatusKey | null>(null);
-    const { token } = theme.useToken();
+    const [selectedStatus, setSelectedStatus] = useState<SquadStatusKey>('confirmed');
 
     const {
         data: latestTournamentData,
@@ -53,7 +48,7 @@ const LatestTournamentCard: React.FC = () => {
 
     const latestTournamentId = latestTournamentData?.content?.tournament?.id;
     const tournamentStatus = latestTournamentData?.content?.tournament?.tournamentStatus;
-    const { data: tournamentParticipantsData } = useGetTournamentParticipantsListQuery(
+    const { data: tournamentParticipantsData, isFetching: isFetchingParticipants } = useGetTournamentParticipantsListQuery(
         { tournamentId: latestTournamentId ?? 0 },
         { skip: !latestTournamentId || tournamentStatus === 'CONCLUDED' }
     );
@@ -164,43 +159,10 @@ const LatestTournamentCard: React.FC = () => {
         ? tournamentPlayers.filter((p) => p.participationStatus === null).length
         : remainParticipant;
 
-    const getPlayersBySelectedStatus = (): TournamentPlayerInfoType[] => {
-        if (!selectedStatus) return [];
-
-        if (selectedStatus === 'confirmed') {
-            return tournamentPlayers.filter((p) => p.participationStatus === true);
-        }
-        if (selectedStatus === 'not-joining') {
-            return tournamentPlayers.filter((p) => p.participationStatus === false);
-        }
-        return tournamentPlayers.filter((p) => p.participationStatus === null);
-    };
-
-    const getPlayerColumns = (players: TournamentPlayerInfoType[]) => {
-        const chunkSize = 10;
-        const columns: TournamentPlayerInfoType[][] = [];
-
-        for (let i = 0; i < players.length; i += chunkSize) {
-            columns.push(players.slice(i, i + chunkSize));
-        }
-
-        return columns;
-    };
-
-    const getModalTitle = () => {
-        if (selectedStatus === 'confirmed') return 'Confirmed Players';
-        if (selectedStatus === 'not-joining') return 'Not Joining Players';
-        return 'Pending Players';
-    };
-
-    const openStatusModal = (status: StatusKey) => {
+    const openStatusModal = (status: SquadStatusKey) => {
         setSelectedStatus(status);
         setIsStatusModalOpen(true);
     };
-
-    const selectedPlayers = getPlayersBySelectedStatus();
-    const playerColumns = getPlayerColumns(selectedPlayers);
-    const modalWidth = Math.min(Math.max(360, playerColumns.length * 270 + 64), 980);
 
     const answer: RsvpValue = isUserParticipated === true ? 'true' : isUserParticipated === false ? 'false' : 'null';
 
@@ -246,104 +208,16 @@ const LatestTournamentCard: React.FC = () => {
                 />
             </MatchdayHero>
 
-            <Modal
-                title={getModalTitle()}
+            <SquadListModal
                 open={isStatusModalOpen}
-                onCancel={() => setIsStatusModalOpen(false)}
-                footer={null}
-                width={modalWidth}
-                styles={{
-                    content: {
-                        background: token.colorBgContainer,
-                        border: `1px solid ${token.colorBorder}`,
-                        borderRadius: 12,
-                    },
-                    header: {
-                        background: 'transparent',
-                        borderBottom: `1px solid ${token.colorBorderSecondary}`,
-                        marginBottom: 12,
-                    },
-                    body: {
-                        background: 'transparent',
-                    },
-                }}
-            >
-                {selectedPlayers.length === 0 ? (
-                    <Text type="secondary">No players found for this status.</Text>
-                ) : (
-                    <div
-                        style={{
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            gap: 16,
-                            alignItems: 'flex-start',
-                            justifyContent: playerColumns.length === 1 ? 'center' : 'flex-start',
-                            paddingBottom: 4,
-                        }}
-                    >
-                        {playerColumns.map((columnPlayers, columnIndex) => (
-                            <div
-                                key={`column-${columnIndex}`}
-                                style={{
-                                    minWidth: 240,
-                                    flex: '0 0 240px',
-                                    border: `1px solid ${token.colorBorder}`,
-                                    borderRadius: 8,
-                                    padding: '8px 10px',
-                                    background: token.colorBgElevated,
-                                }}
-                            >
-                                <Text
-                                    type="secondary"
-                                    style={{
-                                        display: 'block',
-                                        fontSize: 12,
-                                        marginBottom: 8,
-                                    }}
-                                >
-                                    Players {columnIndex * 10 + 1} - {columnIndex * 10 + columnPlayers.length}
-                                </Text>
-
-                                <List
-                                    size="small"
-                                    dataSource={columnPlayers}
-                                    renderItem={(player) => (
-                                        <List.Item
-                                            style={{
-                                                padding: '8px 0',
-                                                borderBottom: `1px solid ${token.colorBorderSecondary}`,
-                                            }}
-                                        >
-                                            <List.Item.Meta
-                                                avatar={
-                                                    <Avatar
-                                                        size="small"
-                                                        icon={<UserOutlined />}
-                                                        style={{
-                                                            background: token.colorPrimaryBg,
-                                                            color: token.colorPrimary,
-                                                        }}
-                                                    />
-                                                }
-                                                title={
-                                                    <span style={{ fontSize: 13, color: token.colorText, fontWeight: 600 }}>
-                                                        {player.playerName}
-                                                    </span>
-                                                }
-                                                description={
-                                                    <span style={{ color: token.colorTextSecondary }}>
-                                                        ID: {player.employeeId}
-                                                    </span>
-                                                }
-                                            />
-                                        </List.Item>
-                                    )}
-                                />
-                            </div>
-                        ))}
-                    </div>
-                )}
-            </Modal>
+                status={selectedStatus}
+                onStatusChange={setSelectedStatus}
+                onClose={() => setIsStatusModalOpen(false)}
+                players={tournamentPlayers}
+                currentUserId={Number(loginInfo.userId) || undefined}
+                matchName={tournament.name}
+                loading={isFetchingParticipants}
+            />
         </>
     );
 };

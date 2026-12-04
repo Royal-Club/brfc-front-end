@@ -1,0 +1,404 @@
+/* Squad list popup, opened from the Squad tiles on the dashboard and the RSVP page.
+   Stays dark in both themes, like the matchday hero it opens from. `--c` is the colour of the
+   list on show (green confirmed, amber pending, red not joining). */
+
+.sqd-modal .ant-modal-close {
+    top: 10px;
+    right: 10px;
+    z-index: 2;
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.sqd-modal .ant-modal-close:hover {
+    color: #FFFFFF;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.sqd {
+    --pad-x: 20px;
+    --pad-y: 16px;
+    --c: #43C46F;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: 16px;
+    color: #F5F7FA;
+    background: linear-gradient(180deg, #0D1A31 0%, #081222 55%, #060D1A 100%);
+    border: 1px solid rgba(198, 161, 91, 0.35);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+/* A wash of the list's colour behind the header, so switching tabs reads at a glance. */
+.sqd::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: -130px;
+    right: -90px;
+    width: 340px;
+    height: 230px;
+    border-radius: 50%;
+    background: var(--c);
+    opacity: 0.16;
+    filter: blur(60px);
+    pointer-events: none;
+    transition: background-color 0.25s ease;
+}
+
+/* ── Header ─────────────────────────────────────────────────────────── */
+.sqd-head {
+    padding: var(--pad-y) var(--pad-x) 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sqd-head .mdc-tabrow {
+    margin-bottom: 12px;
+}
+
+.sqd-title {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #FFFFFF;
+}
+
+.sqd-title__count {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--c);
+    font-variant-numeric: tabular-nums;
+}
+
+.sqd-sub {
+    margin-top: 2px;
+    overflow: hidden;
+    font-size: 13px;
+    color: rgba(245, 247, 250, 0.6);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* ── Status tabs ────────────────────────────────────────────────────── */
+.sqd-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.sqd-tab {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 40px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    color: rgba(245, 247, 250, 0.72);
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sqd-tab:hover {
+    color: #FFFFFF;
+    border-color: var(--c);
+}
+
+.sqd-tab:focus-visible {
+    outline: 2px solid var(--c);
+    outline-offset: 2px;
+}
+
+.sqd-tab.is-active {
+    color: #FFFFFF;
+    background: linear-gradient(100deg, var(--c-bg) 0%, rgba(6, 12, 24, 0.6) 100%);
+    border-color: var(--c);
+    box-shadow: 0 0 16px var(--c-bg);
+}
+
+.sqd-tab__icon {
+    display: inline-grid;
+    flex: 0 0 auto;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    font-size: 11px;
+    color: #0A1222;
+    background: var(--c);
+}
+
+.sqd-tab__label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.sqd-tab__num {
+    flex: 0 0 auto;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--c);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── Search ─────────────────────────────────────────────────────────── */
+.sqd-search.ant-input-affix-wrapper {
+    height: 36px;
+    margin-top: 12px;
+    color: #F5F7FA;
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+}
+
+.sqd-search.ant-input-affix-wrapper:hover,
+.sqd-search.ant-input-affix-wrapper-focused {
+    border-color: rgba(198, 161, 91, 0.7);
+}
+
+.sqd-search.ant-input-affix-wrapper-focused {
+    box-shadow: 0 0 0 2px rgba(198, 161, 91, 0.18);
+}
+
+.sqd-search .ant-input {
+    color: #F5F7FA;
+    background: transparent;
+}
+
+.sqd-search .ant-input::placeholder {
+    color: rgba(245, 247, 250, 0.45);
+}
+
+.sqd-search .ant-input-prefix,
+.sqd-search .ant-input-clear-icon {
+    color: rgba(245, 247, 250, 0.5);
+}
+
+/* ── Player list ────────────────────────────────────────────────────── */
+.sqd-body {
+    max-height: min(58vh, 520px);
+    overflow-y: auto;
+    padding: 14px var(--pad-x) 18px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.sqd-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.sqd-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 9px 12px 9px 8px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-left: 3px solid var(--c);
+    border-radius: 10px;
+    transition: background 0.15s ease;
+}
+
+.sqd-row:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.sqd-row.is-me {
+    background: linear-gradient(100deg, rgba(198, 161, 91, 0.16) 0%, rgba(255, 255, 255, 0.035) 70%);
+    border-color: rgba(198, 161, 91, 0.45);
+    border-left-color: #C6A15B;
+}
+
+.sqd-row--ghost {
+    border-left-color: rgba(255, 255, 255, 0.12);
+}
+
+.sqd-row__num {
+    flex: 0 0 auto;
+    width: 18px;
+    font-size: 11px;
+    font-weight: 700;
+    text-align: right;
+    color: rgba(245, 247, 250, 0.38);
+    font-variant-numeric: tabular-nums;
+}
+
+.sqd-row__avatar.ant-avatar {
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 800;
+    color: #E2C275;
+    background: #1B2A4A;
+    border: 2px solid var(--c);
+}
+
+.sqd-row.is-me .sqd-row__avatar.ant-avatar {
+    border-color: #C6A15B;
+}
+
+.sqd-row__text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.sqd-row__name {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.sqd-row__name-text {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 700;
+    color: #F5F7FA;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.sqd-chip {
+    flex: 0 0 auto;
+    padding: 0 6px;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 17px;
+    letter-spacing: 0.4px;
+    color: #E2C275;
+    background: rgba(198, 161, 91, 0.14);
+    border: 1px solid rgba(198, 161, 91, 0.4);
+    border-radius: 999px;
+}
+
+.sqd-chip--me {
+    text-transform: uppercase;
+    color: #0E1830;
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+    border-color: transparent;
+}
+
+.sqd-row__id {
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.55);
+    font-variant-numeric: tabular-nums;
+}
+
+.sqd-row__note {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    margin-top: 3px;
+    font-size: 12px;
+    font-style: italic;
+    color: rgba(245, 247, 250, 0.75);
+}
+
+.sqd-row__note .anticon {
+    flex: 0 0 auto;
+    font-size: 11px;
+    color: var(--c);
+}
+
+.sqd-row__note span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* Placeholders read on the dark sheet in the light theme too. */
+.sqd .ant-skeleton.ant-skeleton-element .ant-skeleton-avatar,
+.sqd .ant-skeleton.ant-skeleton-element .ant-skeleton-input {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.06) 25%, rgba(255, 255, 255, 0.14) 37%, rgba(255, 255, 255, 0.06) 63%);
+    background-size: 400% 100%;
+}
+
+.sqd-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 34px 12px;
+    font-size: 14px;
+    text-align: center;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.sqd-empty__icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+    color: var(--c);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--c);
+    border-radius: 50%;
+}
+
+/* ── Phones: tabs stack number over label so all three fit ──────────── */
+@media (max-width: 575px) {
+    .sqd {
+        --pad-x: 14px;
+        --pad-y: 14px;
+    }
+
+    .sqd-title {
+        font-size: 19px;
+    }
+
+    .sqd-tabs {
+        gap: 6px;
+    }
+
+    .sqd-tab {
+        flex-direction: column;
+        justify-content: center;
+        gap: 1px;
+        height: auto;
+        min-height: 54px;
+        padding: 6px 4px;
+    }
+
+    .sqd-tab__icon {
+        display: none;
+    }
+
+    .sqd-tab__num {
+        order: -1;
+        font-size: 19px;
+        line-height: 1.1;
+    }
+
+    .sqd-tab__label {
+        flex: 0 0 auto;
+        max-width: 100%;
+        font-size: 11px;
+        text-align: center;
+    }
+
+    .sqd-body {
+        max-height: 60vh;
+    }
+}

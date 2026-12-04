@@ -283,7 +283,7 @@ const PanelTab: React.FC<{ icon: React.ReactNode; children: React.ReactNode }> =
 
 export type SquadStatusKey = "confirmed" | "pending" | "not-joining";
 
-const SQUAD_STATS: { key: SquadStatusKey; label: string; color: string; icon: React.ReactNode }[] = [
+export const SQUAD_STATS: { key: SquadStatusKey; label: string; color: string; icon: React.ReactNode }[] = [
     { key: "confirmed", label: "Confirmed", color: "#43C46F", icon: <CheckOutlined /> },
     { key: "pending", label: "Pending", color: "#F5B841", icon: <ClockCircleOutlined /> },
     { key: "not-joining", label: "Not joining", color: "#FF6B6B", icon: <CloseOutlined /> },

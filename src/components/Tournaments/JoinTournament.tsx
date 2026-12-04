@@ -3,7 +3,6 @@ import { useParams, useNavigate } from "react-router-dom";
 import {
   Select, Typography, Space, Skeleton, Input, Grid, theme, Card,
   Row, Col, Button, Segmented, Tag,
-  Modal, List,
 } from "antd";
 import useJoinTournament from "../../hooks/useJoinTournament";
 import PlayerAvatar from "../Util/PlayerAvatar";
@@ -23,7 +22,8 @@ import { club } from "../../theme/clubTheme";
 import useIsMobile from "../../hooks/useIsMobile";
 import { useGetMyTeamChatRoomQuery } from "../../state/features/teamChat/teamChatSlice";
 import { useGetTournamentSummaryQuery } from "../../state/features/tournaments/tournamentsSlice";
-import { MatchdayHero, ReplyPanel, SquadPanel } from "../CommonAtoms/MatchdayHero";
+import { MatchdayHero, ReplyPanel, SquadPanel, SquadStatusKey } from "../CommonAtoms/MatchdayHero";
+import SquadListModal from "../CommonAtoms/SquadListModal";
 import { formatDayPhrase, serverTime } from "../../utils/matchTime";
 
 const { Title, Text } = Typography;
@@ -48,7 +48,7 @@ export default function JoinTournament() {
   const [participationFilter, setParticipationFilter] = useState<ParticipationFilter>("all");
   const [sortBy, setSortBy]                       = useState<SortOption>("name");
   const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
-  const [selectedStatus, setSelectedStatus]       = useState<"in" | "out" | "pending" | null>(null);
+  const [selectedStatus, setSelectedStatus]       = useState<SquadStatusKey>("confirmed");
   const screens = useBreakpoint();
   const isMobileTable = useIsMobile(768);
 
@@ -119,30 +119,11 @@ export default function JoinTournament() {
       };
     }, [players, searchTerm, participationFilter, sortBy, loginInfo.userId]);
 
-  // ── Stat-box modal helpers ──────────────────────────────────────────────
-  const openStatusModal = (status: "in" | "out" | "pending") => {
+  // ── Squad list popup ────────────────────────────────────────────────────
+  const openStatusModal = (status: SquadStatusKey) => {
     setSelectedStatus(status);
     setIsStatusModalOpen(true);
   };
-
-  const selectedPlayers =
-    selectedStatus === "in"      ? participatingPlayers    :
-    selectedStatus === "out"     ? notParticipatingPlayers :
-    selectedStatus === "pending" ? pendingPlayers          :
-    [];
-
-  const getModalTitle = () =>
-    selectedStatus === "in"      ? "Participating Players"     :
-    selectedStatus === "out"     ? "Not Participating Players" :
-    selectedStatus === "pending" ? "Pending Players"           :
-    "";
-
-  const chunkSize = 10;
-  const playerColumns: TournamentPlayerInfoType[][] = [];
-  for (let i = 0; i < selectedPlayers.length; i += chunkSize) {
-    playerColumns.push(selectedPlayers.slice(i, i + chunkSize));
-  }
-  const modalWidth = Math.min(Math.max(360, playerColumns.length * 270 + 64), 980);
 
   // ── Loading ───────────────────────────────────────────────────────────────
   if (isLoading) {
@@ -198,7 +179,7 @@ export default function JoinTournament() {
           pending={pendingPlayers.length}
           notJoining={notParticipatingPlayers.length}
           total={players.length}
-          onOpen={key => openStatusModal(key === "confirmed" ? "in" : key === "not-joining" ? "out" : "pending")}
+          onOpen={openStatusModal}
         />
 
         {/* Your answer */}
@@ -459,107 +440,16 @@ export default function JoinTournament() {
         )}
       </Card>
 
-      {/* ── Stat-box player list modal ───────────────────────────────── */}
-      <Modal
-        title={getModalTitle()}
+      {/* ── Squad list popup, opened from the Squad tiles ─────────────── */}
+      <SquadListModal
         open={isStatusModalOpen}
-        onCancel={() => setIsStatusModalOpen(false)}
-        footer={null}
-        width={modalWidth}
-        styles={{
-          content: {
-            background: token.colorBgContainer,
-            border: `1px solid ${token.colorBorder}`,
-            borderRadius: 12,
-          },
-          header: {
-            background: "transparent",
-            borderBottom: `1px solid ${token.colorBorderSecondary}`,
-            marginBottom: 12,
-          },
-          body: { background: "transparent" },
-        }}
-      >
-        {selectedPlayers.length === 0 ? (
-          <Text type="secondary">No players found for this status.</Text>
-        ) : (
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "wrap",
-              gap: 16,
-              alignItems: "flex-start",
-              justifyContent: playerColumns.length === 1 ? "center" : "flex-start",
-              paddingBottom: 4,
-            }}
-          >
-            {playerColumns.map((columnPlayers, columnIndex) => (
-              <div
-                key={`column-${columnIndex}`}
-                style={{
-                  minWidth: 240,
-                  flex: "0 0 240px",
-                  border: `1px solid ${token.colorBorder}`,
-                  borderRadius: 8,
-                  padding: "8px 10px",
-                  background: token.colorBgElevated,
-                }}
-              >
-                <Text
-                  type="secondary"
-                  style={{ display: "block", fontSize: 12, marginBottom: 8 }}
-                >
-                  Players {columnIndex * 10 + 1} - {columnIndex * 10 + columnPlayers.length}
-                </Text>
-
-                <List
-                  size="small"
-                  dataSource={columnPlayers}
-                  renderItem={(player) => (
-                    <List.Item
-                      style={{
-                        padding: "8px 0",
-                        borderBottom: `1px solid ${token.colorBorderSecondary}`,
-                      }}
-                    >
-                      <List.Item.Meta
-                        avatar={
-                          <PlayerAvatar
-                            size="small"
-                            src={toAbsolutePlayerPhotoUrl(player.photoUrl)}
-                            name={player.playerName}
-                            style={{
-                              background: player.photoUrl ? undefined : token.colorPrimaryBg,
-                              color: token.colorPrimary,
-                            }}
-                          />
-                        }
-                        title={
-                          <span
-                            title={player.playerName}
-                            style={{
-                              fontSize: 13, color: token.colorText, fontWeight: 600,
-                              display: "block", overflow: "hidden",
-                              textOverflow: "ellipsis", whiteSpace: "nowrap",
-                            }}
-                          >
-                            {player.playerName}
-                          </span>
-                        }
-                        description={
-                          <span style={{ color: token.colorTextSecondary }}>
-                            ID: {player.employeeId}
-                          </span>
-                        }
-                      />
-                    </List.Item>
-                  )}
-                />
-              </div>
-            ))}
-          </div>
-        )}
-      </Modal>
+        status={selectedStatus}
+        onStatusChange={setSelectedStatus}
+        onClose={() => setIsStatusModalOpen(false)}
+        players={players}
+        currentUserId={Number(loginInfo.userId) || undefined}
+        matchName={nextTournament?.tournamentName}
+      />
 
     </Space>
   );

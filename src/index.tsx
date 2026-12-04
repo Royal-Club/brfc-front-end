@@ -6,6 +6,7 @@ import "./theme/clubUI.css";
 // Loaded here rather than by their components: the dashboard, RSVP and team-building chunks all
 // use both, and importing them per chunk gave a production build a conflicting CSS order.
 import "./theme/matchdayCard.css";
+import "./theme/squadListModal.css";
 import "./components/Tournaments/Atoms/GoalKeeperPriorityDrawer.css";
 import reportWebVitals from "./reportWebVitals";
 import { Provider } from "react-redux";
