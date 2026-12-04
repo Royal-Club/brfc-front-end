@@ -1,139 +1,79 @@
-import React from 'react';
-import { Tooltip, Select } from 'antd';
-import { PlayerMetric } from '../../interfaces/IPlayerCollectionMetrics';
-import { CalendarOutlined } from '@ant-design/icons';
-import styles from './PlayerCollectionMetricsTable.module.css';
-import { club } from '../../theme/clubTheme';
-
-const { Option } = Select;
-
-const monthNames = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
+import React from "react";
+import { CheckOutlined } from "@ant-design/icons";
+import ContributionAvatar from "./ContributionAvatar";
+import { ContributionCell, ContributionRow, MONTHS, cellTitle, taka } from "./contributionModel";
+import styles from "./PlayerCollectionMetricsTable.module.css";
 
 interface PlayerCollectionMobileViewProps {
-  dataSource: any[];
-  metrics: PlayerMetric[];
-  selectedYear: number | null;
-  currentYear: number;
-  currentMonth: number;
-  isDarkMode?: boolean;
-  years?: number[];
-  onYearChange?: (year: number) => void;
-  isLoading?: boolean;
+    rows: ContributionRow[];
+    year: number | null;
+    /** Index of the current month in the selected year, or -1. */
+    nowIndex: number;
+    /** The usual monthly fee; other amounts are written out. */
+    usual: number | null;
 }
 
-const PlayerCollectionMobileView: React.FC<PlayerCollectionMobileViewProps> = ({
-  dataSource,
-  metrics,
-  selectedYear,
-  currentYear,
-  currentMonth,
-  isDarkMode = false,
-  years = [],
-  onYearChange,
-  isLoading = false
+/** 1k, 1.5k, 500: the strip's cells are too small for full amounts. */
+const tinyAmount = (n: number) => (n >= 1000 ? `${Math.round(n / 100) / 10}k` : String(n));
+
+const StripCell: React.FC<{ cell: ContributionCell; usual: number | null; isNow: boolean; year: number | null }> = ({
+    cell,
+    usual,
+    isNow,
+    year,
 }) => {
-  const themeClass = isDarkMode ? styles.darkTheme : styles.lightTheme;
+    const stateClass = {
+        paid: styles.stripPaid,
+        due: styles.stripDue,
+        hold: styles.stripHold,
+        future: styles.stripFuture,
+        none: styles.stripNone,
+    }[cell.state];
 
-  return (
-    <div className={`${styles.mobileCardView} ${themeClass}`}>
-      {/* Integrated Legend with Year Selector */}
-      <div className={styles.integratedLegend}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <CalendarOutlined style={{ fontSize: 14, color: club.gold }} />
-          <Select
-            size="small"
-            style={{ width: 80, marginRight: 16 }}
-            value={selectedYear || undefined}
-            onChange={onYearChange}
-            loading={isLoading}
-            disabled={isLoading}
-            dropdownStyle={{ minWidth: 80 }}
-            className={styles.mobileCardYearSelect}
-          >
-            {years.map((year: number) => (
-              <Option key={year} value={year}>
-                {year}
-              </Option>
-            ))}
-          </Select>
+    return (
+        <div className={`${styles.stripCell}${isNow ? ` ${styles.stripNow}` : ""}`} title={cellTitle(cell, year)}>
+            <span className={`${styles.stripMark} ${stateClass}`}>
+                {cell.state === "paid" ? (
+                    cell.amount === usual ? <CheckOutlined /> : tinyAmount(cell.amount)
+                ) : cell.state === "due" ? (
+                    "!"
+                ) : null}
+            </span>
+            <span className={styles.stripLabel}>{MONTHS[cell.month - 1].charAt(0)}</span>
         </div>
-        
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, justifyContent: 'center' }}>
-          <div className={styles.legendItem}>
-            <div className={`${styles.legendDot} ${styles.paid}`}></div>
-            <span className={styles.legendText}>Paid</span>
-          </div>
-          <div className={styles.legendItem}>
-            <div className={`${styles.legendDot} ${styles.current}`}></div>
-            <span className={styles.legendText}>Current</span>
-          </div>
-          <div className={styles.legendItem}>
-            <div className={`${styles.legendDot} ${styles.due}`}></div>
-            <span className={styles.legendText}>Due</span>
-          </div>
-        </div>
-      </div>
-
-      {dataSource.map((player, index) => {
-        const playerData = metrics.find((p: PlayerMetric) => p.playerId === player.key);
-        const isActive = playerData?.active ?? false;
-        
-        return (
-          <div key={player.key} className={styles.compactPlayerCard}>
-            <div className={styles.compactPlayerHeader}>
-              <div style={{ flex: 1 }}>
-                <span className={styles.compactPlayerName}>{player.playerName}</span>
-                <span className={styles.compactYearInfo}>
-                  {selectedYear}
-                </span>
-              </div>
-              <span className={styles.compactPlayerIndex}>#{index + 1}</span>
-            </div>
-            
-            <div className={styles.compactMonthsGrid}>
-              {monthNames.map((month, idx) => {
-                const monthNumber = idx + 1;
-                const amount = player[`month_${monthNumber}`] || 0;
-                const isCurrentCell = selectedYear === currentYear && monthNumber === currentMonth;
-                // A month a pause excused owes nothing, so it is never shown as Due.
-                const onHold =
-                  amount <= 0 &&
-                  (playerData?.onHoldYearMonths?.[String(selectedYear ?? "")] ?? []).includes(monthNumber);
-                const showDue = isCurrentCell && amount <= 0 && isActive && !onHold;
-                const hasData = amount > 0 || showDue;
-
-                let monthClass = styles.compactMonthItem;
-
-                if (showDue) {
-                  monthClass += ` ${styles.monthDue}`;
-                } else if (isCurrentCell && amount > 0) {
-                  monthClass += ` ${styles.monthCurrent}`;
-                } else if (amount > 0) {
-                  monthClass += ` ${styles.monthPaid}`;
-                } else {
-                  monthClass += ` ${styles.monthEmpty}`;
-                }
-                
-                return (
-                  <div key={monthNumber} className={monthClass}>
-                    {hasData && <div className={styles.compactMonthIndicator}></div>}
-                    <div className={styles.compactMonthName}>{month}</div>
-                    <div className={styles.compactMonthAmount}>
-                      {showDue ? 'Due' : amount > 0 ? amount.toFixed(0) : onHold ? 'Hold' : '-'}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
+    );
 };
 
+/** Phone layout: a card per player with the year as a strip of twelve months. */
+const PlayerCollectionMobileView: React.FC<PlayerCollectionMobileViewProps> = ({ rows, year, nowIndex, usual }) => (
+    <div className={styles.cards}>
+        {rows.map((row) => (
+            <div key={row.id} className={`${styles.card}${row.active ? "" : ` ${styles.rowInactive}`}`}>
+                <div className={styles.cardHead}>
+                    <ContributionAvatar row={row} size={36} />
+                    <div className={styles.playerText}>
+                        <span className={styles.playerName}>{row.name}</span>
+                        <span className={styles.playerSub}>
+                            {!row.active && <span className={styles.inactiveTag}>Inactive</span>}
+                            {row.dueNow ? (
+                                <span className={styles.dueText}>Due this month</span>
+                            ) : row.paidMonths ? (
+                                `${row.paidMonths} ${row.paidMonths === 1 ? "month" : "months"} paid`
+                            ) : (
+                                "No payments yet"
+                            )}
+                        </span>
+                    </div>
+                    <span className={styles.cardTotal}>{row.total ? <>৳ {taka(row.total)}</> : "—"}</span>
+                </div>
+                <div className={styles.strip}>
+                    {row.cells.map((cell, i) => (
+                        <StripCell key={cell.month} cell={cell} usual={usual} isNow={i === nowIndex} year={year} />
+                    ))}
+                </div>
+            </div>
+        ))}
+    </div>
+);
 
 export default PlayerCollectionMobileView;
