@@ -1,5 +1,5 @@
 import { authorizedFetch } from "../state/api/authorizedFetch";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { message } from "antd";
 import { useGetTournamentSummaryQuery } from "../state/features/tournaments/tournamentsSlice";
 import {
@@ -13,6 +13,7 @@ import {
 } from "../state/features/tournaments/tournamentTeamSlice";
 import { normalizeErrorMessage } from "../utils/normalizeErrorMessage";
 import usePlayerPhotos from "./usePlayerPhotos";
+import usePlayerPositions from "./usePlayerPositions";
 
 const MAX_LOGO_FILE_SIZE = 5 * 1024 * 1024;
 const ALLOWED_LOGO_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
@@ -27,6 +28,7 @@ interface Player {
     comments: string;
     tournamentParticipantId: number;
     photoUrl?: string;
+    preferredPosition?: string;
 }
 
 interface TeamPlayer {
@@ -39,6 +41,7 @@ interface TeamPlayer {
     teamPlayerRole?: string;
     jerseyNumber?: number;
     photoUrl?: string;
+    preferredPosition?: string;
 }
 
 interface Teams {
@@ -61,6 +64,8 @@ const useTournamentTeams = (tournamentId: number) => {
     // Fallback faces from the player list, for any server that does not yet put a photo on each
     // available player. Squad players already carry theirs.
     const photoById = usePlayerPhotos();
+    // Profile positions ("Striker") for the cards; the squad itself only records the keeper.
+    const positionById = usePlayerPositions();
 
     const [addPlayerToTeam] = useAddPlayerToTeamMutation();
     const [updatePlayerInTeam] = useUpdatePlayerInTeamMutation();
@@ -422,9 +427,24 @@ const useTournamentTeams = (tournamentId: number) => {
         }
     };
 
+    // Joined on the way out rather than when the state is set, so the players the optimistic
+    // updates above build by hand get their position too.
+    const teamsWithPositions = useMemo(
+        () =>
+            teams.map((team) => ({
+                ...team,
+                players: team.players.map((p) => ({ ...p, preferredPosition: positionById[p.playerId] })),
+            })),
+        [teams, positionById]
+    );
+    const playersWithPositions = useMemo(
+        () => players.map((p) => ({ ...p, preferredPosition: positionById[p.playerId] })),
+        [players, positionById]
+    );
+
     return {
-        teams,
-        players,
+        teams: teamsWithPositions,
+        players: playersWithPositions,
         isLoading,
         tournamentSummary,
         refetchTournament,

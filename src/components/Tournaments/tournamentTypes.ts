@@ -5,7 +5,10 @@ export interface Player {
     id?: number;
     playerId: number;
     playerName: string;
+    /** This match only: GOALKEEPER for the team's keeper, otherwise UNASSIGNED. */
     playingPosition?: string;
+    /** The position on the player's own profile, e.g. STRIKER. */
+    preferredPosition?: string;
     teamId?: number;
     isCaptain?: boolean;
     teamPlayerRole?: string;

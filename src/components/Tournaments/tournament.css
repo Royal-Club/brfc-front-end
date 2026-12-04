@@ -727,85 +727,174 @@
     color: rgba(226, 194, 117, 0.75);
 }
 
-/* A draggable player row (in a squad or in the pool) */
+/* A draggable player row (in a squad or in the pool). No transforms here: react-beautiful-dnd
+   moves the row with an inline transform and would fight a hover lift. */
 .tb-team__list .tb-player,
 .tb-team__list .tb-team__empty {
     margin-bottom: 6px;
 }
 
 .tb-player {
-    padding: 6px;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.035);
+    padding: 7px 6px 7px 9px;
+    border-radius: 11px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.02) 100%);
     border: 1px solid rgba(255, 255, 255, 0.08);
     cursor: grab;
     transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
 }
 
 .tb-player:hover {
-    background: rgba(255, 255, 255, 0.06);
-    border-color: rgba(198, 161, 91, 0.55);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.035) 100%);
+    border-color: rgba(198, 161, 91, 0.5);
 }
 
 .tb-player.is-dragging {
     cursor: grabbing;
     background: #1B2A4A;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45);
 }
 
-/* In a squad, a strip of the team colour down the left edge marks whose player it is. */
+/* In a squad: the team colour runs down the left edge and tints the row behind the photo. */
 .tb-team__list .tb-player {
-    padding-left: 8px;
+    padding-left: 10px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 60%);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--team-color) 16%, transparent) 0%, rgba(255, 255, 255, 0.025) 55%);
     box-shadow: inset 3px 0 0 var(--team-color);
 }
 
+.tb-team__list .tb-player:hover {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--team-color) 24%, transparent) 0%, rgba(255, 255, 255, 0.045) 60%);
+    border-color: color-mix(in srgb, var(--team-color) 60%, transparent);
+}
+
 .tb-team__list .tb-player.is-dragging {
-    box-shadow: inset 3px 0 0 var(--team-color), 0 12px 28px rgba(0, 0, 0, 0.4);
+    background: #1B2A4A;
+    box-shadow: inset 3px 0 0 var(--team-color), 0 14px 30px rgba(0, 0, 0, 0.45), 0 0 0 1px var(--team-color);
 }
 
 .tb-pcard {
+    --c: #C6A15B;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     min-width: 0;
 }
 
-/* Player face; initials on the team colour when there is no photo. */
-.tb-pcard__avatar.ant-avatar {
-    --c: #C6A15B;
+/* Photo with a ring in the team colour, set off from it by a thin dark gap. */
+.tb-pcard__face {
+    position: relative;
     flex-shrink: 0;
-    font-size: 11.5px;
-    font-weight: 700;
+    display: inline-flex;
+}
+
+.tb-pcard__avatar.ant-avatar {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
     color: var(--c);
-    background: #1B2A4A;
-    border: 1.5px solid var(--c);
+    background: linear-gradient(160deg, #22355C 0%, #14213D 100%);
+    border: 0;
+    box-shadow: 0 0 0 2px #0E1830, 0 0 0 3.5px var(--c), 0 4px 10px rgba(0, 0, 0, 0.35);
 }
 
 .tb-pcard__avatar.ant-avatar img {
     pointer-events: none;
 }
 
+/* Captain's armband: a gold disc on the photo's corner. */
+.tb-pcard__armband {
+    position: absolute;
+    right: -5px;
+    bottom: -4px;
+    display: grid;
+    place-items: center;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    font-size: 10px;
+    font-weight: 900;
+    line-height: 1;
+    color: #0E1830;
+    background: linear-gradient(135deg, #F3D68D 0%, #C6A15B 100%);
+    box-shadow: 0 0 0 2px #0E1830;
+    cursor: help;
+}
+
 .tb-pcard__text {
     display: flex;
     flex-direction: column;
     flex: 1;
+    gap: 2px;
     min-width: 0;
-    line-height: 1.25;
+    line-height: 1.2;
 }
 
 .tb-pcard__name {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 13.5px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.1px;
     color: #F5F7FA;
 }
 
-.tb-pcard__sub {
+.tb-pcard__meta {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
     font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
     color: rgba(245, 247, 250, 0.5);
     font-variant-numeric: tabular-nums;
+}
+
+/* Position chip, coloured by line as on a team sheet: keeper, defence, midfield, attack. */
+.tb-pcard__pos {
+    --p: #43C46F;
+    flex: 0 0 auto;
+    min-width: 22px;
+    padding: 0 4px;
+    border-radius: 4px;
+    font-size: 9.5px;
+    font-weight: 900;
+    line-height: 15px;
+    letter-spacing: 0.5px;
+    text-align: center;
+    color: #0E1830;
+    background: var(--p);
+}
+
+.tb-pcard__pos--gk { --p: #F5B841; }
+.tb-pcard__pos--def { --p: #5B9BFF; }
+.tb-pcard__pos--mid { --p: #43C46F; }
+.tb-pcard__pos--fwd { --p: #FF6B6B; }
+
+.tb-pcard__pos-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    font-size: 10px;
+    letter-spacing: 0.8px;
+}
+
+.tb-pcard__pos + .tb-pcard__pos-label,
+.tb-pcard__pos + .tb-pcard__id {
+    margin-left: 6px;
+}
+
+.tb-pcard__pos-label.is-empty {
+    color: rgba(245, 247, 250, 0.35);
+}
+
+.tb-pcard__gloves {
+    flex: 0 0 auto;
+    width: 13px;
+    margin-left: 6px;
 }
 
 .tb-pcard__badges {
@@ -816,24 +905,44 @@
 }
 
 .tb-pcard__note {
-    color: rgba(245, 247, 250, 0.6);
+    color: rgba(245, 247, 250, 0.55);
 }
 
-.tb-pcard__num {
-    --c: #C6A15B;
-    padding: 0 6px;
-    border-radius: 999px;
-    font-size: 11.5px;
-    font-weight: 800;
-    line-height: 18px;
-    color: var(--c);
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+/* Shirt in the team colour with the number printed on it. */
+.tb-pcard__kit {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 24px;
+}
+
+.tb-pcard__kit svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: var(--c);
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.4));
+}
+
+.tb-pcard__kit span {
+    position: relative;
+    margin-top: 5px;
+    font-size: 10.5px;
+    font-weight: 900;
+    line-height: 1;
+    color: #0E1830;
     font-variant-numeric: tabular-nums;
 }
 
+/* Options stay quiet until the row is pointed at; still visible for touch. */
 .tb-pcard__badges .ant-btn {
-    color: rgba(245, 247, 250, 0.6);
+    color: rgba(245, 247, 250, 0.45);
+}
+
+.tb-player:hover .tb-pcard__badges .ant-btn {
+    color: rgba(245, 247, 250, 0.8);
 }
 
 .tb-pcard__badges .ant-btn:hover {
@@ -1905,23 +2014,62 @@
     word-break: break-word;
 }
 
-.tsheet-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 22px;
-    margin-top: 10px;
-    font-size: 16px;
-    font-weight: 600;
-    color: rgba(245, 247, 250, 0.92);
-}
-
-.tsheet-meta__label {
-    margin-right: 7px;
-    font-size: 11.5px;
+.tsheet-kicker {
+    margin-bottom: 6px;
+    font-size: 12px;
     font-weight: 800;
-    letter-spacing: 1.6px;
+    letter-spacing: 2.4px;
+    line-height: 1;
     text-transform: uppercase;
     color: #C6A15B;
+}
+
+/* Match facts as a broadcast strip: gold top edge, then cells split by thin gold rules, each a
+   small gold label over its value in capitals. Spacing below it stands in for a divider. */
+.tsheet-info {
+    display: flex;
+    align-items: stretch;
+    margin: 24px 0;
+    overflow: hidden;
+    border-top: 3px solid #C6A15B;
+    border-radius: 3px 3px 10px 10px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0.025) 100%);
+}
+
+/* Every cell grows into spare width; only the venue gives way (and wraps) when space runs out. */
+.tsheet-info__cell {
+    flex: 1 0 auto;
+    padding: 12px 20px 14px;
+}
+
+.tsheet-info__cell + .tsheet-info__cell {
+    border-left: 1px solid rgba(198, 161, 91, 0.28);
+}
+
+.tsheet-info__cell--wide {
+    flex: 3 1 auto;
+    min-width: 0;
+}
+
+.tsheet-info__label {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    line-height: 1.2;
+    text-transform: uppercase;
+    color: #C6A15B;
+}
+
+.tsheet-info__value {
+    margin-top: 6px;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    line-height: 1.2;
+    text-transform: uppercase;
+    color: #FFFFFF;
+    font-variant-numeric: tabular-nums;
+    word-break: break-word;
 }
 
 .tsheet-date {
@@ -1962,12 +2110,6 @@
     letter-spacing: 1.4px;
     text-transform: uppercase;
     color: rgba(245, 247, 250, 0.75);
-}
-
-.tsheet-rule {
-    height: 2px;
-    margin: 24px 0 22px;
-    background: linear-gradient(90deg, #C6A15B 0%, rgba(198, 161, 91, 0.35) 55%, rgba(198, 161, 91, 0) 100%);
 }
 
 .tsheet-grid {
@@ -2079,6 +2221,44 @@
     color: #F5F7FA;
     word-break: break-word;
 }
+
+.tsheet-who {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Position under the name: a code coloured by line, then the full name. Flat colours only, as
+   html2canvas draws them faithfully. */
+.tsheet-pos {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.tsheet-pos__code {
+    display: inline-block;
+    min-width: 30px;
+    padding: 2px 5px;
+    border-radius: 5px;
+    font-size: 11.5px;
+    font-weight: 900;
+    line-height: 1.2;
+    letter-spacing: 0.6px;
+    text-align: center;
+    color: #0E1830;
+    background: #43C46F;
+}
+
+.tsheet-pos__code--gk { background: #F5B841; }
+.tsheet-pos__code--def { background: #5B9BFF; }
+.tsheet-pos__code--mid { background: #43C46F; }
+.tsheet-pos__code--fwd { background: #FF6B6B; }
 
 .tsheet-badges {
     display: flex;

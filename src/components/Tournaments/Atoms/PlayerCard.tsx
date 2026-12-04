@@ -3,7 +3,8 @@ import { Avatar, Button, Dropdown, Tooltip } from "antd";
 import type { MenuProps } from "antd";
 import { Player } from "../tournamentTypes";
 import { toAbsolutePlayerPhotoUrl } from "../../../utils/playerPhotoUtils";
-import { initialsOf } from "../squadUtils";
+import { initialsOf, matchPosition } from "../squadUtils";
+import { positionCode, positionGroup, positionLabel } from "../../../utils/playerStatsUtils";
 import {
     MoreOutlined,
     CrownOutlined,
@@ -24,7 +25,7 @@ interface PlayerCardProps {
     handleEditDetails?: () => void;
     handleToggleCaptain?: () => void;
     showOptions?: boolean;
-    /** Team kit colour for the shirt number; neutral gold when the player is unassigned. */
+    /** Team kit colour for the photo ring and shirt; neutral gold when the player is unassigned. */
     accentColor?: string;
 }
 
@@ -62,58 +63,73 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
         },
     };
 
+    const position = matchPosition(player);
+    const code = positionCode(position);
+    const posChip = code ? (
+        <span className={`tb-pcard__pos tb-pcard__pos--${positionGroup(position).toLowerCase()}`}>{code}</span>
+    ) : null;
+
+    // Second line. Pool players: position code and ID (the pool is the only list that has IDs).
+    // Squad players: code and full position name. The captain is marked on the photo instead.
+    const meta = player.employeeId ? (
+        <span className="tb-pcard__meta">
+            {posChip && <Tooltip title={positionLabel(position)}>{posChip}</Tooltip>}
+            <span className="tb-pcard__id">ID {player.employeeId}</span>
+        </span>
+    ) : (
+        <span className="tb-pcard__meta">
+            {posChip}
+            <span className={`tb-pcard__pos-label${code ? "" : " is-empty"}`}>
+                {code ? positionLabel(position) : "No position"}
+            </span>
+            {isKeeper && (
+                <Tooltip title="In goal for this match">
+                    <img className="tb-pcard__gloves" src={require("./../../../assets/red-gloves.png")} alt="In goal" />
+                </Tooltip>
+            )}
+        </span>
+    );
+
     const body = (
-        <div className="tb-pcard">
+        <div className="tb-pcard" style={{ "--c": accentColor } as React.CSSProperties}>
             {/* A plain avatar, not the click-to-enlarge one: the whole row is the drag handle, and
                 the grab cursor says so without a grip icon taking up room. */}
-            <Avatar
-                className="tb-pcard__avatar"
-                size={30}
-                src={photoSrc}
-                alt=""
-                draggable={false}
-                style={{ "--c": accentColor } as React.CSSProperties}
-            >
-                {initialsOf(player.playerName)}
-            </Avatar>
+            <span className="tb-pcard__face">
+                <Avatar className="tb-pcard__avatar" size={34} src={photoSrc} alt="" draggable={false}>
+                    {initialsOf(player.playerName)}
+                </Avatar>
+                {/* Armband on the photo, as on a broadcast line-up. */}
+                {player.isCaptain && (
+                    <Tooltip title="Captain">
+                        <span className="tb-pcard__armband" aria-label="Captain">
+                            C
+                        </span>
+                    </Tooltip>
+                )}
+            </span>
             <div className="tb-pcard__text">
                 <span className="tb-pcard__name" title={player.playerName}>
                     {player.playerName || "processing..."}
                 </span>
-                {player.employeeId && (
-                    <span className="tb-pcard__sub">
-                        ID {player.employeeId}
-                    </span>
-                )}
+                {meta}
             </div>
             <div className="tb-pcard__badges">
-                {/* Shirt number beside the badges, so names stay lined up whether or not one is set. */}
-                {player.jerseyNumber ? (
-                    <Tooltip title={`Jersey #${player.jerseyNumber}`}>
-                        <span className="tb-pcard__num" style={{ "--c": accentColor } as React.CSSProperties}>
-                            #{player.jerseyNumber}
-                        </span>
-                    </Tooltip>
-                ) : null}
                 {player.comments && (
                     <Tooltip title={player.comments}>
                         <MessageOutlined className="tb-pcard__note" aria-label="Has a note" />
                     </Tooltip>
                 )}
-                {player.isCaptain && (
-                    <Tooltip title="Captain">
-                        <CrownOutlined style={{ color: "#F5B841", fontSize: 15 }} />
+                {/* Shirt in the team colour with the number printed on it. */}
+                {player.jerseyNumber ? (
+                    <Tooltip title={`Shirt number ${player.jerseyNumber}`}>
+                        <span className="tb-pcard__kit" aria-label={`Shirt number ${player.jerseyNumber}`}>
+                            <svg viewBox="0 0 24 22" aria-hidden focusable="false">
+                                <path d="M8 1.5 3.6 3.6 0.8 8.2l3.4 2.6L6 9.9V21h12V9.9l1.8 0.9 3.4-2.6-2.8-4.6L16 1.5c-0.9 2-2.3 2.9-4 2.9S8.9 3.5 8 1.5Z" />
+                            </svg>
+                            <span>{player.jerseyNumber}</span>
+                        </span>
                     </Tooltip>
-                )}
-                {isKeeper && (
-                    <Tooltip title="Goalkeeper">
-                        <img
-                            src={require("./../../../assets/red-gloves.png")}
-                            alt="goalkeeper"
-                            style={{ width: 18 }}
-                        />
-                    </Tooltip>
-                )}
+                ) : null}
                 {showOptions && (
                     <Dropdown menu={menu} trigger={["click"]} placement="bottomRight">
                         <Button

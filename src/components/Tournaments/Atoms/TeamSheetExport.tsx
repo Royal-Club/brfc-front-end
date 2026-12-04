@@ -9,7 +9,8 @@ import {
     ShareAltOutlined,
 } from "@ant-design/icons";
 import type { Player, Team } from "../tournamentTypes";
-import { initialsOf, teamColor } from "../squadUtils";
+import { initialsOf, lineRank, matchPosition, teamColor } from "../squadUtils";
+import { positionCode, positionGroup, positionLabel } from "../../../utils/playerStatsUtils";
 import { toAbsolutePlayerPhotoUrl } from "../../../utils/playerPhotoUtils";
 import { formatMatchDate, getMatchDateParts } from "../../../utils/matchTime";
 import { API_URL } from "../../../settings";
@@ -29,13 +30,17 @@ const CLUB_NAME = "BJIT Royal Football Club";
 const teamLogoUrl = (logoUrl?: string) =>
     !logoUrl ? undefined : logoUrl.startsWith("http") ? logoUrl : `${API_URL}${logoUrl}`;
 
-/** Captain first, then the keeper, then everyone else by name, so a player finds themself fast. */
-const sheetOrder = (players: Player[]) => {
-    const rank = (p: Player) => (p.isCaptain ? 0 : p.playingPosition === "GOALKEEPER" ? 1 : 2);
-    return [...players].sort(
-        (a, b) => rank(a) - rank(b) || (a.playerName || "").localeCompare(b.playerName || "")
+/**
+ * Team-sheet order: keeper, defence, midfield, attack, then anyone without a position. The captain
+ * leads their line, and the rest go by name so a player still finds themself fast.
+ */
+const sheetOrder = (players: Player[]) =>
+    [...players].sort(
+        (a, b) =>
+            lineRank(a) - lineRank(b) ||
+            Number(Boolean(b.isCaptain)) - Number(Boolean(a.isCaptain)) ||
+            (a.playerName || "").localeCompare(b.playerName || "")
     );
-};
 
 const baseNameFor = (title: string) =>
     `${title.trim().replace(/[^\w.-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || "tournament"}-team-sheet`;
@@ -141,6 +146,8 @@ const TeamColumn: React.FC<{ team: Team; images: ImageMap; solo: boolean }> = ({
                 {players.length ? (
                     players.map((p) => {
                         const photo = images[toAbsolutePlayerPhotoUrl(p.photoUrl) ?? ""];
+                        const position = matchPosition(p);
+                        const code = positionCode(position);
                         return (
                             <div className="tsheet-row" key={p.playerId}>
                                 <div
@@ -153,7 +160,19 @@ const TeamColumn: React.FC<{ team: Team; images: ImageMap; solo: boolean }> = ({
                                 >
                                     {!photo && initialsOf(p.playerName)}
                                 </div>
-                                <div className="tsheet-name">{p.playerName}</div>
+                                <div className="tsheet-who">
+                                    <div className="tsheet-name">{p.playerName}</div>
+                                    {code && (
+                                        <div className="tsheet-pos">
+                                            <span
+                                                className={`tsheet-pos__code tsheet-pos__code--${positionGroup(position).toLowerCase()}`}
+                                            >
+                                                {code}
+                                            </span>
+                                            {positionLabel(position)}
+                                        </div>
+                                    )}
+                                </div>
                                 <div className="tsheet-badges">
                                     {p.jerseyNumber ? <span className="tsheet-num">#{p.jerseyNumber}</span> : null}
                                     {p.isCaptain && <span className="tsheet-c">C</span>}
@@ -171,6 +190,13 @@ const TeamColumn: React.FC<{ team: Team; images: ImageMap; solo: boolean }> = ({
         </div>
     );
 };
+
+const InfoCell: React.FC<{ label: string; value: string; wide?: boolean }> = ({ label, value, wide }) => (
+    <div className={`tsheet-info__cell${wide ? " tsheet-info__cell--wide" : ""}`}>
+        <div className="tsheet-info__label">{label}</div>
+        <div className="tsheet-info__value">{value}</div>
+    </div>
+);
 
 /**
  * Sticks to what html2canvas paints faithfully: flat colours, linear gradients and background
@@ -193,31 +219,8 @@ const TeamSheetCard = React.forwardRef<HTMLDivElement, SheetData & { images: Ima
                         <img src={clubCrest} alt="" />
                     </div>
                     <div className="tsheet-head__text">
+                        <div className="tsheet-kicker">Team sheet</div>
                         <div className="tsheet-title">{title}</div>
-                        <div className="tsheet-meta">
-                            {date && (
-                                <span>
-                                    <span className="tsheet-meta__label">Kick-off</span>
-                                    {date.time}
-                                </span>
-                            )}
-                            {venueName && (
-                                <span>
-                                    <span className="tsheet-meta__label">Venue</span>
-                                    {venueName}
-                                </span>
-                            )}
-                            {teamSize ? (
-                                <span>
-                                    <span className="tsheet-meta__label">Format</span>
-                                    {teamSize}-a-side
-                                </span>
-                            ) : null}
-                            <span>
-                                <span className="tsheet-meta__label">Squads</span>
-                                {teams.length} teams · {playerCount} players
-                            </span>
-                        </div>
                     </div>
                     {date && (
                         <div className="tsheet-date">
@@ -230,7 +233,15 @@ const TeamSheetCard = React.forwardRef<HTMLDivElement, SheetData & { images: Ima
                     )}
                 </div>
 
-                <div className="tsheet-rule" />
+                {/* Match facts as a strip of cells, label over value, so they line up whatever their
+                    length. Values print in capitals (6-A-SIDE); the venue takes the width left over. */}
+                <div className="tsheet-info">
+                    {date && <InfoCell label="Kick-off" value={date.time} />}
+                    {venueName && <InfoCell label="Venue" value={venueName} wide />}
+                    {teamSize ? <InfoCell label="Format" value={`${teamSize}-a-side`} /> : null}
+                    <InfoCell label="Teams" value={String(teams.length)} />
+                    <InfoCell label="Players" value={String(playerCount)} />
+                </div>
 
                 <div className={`tsheet-grid${single ? " tsheet-grid--single" : ""}`}>
                     {teams.map((team, i) => (

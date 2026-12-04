@@ -64,6 +64,27 @@ export const positionKey = (position?: string | null): string | undefined => {
     return DESCRIPTION_TO_KEY[upper];
 };
 
+/** The two-letter codes a team sheet uses. Unassigned has none. */
+const POSITION_CODE: Record<string, string> = {
+    GOALKEEPER: "GK",
+    RIGHT_BACK: "RB",
+    LEFT_BACK: "LB",
+    CENTER_BACK_1: "CB",
+    CENTER_BACK_2: "CB",
+    DEFENSIVE_MIDFIELD: "DM",
+    CENTRAL_MIDFIELD: "CM",
+    ATTACKING_MIDFIELD: "AM",
+    RIGHT_WING_FORWARD: "RW",
+    LEFT_WING_FORWARD: "LW",
+    STRIKER: "ST",
+};
+
+/** "ST" for a striker; undefined when the position is unassigned or unknown. */
+export const positionCode = (position?: string | null): string | undefined => {
+    const key = positionKey(position);
+    return key ? POSITION_CODE[key] : undefined;
+};
+
 export const positionLabel = (position?: string | null): string => {
     const key = positionKey(position);
     if (key) return POSITION_LABEL[key];
