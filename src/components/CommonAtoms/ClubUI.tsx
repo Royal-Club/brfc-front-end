@@ -185,11 +185,8 @@ export const LiveCountdown: React.FC<LiveCountdownProps> = ({ target, compact, p
         >
             {units.map((u) => (
                 <div key={u.label} className="club-countdown__unit">
-                    <span
-                        // Re-keying on the value restarts the tick animation for the unit that changed.
-                        key={u.value}
-                        className="club-countdown__value club-countdown__value--tick"
-                    >
+                    {/* Only the text changes each second: no re-mount, no animation, so nothing blinks. */}
+                    <span className="club-countdown__value">
                         {u.label.startsWith("Day") ? u.value : pad(u.value)}
                     </span>
                     <span className="club-countdown__label">{u.label}</span>

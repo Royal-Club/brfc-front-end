@@ -386,15 +386,6 @@ button.club-stat:focus-visible {
     font-variant-numeric: tabular-nums;
 }
 
-.club-countdown__value--tick {
-    animation: club-tick 0.35s ease-out;
-}
-
-@keyframes club-tick {
-    from { opacity: 0.35; transform: translateY(-3px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
 .club-countdown__label {
     display: block;
     margin-top: 5px;
@@ -425,7 +416,6 @@ button.club-stat:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .club-countdown__value--tick,
     .club-status--live .club-status__dot {
         animation: none;
     }
