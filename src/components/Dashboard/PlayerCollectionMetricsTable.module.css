@@ -20,7 +20,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px 16px;
-    padding: 16px 20px;
+    padding: 14px 20px;
     border-bottom: 1px solid rgba(198, 161, 91, 0.2);
 }
 
@@ -119,7 +119,7 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
-    padding: 16px 20px 4px;
+    padding: 14px 20px 0;
 }
 
 .kpi {
@@ -128,7 +128,7 @@
     flex-direction: column;
     gap: 3px;
     min-width: 0;
-    padding: 12px 14px;
+    padding: 10px 14px;
     border-radius: 12px;
     text-align: left;
     font: inherit;
@@ -172,7 +172,7 @@
 }
 
 .kpiValue {
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 800;
     line-height: 1.15;
     color: #FFFFFF;
@@ -221,7 +221,7 @@
 .scroll {
     /* Full height, so the dashboard keeps a single scrollbar; it scrolls sideways only when the
        screen is too narrow for the months, with the player column pinned. */
-    margin: 14px 20px 0;
+    margin: 12px 20px 0;
     overflow-x: auto;
     border-radius: 12px;
     border: 1px solid rgba(255, 255, 255, 0.08);
@@ -243,9 +243,12 @@
     background: rgba(198, 161, 91, 0.4);
 }
 
+/* Fixed layout: the player and total columns have set widths and the twelve months share the
+   rest evenly, so no column soaks up the spare width on a wide screen. */
 .grid {
     width: 100%;
-    min-width: 980px;
+    min-width: 900px;
+    table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0;
     font-variant-numeric: tabular-nums;
@@ -261,7 +264,7 @@
     position: sticky;
     top: 0;
     z-index: 2;
-    height: 42px;
+    height: 38px;
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.4px;
@@ -274,7 +277,7 @@
     position: sticky;
     bottom: 0;
     z-index: 2;
-    height: 50px;
+    height: 44px;
     background: #111C36;
     border-top: 1px solid rgba(198, 161, 91, 0.45);
     border-bottom: 0;
@@ -298,8 +301,6 @@
     position: sticky;
     left: 0;
     z-index: 1;
-    min-width: 230px;
-    max-width: 260px;
     padding: 0 14px !important;
     text-align: left;
     background: #15223F;
@@ -323,10 +324,12 @@
     background: #1A2848;
 }
 
+.thPlayer {
+    width: 236px;
+}
+
 .thMonth,
 .tdMonth {
-    width: 62px;
-    min-width: 58px;
     text-align: center;
 }
 
@@ -361,9 +364,12 @@
     color: #C6A15B;
 }
 
+.thTotal {
+    width: 118px;
+}
+
 .thTotal,
 .tdTotal {
-    min-width: 110px;
     padding: 0 16px !important;
     text-align: right;
     border-left: 1px solid rgba(255, 255, 255, 0.07);
@@ -401,7 +407,7 @@
     gap: 1px;
     width: 100%;
     height: 100%;
-    min-height: 42px;
+    min-height: 38px;
 }
 
 .monthHead {
@@ -427,8 +433,9 @@
 .player {
     display: flex;
     align-items: center;
-    gap: 10px;
-    min-height: 48px;
+    gap: 9px;
+    min-width: 0;
+    min-height: 38px;
 }
 
 .avatar:global(.ant-avatar) {
@@ -448,6 +455,7 @@
 }
 
 .playerName {
+    min-width: 0;
     overflow: hidden;
     font-size: 13.5px;
     font-weight: 600;
@@ -490,7 +498,7 @@
     align-items: center;
     justify-content: center;
     min-width: 40px;
-    min-height: 30px;
+    min-height: 26px;
 }
 
 .pill {
@@ -499,7 +507,7 @@
     justify-content: center;
     gap: 5px;
     min-width: 40px;
-    height: 24px;
+    height: 22px;
     padding: 0 8px;
     border-radius: 999px;
     font-size: 11.5px;
@@ -764,39 +772,35 @@
     /* Phone table: a slim name column so several months fit beside it. The "months paid" line
        is left to the cards view. */
     .grid {
+        width: 816px;
         min-width: 0;
+    }
+
+    .thTotal {
+        width: 92px;
     }
 
     .thTotal,
     .tdTotal {
-        min-width: 92px;
         padding: 0 10px !important;
+    }
+
+    .thPlayer {
+        width: 124px;
     }
 
     .thPlayer,
     .tdPlayer {
-        min-width: 124px;
-        max-width: 132px;
         padding: 0 8px !important;
     }
 
     .tdPlayer .player {
         gap: 8px;
-        min-height: 44px;
+        min-height: 38px;
     }
 
     .tdPlayer .playerName {
         font-size: 12.5px;
-    }
-
-    .tdPlayer .playerSub {
-        display: none;
-    }
-
-    .thMonth,
-    .tdMonth {
-        width: 50px;
-        min-width: 50px;
     }
 
     .tdMonth .cellHit,

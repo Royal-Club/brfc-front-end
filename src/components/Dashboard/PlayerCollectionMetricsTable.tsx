@@ -343,19 +343,14 @@ const PlayerCollectionMetrics: React.FC<PlayerCollectionMetricsProps> = ({
                     {visibleRows.map((row) => (
                         <tr key={row.id} className={row.active ? undefined : styles.rowInactive}>
                             <td className={styles.tdPlayer}>
+                                {/* One line per player keeps the grid compact; the Total column
+                                    already says how much they have paid. */}
                                 <div className={styles.player}>
-                                    <ContributionAvatar row={row} size={30} />
-                                    <div className={styles.playerText}>
-                                        <span className={styles.playerName} title={row.name}>
-                                            {row.name}
-                                        </span>
-                                        <span className={styles.playerSub}>
-                                            {!row.active && <span className={styles.inactiveTag}>Inactive</span>}
-                                            {row.paidMonths
-                                                ? `${row.paidMonths} ${row.paidMonths === 1 ? "month" : "months"} paid`
-                                                : "No payments yet"}
-                                        </span>
-                                    </div>
+                                    <ContributionAvatar row={row} size={26} />
+                                    <span className={styles.playerName} title={row.name}>
+                                        {row.name}
+                                    </span>
+                                    {!row.active && <span className={styles.inactiveTag}>Inactive</span>}
                                 </div>
                             </td>
                             {row.cells.map((cell, i) => (
