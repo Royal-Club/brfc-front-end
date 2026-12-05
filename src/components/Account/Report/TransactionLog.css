@@ -1,0 +1,644 @@
+/* Transaction Log: filters, period totals and the entries list.
+   Panels are the club's navy in both themes, like the other finance pages. */
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+.tx-header {
+    align-items: center;
+}
+
+.tx-actions {
+    display: flex;
+    gap: 8px;
+}
+
+/* ── Shared ────────────────────────────────────────────────────────────── */
+.tx-panel {
+    min-width: 0;
+    padding: 18px 20px;
+    color: #F5F7FA;
+    border-radius: 14px;
+    background: linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+    border: 1px solid rgba(198, 161, 91, 0.28);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.tx-panel + .tx-panel {
+    margin-top: 16px;
+}
+
+.tx-kicker,
+.tx-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: #D8BC84;
+}
+
+.tx-label {
+    margin-bottom: 7px;
+    font-size: 10.5px;
+    color: rgba(216, 188, 132, 0.85);
+}
+
+.tx-sub {
+    margin-top: 4px;
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.tx-cur {
+    margin-right: 0.15em;
+    font-size: 0.8em;
+    font-weight: 600;
+    opacity: 0.72;
+}
+
+.tx-code {
+    font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    color: rgba(216, 188, 132, 0.85);
+}
+
+.tx-in {
+    color: #3DBE74;
+}
+
+.tx-out {
+    color: #E0736B;
+}
+
+.tx-transfer {
+    color: rgba(245, 247, 250, 0.72);
+}
+
+/* ── Filters ───────────────────────────────────────────────────────────── */
+.tx-filters__row {
+    display: grid;
+    grid-template-columns: minmax(260px, 1fr) minmax(0, 1.4fr);
+    gap: 14px;
+}
+
+.tx-field + .tx-field,
+.tx-filters__row + .tx-field {
+    margin-top: 14px;
+}
+
+.tx-filters__row .tx-field + .tx-field {
+    margin-top: 0;
+}
+
+.tx-filters .ant-picker,
+.tx-filters .ant-input-affix-wrapper {
+    width: 100%;
+    min-height: 38px;
+    border-radius: 10px;
+}
+
+.tx-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.tx-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.75);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.tx-chip:hover {
+    color: #FFFFFF;
+    border-color: rgba(198, 161, 91, 0.5);
+}
+
+.tx-chip[aria-pressed="true"] {
+    color: #F5F7FA;
+    background: rgba(198, 161, 91, 0.16);
+    border-color: #C6A15B;
+}
+
+.tx-chip--all[aria-pressed="true"] {
+    color: #0E1830;
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+}
+
+.tx-chip:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 2px;
+}
+
+.tx-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.tx-dot--collection {
+    background: #3DBE74;
+}
+
+.tx-dot--bill {
+    background: #E0736B;
+}
+
+.tx-dot--voucher {
+    background: #8FA2C7;
+}
+
+.tx-dot--handover {
+    background: #E2C275;
+}
+
+/* ── Totals ────────────────────────────────────────────────────────────── */
+.tx-totals__grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.tx-total {
+    min-width: 0;
+    padding: 2px 18px;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tx-total:first-child {
+    padding-left: 0;
+    border-left: 0;
+}
+
+.tx-total__label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 1.1px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.tx-total__value {
+    margin-top: 6px;
+    overflow: hidden;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.1;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+}
+
+.tx-total__value--gold {
+    color: #E2C275;
+}
+
+.tx-note {
+    margin-top: 14px;
+    padding-top: 12px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.5);
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* ── Entries ───────────────────────────────────────────────────────────── */
+.tx-list__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+/* Column labels, wide screens only. */
+.tx-cols {
+    display: none;
+}
+
+.tx-day + .tx-day {
+    margin-top: 14px;
+}
+
+.tx-day__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 12px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: rgba(216, 188, 132, 0.9);
+    border-radius: 8px;
+    background: rgba(198, 161, 91, 0.07);
+}
+
+.tx-day__meta {
+    display: flex;
+    gap: 10px;
+    font-size: 12px;
+    letter-spacing: 0;
+    text-transform: none;
+    font-variant-numeric: tabular-nums;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.tx-day__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Phones and tablets: what and who on the left, the amount and status on the right, the audit
+   trail across the bottom. */
+.tx-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+        "icon main amount"
+        "icon main status"
+        ".    audit audit";
+    align-items: start;
+    column-gap: 12px;
+    row-gap: 4px;
+    padding: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.tx-row:last-child {
+    border-bottom: 0;
+}
+
+.tx-row__icon {
+    grid-area: icon;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    font-size: 14px;
+    border-radius: 10px;
+}
+
+.tx-row--collection .tx-row__icon {
+    color: #3DBE74;
+    background: rgba(46, 158, 91, 0.14);
+}
+
+.tx-row--bill .tx-row__icon {
+    color: #E0736B;
+    background: rgba(224, 115, 107, 0.14);
+}
+
+.tx-row--voucher .tx-row__icon {
+    color: #A9B8D6;
+    background: rgba(143, 162, 199, 0.14);
+}
+
+.tx-row--handover .tx-row__icon {
+    color: #E2C275;
+    background: rgba(198, 161, 91, 0.14);
+}
+
+.tx-row__main {
+    grid-area: main;
+    min-width: 0;
+}
+
+/* Up to two lines: a handover names both holders, and the one cut off would be who got the cash. */
+.tx-row__party {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    color: #F5F7FA;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.tx-row__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    margin-top: 3px;
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.tx-row__type {
+    font-weight: 700;
+}
+
+.tx-row--collection .tx-row__type {
+    color: #3DBE74;
+}
+
+.tx-row--bill .tx-row__type {
+    color: #E0736B;
+}
+
+.tx-row--voucher .tx-row__type {
+    color: #A9B8D6;
+}
+
+.tx-row--handover .tx-row__type {
+    color: #E2C275;
+}
+
+.tx-row__desc {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.tx-row__amount {
+    grid-area: amount;
+    font-size: 15px;
+    font-weight: 800;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.tx-row__status {
+    grid-area: status;
+    justify-self: end;
+}
+
+.tx-row__status .brfc-status {
+    font-size: 10px;
+    padding: 1px 8px;
+}
+
+.tx-row__audit {
+    grid-area: audit;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin-top: 4px;
+    font-size: 11.5px;
+    color: rgba(245, 247, 250, 0.5);
+}
+
+.tx-row__audit b {
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.82);
+}
+
+/* A time never breaks across lines. */
+.tx-row__when {
+    white-space: nowrap;
+}
+
+/* Changed after it was entered: the thing an audit log exists to show. Plain block text, so the
+   words flow and wrap together. */
+.tx-row__edited {
+    display: block;
+    color: #E2C275;
+}
+
+.tx-row__edited .anticon {
+    margin-right: 3px;
+}
+
+.tx-row__edited b {
+    color: #F1D58F;
+}
+
+.tx-row__never {
+    display: none;
+}
+
+.tx-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 40px 12px;
+    text-align: center;
+    font-size: 13px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.tx-empty__icon {
+    display: grid;
+    place-items: center;
+    width: 54px;
+    height: 54px;
+    margin-bottom: 4px;
+    font-size: 22px;
+    color: #E2C275;
+    border-radius: 50%;
+    background: rgba(198, 161, 91, 0.1);
+    border: 1px solid rgba(198, 161, 91, 0.35);
+}
+
+/* ── Footer and pagination ─────────────────────────────────────────────── */
+.tx-list__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 14px;
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.55);
+    border-top: 1px solid rgba(198, 161, 91, 0.18);
+}
+
+/* Drawn for the navy panel in both themes; the light theme's navy text would vanish on it. */
+.tx-list .ant-pagination {
+    color: rgba(245, 247, 250, 0.8);
+}
+
+.tx-list .ant-pagination .ant-pagination-item,
+.tx-list .ant-pagination .ant-pagination-prev .ant-pagination-item-link,
+.tx-list .ant-pagination .ant-pagination-next .ant-pagination-item-link {
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: transparent;
+}
+
+.tx-list .ant-pagination .ant-pagination-item a,
+.tx-list .ant-pagination .ant-pagination-prev .ant-pagination-item-link,
+.tx-list .ant-pagination .ant-pagination-next .ant-pagination-item-link,
+.tx-list .ant-pagination .ant-pagination-jump-prev .ant-pagination-item-ellipsis,
+.tx-list .ant-pagination .ant-pagination-jump-next .ant-pagination-item-ellipsis {
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.8);
+    font-variant-numeric: tabular-nums;
+}
+
+.tx-list .ant-pagination .ant-pagination-item:hover,
+.tx-list .ant-pagination .ant-pagination-prev:not(.ant-pagination-disabled) .ant-pagination-item-link:hover,
+.tx-list .ant-pagination .ant-pagination-next:not(.ant-pagination-disabled) .ant-pagination-item-link:hover {
+    border-color: rgba(198, 161, 91, 0.6);
+    background: rgba(198, 161, 91, 0.08);
+}
+
+.tx-list .ant-pagination .ant-pagination-item-active {
+    border-color: #C6A15B;
+    background: rgba(198, 161, 91, 0.16);
+}
+
+.tx-list .ant-pagination .ant-pagination-item-active a {
+    color: #E2C275;
+}
+
+.tx-list .ant-pagination .ant-pagination-disabled .ant-pagination-item-link {
+    opacity: 0.4;
+}
+
+.tx-list .ant-pagination-simple .ant-pagination-simple-pager {
+    color: rgba(245, 247, 250, 0.8);
+}
+
+.tx-list .ant-pagination-simple .ant-pagination-simple-pager input {
+    color: #F5F7FA;
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.18);
+    border-radius: 6px;
+}
+
+/* ── Wide screens ──────────────────────────────────────────────────────── */
+/* Every field gets a column, labelled once above the list. */
+@media (min-width: 1100px) {
+    .tx-cols,
+    .tx-row {
+        grid-template-columns: 34px minmax(0, 1.5fr) minmax(210px, 1fr) 110px 140px;
+        grid-template-areas: "icon main audit status amount";
+        column-gap: 16px;
+    }
+
+    .tx-cols {
+        display: grid;
+        padding: 0 12px 8px;
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 1.1px;
+        text-transform: uppercase;
+        color: rgba(245, 247, 250, 0.42);
+    }
+
+    .tx-cols__main {
+        grid-area: main;
+    }
+
+    .tx-cols__audit {
+        grid-area: audit;
+    }
+
+    .tx-cols__status {
+        grid-area: status;
+    }
+
+    .tx-cols__amount {
+        grid-area: amount;
+        text-align: right;
+    }
+
+    .tx-row {
+        align-items: center;
+    }
+
+    .tx-row__status {
+        justify-self: start;
+    }
+
+    .tx-row__audit {
+        flex-direction: column;
+        margin-top: 0;
+        font-size: 12px;
+    }
+
+    .tx-row__never {
+        display: block;
+        color: rgba(245, 247, 250, 0.35);
+    }
+
+    .tx-row:hover {
+        background: rgba(198, 161, 91, 0.05);
+    }
+}
+
+/* ── Phones ────────────────────────────────────────────────────────────── */
+@media (max-width: 767px) {
+    .tx-header {
+        align-items: stretch;
+    }
+
+    .tx-actions {
+        width: 100%;
+    }
+
+    .tx-actions > * {
+        flex: 1;
+    }
+
+    .tx-panel {
+        padding: 16px;
+    }
+
+    .tx-filters__row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tx-chips {
+        flex-wrap: nowrap;
+        margin: 0 -16px;
+        padding: 0 16px 2px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .tx-chips::-webkit-scrollbar {
+        display: none;
+    }
+
+    .tx-totals__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 0;
+    }
+
+    .tx-total:nth-child(odd) {
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    .tx-total__value {
+        font-size: 18px;
+    }
+
+    .tx-row {
+        padding: 12px 6px;
+    }
+
+    .tx-day__head {
+        padding: 7px 8px;
+    }
+
+    .tx-list__foot {
+        justify-content: center;
+    }
+}

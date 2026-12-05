@@ -9,6 +9,7 @@ import "./theme/matchdayCard.css";
 import "./theme/squadListModal.css";
 import "./theme/sidebar.css";
 import "./theme/appHeader.css";
+import "./theme/rangePickerPopup.css";
 import "./components/Tournaments/Atoms/GoalKeeperPriorityDrawer.css";
 import reportWebVitals from "./reportWebVitals";
 import { Provider } from "react-redux";

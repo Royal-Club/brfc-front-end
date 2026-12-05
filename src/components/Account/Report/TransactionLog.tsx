@@ -1,30 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
-import {
-    Button,
-    Card,
-    Col,
-    DatePicker,
-    Dropdown,
-    Input,
-    Row,
-    Select,
-    Space,
-    Table,
-    Tooltip,
-    Typography,
-    message,
-    theme,
-} from "antd";
-import type { ColumnsType } from "antd/es/table";
+import { Button, DatePicker, Dropdown, Input, Pagination, Spin, Typography, message } from "antd";
 import type { MenuProps } from "antd";
 import {
+    ArrowDownOutlined,
+    ArrowUpOutlined,
     DownloadOutlined,
+    EditOutlined,
     FileImageOutlined,
     FilePdfOutlined,
+    FileTextOutlined,
+    InboxOutlined,
     ReloadOutlined,
     SearchOutlined,
+    SwapOutlined,
 } from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
 import moment from "moment";
@@ -44,25 +34,50 @@ import {
     PdfCell,
 } from "../../../utils/reportExport";
 import TransactionLogSheet from "./TransactionLogSheet";
-import { club, kicker, scoreNum } from "../../../theme/clubTheme";
+import useIsMobile from "../../../hooks/useIsMobile";
 import clubLogo from "../../../assets/logo.png";
 import "../../../theme/clubTable.css";
+import "./TransactionLog.css";
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
 
-/** How the four sources read on screen, and the pill tone each one wears. */
-const SOURCE_META: Record<TransactionLogSource, { label: string; tone: string }> = {
-    COLLECTION: { label: "Collection", tone: "active" },
-    BILL_PAYMENT: { label: "Bill Payment", tone: "inactive" },
-    VOUCHER: { label: "Voucher", tone: "neutral" },
-    CASH_TRANSFER: { label: "Handover", tone: "gold" },
+/** How the four sources read on screen: label, the class suffix that colours them, and an icon. */
+const SOURCE_META: Record<TransactionLogSource, { label: string; tone: string; icon: ReactNode }> = {
+    COLLECTION: { label: "Collection", tone: "collection", icon: <ArrowDownOutlined /> },
+    BILL_PAYMENT: { label: "Bill Payment", tone: "bill", icon: <ArrowUpOutlined /> },
+    VOUCHER: { label: "Voucher", tone: "voucher", icon: <FileTextOutlined /> },
+    CASH_TRANSFER: { label: "Handover", tone: "handover", icon: <SwapOutlined /> },
 };
 
-const SOURCE_OPTIONS = (Object.keys(SOURCE_META) as TransactionLogSource[]).map((source) => ({
-    label: SOURCE_META[source].label,
-    value: source,
-}));
+const ALL_SOURCES = Object.keys(SOURCE_META) as TransactionLogSource[];
+
+/** A figure with the taka sign a step quieter than the number. */
+const Money = ({ value }: { value: number }) => (
+    <>
+        <span className="tx-cur">৳</span>
+        {fmtMoney(value)}
+    </>
+);
+
+/** An amount signed and coloured by direction. A handover is neither in nor out, so it stays plain. */
+const DirectedAmount = ({ entry }: { entry: TransactionLogEntry }) => {
+    const tone = entry.direction === "IN" ? "tx-in" : entry.direction === "OUT" ? "tx-out" : "tx-transfer";
+    const sign = entry.direction === "IN" ? "+" : entry.direction === "OUT" ? "−" : "";
+    return (
+        <span className={tone}>
+            {sign}
+            <Money value={entry.amount} />
+        </span>
+    );
+};
+
+/** In less out for a set of entries; handovers move cash without changing it, so they add nothing. */
+const netOf = (entries: TransactionLogEntry[]) =>
+    entries.reduce(
+        (sum, e) => sum + (e.direction === "IN" ? e.amount : e.direction === "OUT" ? -e.amount : 0),
+        0
+    );
 
 /** Posting and handover states share one column, so they share one tone map. */
 const STATUS_TONE: Record<string, string> = {
@@ -81,6 +96,13 @@ const isFutureDay = (day: Dayjs): boolean => day.isAfter(dayjs(), "day");
 const localStamp = (value: string | null): string =>
     value ? moment.utc(value).local().format("YYYY-MMM-DD h:mm A") : "";
 
+/** The same moment, short enough for a list row: the year only when it is not this one. */
+const shortStamp = (value: string | null): string => {
+    if (!value) return "";
+    const local = moment.utc(value).local();
+    return local.format(local.year() === moment().year() ? "D MMM, h:mm A" : "D MMM YYYY, h:mm A");
+};
+
 const CLUB_NAME = "BJIT Royal Football Club";
 
 const DOWNLOAD_PAGE_SIZE = 500;
@@ -94,7 +116,7 @@ const DOWNLOAD_PAGE_SIZE = 500;
 const DOWNLOAD_MAX_ROWS = 2000;
 
 const statusPill = (status: string | null) => {
-    if (!status) return <Text type="secondary">—</Text>;
+    if (!status) return null;
     const tone = STATUS_TONE[status] ?? "neutral";
     return (
         <span className={`brfc-status brfc-status--${tone}`}>
@@ -105,7 +127,8 @@ const statusPill = (status: string | null) => {
 };
 
 function TransactionLog() {
-    const { token } = theme.useToken();
+    const isMobile = useIsMobile(768);
+    const isPhone = useIsMobile(575);
 
     // The current month so far, matching the endpoint's own default — the month being reconciled is
     // what this screen gets opened for. Wider ranges are one click away in the presets.
@@ -156,12 +179,25 @@ function TransactionLog() {
     const entries = useMemo(() => log?.entries ?? [], [log]);
     const summary = log?.summary;
 
-    const fieldLabel: CSSProperties = {
-        ...kicker,
-        color: token.colorTextSecondary,
-        display: "block",
-        marginBottom: 6,
-    };
+    // Consecutive entries on the same day share a heading; the server sends them newest first.
+    const days = useMemo(() => {
+        const groups: { date: string; entries: TransactionLogEntry[] }[] = [];
+        for (const entry of entries) {
+            const last = groups[groups.length - 1];
+            if (last && last.date === entry.date) last.entries.push(entry);
+            else groups.push({ date: entry.date, entries: [entry] });
+        }
+        return groups;
+    }, [entries]);
+
+    /** A type chip toggles in or out of the filter; picking every type is the same as All. */
+    const toggleSource = (source: TransactionLogSource) =>
+        setSources((current) => {
+            const next = current.includes(source)
+                ? current.filter((s) => s !== source)
+                : [...current, source];
+            return next.length === ALL_SOURCES.length ? [] : next;
+        });
 
     const period = `${range[0].format("D MMM YYYY")} — ${range[1].format("D MMM YYYY")}`;
     const filename = `transaction-log-${params.from}-to-${params.to}`;
@@ -321,192 +357,102 @@ function TransactionLog() {
         },
     };
 
-    const columns: ColumnsType<TransactionLogEntry> = [
+    const totals = [
+        { label: "Money in", icon: <ArrowDownOutlined />, value: <span className="tx-in"><Money value={summary?.totalIn ?? 0} /></span> },
+        { label: "Money out", icon: <ArrowUpOutlined />, value: <span className="tx-out"><Money value={summary?.totalOut ?? 0} /></span> },
         {
-            title: "Date",
-            dataIndex: "date",
-            key: "date",
-            width: 120,
-            render: (date: string) => (
-                <Text type="secondary" style={scoreNum}>
-                    {dayjs(date).format("YYYY-MMM-DD")}
-                </Text>
-            ),
-        },
-        {
-            title: "Type",
-            dataIndex: "source",
-            key: "source",
-            width: 130,
-            render: (source: TransactionLogSource) => (
-                <span className={`brfc-status brfc-status--${SOURCE_META[source]?.tone ?? "neutral"}`}>
-                    <span className="brfc-status__dot" />
-                    {SOURCE_META[source]?.label ?? source}
+            label: "Net",
+            icon: null,
+            value: (
+                <span className={(summary?.net ?? 0) < 0 ? "tx-out" : "tx-in"}>
+                    {(summary?.net ?? 0) < 0 ? "−" : ""}
+                    <Money value={Math.abs(summary?.net ?? 0)} />
                 </span>
             ),
         },
         {
-            title: "Reference",
-            dataIndex: "reference",
-            key: "reference",
-            width: 150,
-            render: (reference: string | null) =>
-                reference ? <span className="brfc-chip">{reference}</span> : <Text type="secondary">—</Text>,
-        },
-        {
-            title: "Party",
-            dataIndex: "party",
-            key: "party",
-            ellipsis: true,
-            render: (party: string | null) =>
-                party ? (
-                    <Tooltip title={party}>
-                        <span>{party}</span>
-                    </Tooltip>
-                ) : (
-                    <Text type="secondary">—</Text>
-                ),
-        },
-        {
-            title: "Description",
-            dataIndex: "description",
-            key: "description",
-            ellipsis: true,
-            render: (description: string | null) =>
-                description ? (
-                    <Tooltip title={description}>
-                        <Text type="secondary">{description}</Text>
-                    </Tooltip>
-                ) : (
-                    <Text type="secondary">—</Text>
-                ),
-        },
-        {
-            title: "Amount",
-            dataIndex: "amount",
-            key: "amount",
-            align: "right",
-            width: 140,
-            render: (amount: number, entry) => {
-                // The sign carries the direction: a handover is neither in nor out, so it stays
-                // unsigned rather than pretending to be one of them.
-                const tone =
-                    entry.direction === "IN"
-                        ? "brfc-amount--pos"
-                        : entry.direction === "OUT"
-                        ? "brfc-amount--neg"
-                        : "brfc-amount--muted";
-                const sign = entry.direction === "IN" ? "+" : entry.direction === "OUT" ? "−" : "";
-                return (
-                    <span className={`brfc-amount ${tone}`} style={scoreNum}>
-                        {sign}
-                        {fmtMoney(amount)}
-                    </span>
-                );
-            },
-        },
-        {
-            title: "Status",
-            dataIndex: "status",
-            key: "status",
-            width: 120,
-            render: (status: string | null) => statusPill(status),
-        },
-        {
-            title: "Entered by",
-            dataIndex: "enteredBy",
-            key: "enteredBy",
-            width: 160,
-            render: (enteredBy: string | null, entry) =>
-                enteredBy ? (
-                    <Tooltip title={localStamp(entry.enteredAt)}>
-                        <span>{enteredBy}</span>
-                    </Tooltip>
-                ) : (
-                    <Text type="secondary">—</Text>
-                ),
-        },
-        {
-            title: "Entered at",
-            dataIndex: "enteredAt",
-            key: "enteredAt",
-            width: 175,
-            render: (enteredAt: string | null) =>
-                enteredAt ? (
-                    <Text type="secondary" style={scoreNum}>
-                        {localStamp(enteredAt)}
-                    </Text>
-                ) : (
-                    <Text type="secondary">—</Text>
-                ),
-        },
-        {
-            title: "Last changed",
-            dataIndex: "modifiedBy",
-            key: "modifiedBy",
-            width: 190,
-            // The column that makes this screen worth having: a row edited after the fact says so,
-            // and says who did it.
-            render: (modifiedBy: string | null, entry) =>
-                modifiedBy || entry.modifiedAt ? (
-                    <Space direction="vertical" size={0}>
-                        <span>{modifiedBy ?? "Unknown"}</span>
-                        <Text type="secondary" style={{ ...scoreNum, fontSize: 12 }}>
-                            {localStamp(entry.modifiedAt)}
-                        </Text>
-                    </Space>
-                ) : (
-                    <Text type="secondary">Never edited</Text>
-                ),
+            label: "Handed over",
+            icon: <SwapOutlined />,
+            value: (
+                <span className="tx-total__value--gold">
+                    <Money value={summary?.totalTransferred ?? 0} />
+                </span>
+            ),
         },
     ];
 
-    const tiles = [
-        { label: "Money in", value: fmtMoney(summary?.totalIn ?? 0), tone: token.colorSuccess },
-        { label: "Money out", value: fmtMoney(summary?.totalOut ?? 0), tone: token.colorError },
-        {
-            label: "Net",
-            value: fmtMoney(summary?.net ?? 0),
-            tone: (summary?.net ?? 0) < 0 ? token.colorError : token.colorSuccess,
-        },
-        { label: "Handed over", value: fmtMoney(summary?.totalTransferred ?? 0), tone: club.gold },
-        { label: "Entries", value: summary?.entryCount ?? 0, tone: club.gold },
-    ];
+    const totalEntries = log?.totalEntries ?? 0;
+    const firstShown = totalEntries ? page * pageSize + 1 : 0;
+    const lastShown = Math.min(totalEntries, page * pageSize + entries.length);
 
-    if (isError) {
+    const renderEntry = (entry: TransactionLogEntry) => {
+        const meta = SOURCE_META[entry.source] ?? { label: entry.source, tone: "voucher", icon: <FileTextOutlined /> };
+        const edited = Boolean(entry.modifiedBy || entry.modifiedAt);
         return (
-            <div className="brfc-page" style={{ padding: "24px 0" }}>
-                <Text type="danger">Failed to load the transaction log.</Text>{" "}
-                <Button type="link" onClick={() => refetch()}>
-                    Retry
-                </Button>
-            </div>
+            <li key={`${entry.source}-${entry.sourceId}`} className={`tx-row tx-row--${meta.tone}`}>
+                <span className="tx-row__icon" aria-hidden>
+                    {meta.icon}
+                </span>
+                <div className="tx-row__main">
+                    <div className="tx-row__party" title={entry.party ?? undefined}>
+                        {entry.party ?? meta.label}
+                    </div>
+                    <div className="tx-row__meta">
+                        <span className="tx-row__type">{meta.label}</span>
+                        {entry.reference && <span className="tx-code">{entry.reference}</span>}
+                        {entry.description && (
+                            <span className="tx-row__desc" title={entry.description}>
+                                {entry.description}
+                            </span>
+                        )}
+                    </div>
+                </div>
+                {/* Who recorded it, and whether anyone changed it afterwards: the reason this
+                    screen exists. */}
+                <div className="tx-row__audit">
+                    <span>
+                        Entered by <b>{entry.enteredBy ?? "unknown"}</b>
+                        {entry.enteredAt && (
+                            <span className="tx-row__when" title={localStamp(entry.enteredAt)}>
+                                {" · "}
+                                {shortStamp(entry.enteredAt)}
+                            </span>
+                        )}
+                    </span>
+                    {edited ? (
+                        <span className="tx-row__edited">
+                            <EditOutlined /> Edited by <b>{entry.modifiedBy ?? "unknown"}</b>
+                            {entry.modifiedAt && (
+                                <span className="tx-row__when" title={localStamp(entry.modifiedAt)}>
+                                    {" · "}
+                                    {shortStamp(entry.modifiedAt)}
+                                </span>
+                            )}
+                        </span>
+                    ) : (
+                        <span className="tx-row__never">Never edited</span>
+                    )}
+                </div>
+                <div className="tx-row__status">{statusPill(entry.status)}</div>
+                <div className="tx-row__amount">
+                    <DirectedAmount entry={entry} />
+                </div>
+            </li>
         );
-    }
+    };
 
-    return (
-        <div className="brfc-page" style={{ padding: "4px 0" }}>
-            {messageContext}
-
-            <div
-                className="brfc-page-header"
-                style={{
-                    display: "flex",
-                    flexWrap: "wrap",
-                    gap: 12,
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                }}
-            >
+    const header = (
+        <>
+            <div className="brfc-page-header tx-header">
                 <div>
-                    <Title level={2} style={{ margin: 0, lineHeight: 1.1 }}>
+                    <Title level={2} style={{ margin: 0, lineHeight: 1.1, fontSize: isMobile ? 22 : undefined }}>
                         Transaction Log
                     </Title>
                     <Text type="secondary">
                         Every collection, bill payment, voucher and cash handover — with who recorded it.
                     </Text>
                 </div>
-                <Space>
+                <div className="tx-actions">
                     <Button icon={<ReloadOutlined />} onClick={() => refetch()} loading={isFetching}>
                         Refresh
                     </Button>
@@ -515,10 +461,33 @@ function TransactionLog() {
                             Download
                         </Button>
                     </Dropdown>
-                </Space>
+                </div>
             </div>
-
             <div className="brfc-gold-divider" />
+        </>
+    );
+
+    if (isError) {
+        return (
+            <div className="brfc-page" style={{ padding: isMobile ? "12px 0" : "4px 0" }}>
+                {header}
+                <section className="tx-panel">
+                    <div className="tx-empty">
+                        <span className="tx-empty__icon">
+                            <InboxOutlined />
+                        </span>
+                        Failed to load the transaction log.
+                        <Button onClick={() => refetch()}>Retry</Button>
+                    </div>
+                </section>
+            </div>
+        );
+    }
+
+    return (
+        <div className="brfc-page" style={{ padding: isMobile ? "12px 0" : "4px 0" }}>
+            {messageContext}
+            {header}
 
             {/* The document that gets downloaded, rendered off-screen at a fixed width. */}
             <div
@@ -539,13 +508,11 @@ function TransactionLog() {
                 />
             </div>
 
-            <Card
-                size="small"
-                style={{ marginBottom: 16, border: `1px solid ${club.panelBorder}`, borderRadius: 12 }}
-            >
-                <Row gutter={[12, 12]} align="middle">
-                    <Col xs={24} md={12} lg={9}>
-                        <Text style={fieldLabel}>Date range</Text>
+            {/* Filters */}
+            <section className="tx-panel tx-filters">
+                <div className="tx-filters__row">
+                    <div className="tx-field">
+                        <span className="tx-label">Date range</span>
                         <RangePicker
                             value={range}
                             onChange={(picked) => {
@@ -556,7 +523,8 @@ function TransactionLog() {
                             }}
                             disabledDate={isFutureDay}
                             allowClear={false}
-                            style={{ width: "100%" }}
+                            inputReadOnly={isMobile}
+                            classNames={{ popup: { root: "brfc-range-popup" } }}
                             presets={[
                                 { label: "This month", value: [dayjs().startOf("month"), dayjs()] },
                                 { label: "Last 3 months", value: [dayjs().subtract(3, "month"), dayjs()] },
@@ -564,92 +532,138 @@ function TransactionLog() {
                                 { label: "Last 12 months", value: [dayjs().subtract(12, "month"), dayjs()] },
                             ]}
                         />
-                    </Col>
-
-                    <Col xs={24} md={12} lg={7}>
-                        <Text style={fieldLabel}>Transaction type</Text>
-                        <Select
-                            mode="multiple"
-                            allowClear
-                            placeholder="All types"
-                            value={sources}
-                            onChange={(value) => setSources(value as TransactionLogSource[])}
-                            options={SOURCE_OPTIONS}
-                            style={{ width: "100%" }}
-                        />
-                    </Col>
-
-                    <Col xs={24} lg={8}>
-                        <Text style={fieldLabel}>Search</Text>
+                    </div>
+                    <div className="tx-field">
+                        <span className="tx-label">Search</span>
                         <Input
                             allowClear
                             placeholder="Reference, player, cost type or who entered it"
-                            prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
+                            prefix={<SearchOutlined style={{ opacity: 0.5 }} />}
                             value={searchInput}
                             onChange={(event) => setSearchInput(event.target.value)}
                         />
-                    </Col>
-                </Row>
-            </Card>
-
-            <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-                {tiles.map((tile) => (
-                    <Col xs={12} sm={8} lg={4} key={tile.label}>
-                        <div
-                            style={{
-                                background: token.colorFillQuaternary,
-                                border: `1px solid ${token.colorBorderSecondary}`,
-                                borderRadius: 10,
-                                padding: "10px 12px",
-                            }}
+                    </div>
+                </div>
+                <div className="tx-field">
+                    <span className="tx-label">Type</span>
+                    <div className="tx-chips" role="group" aria-label="Transaction type">
+                        <button
+                            type="button"
+                            className="tx-chip tx-chip--all"
+                            aria-pressed={sources.length === 0}
+                            onClick={() => setSources([])}
                         >
-                            <div style={{ ...kicker, color: token.colorTextSecondary, fontSize: 10 }}>
-                                {tile.label}
-                            </div>
-                            <div
-                                style={{
-                                    ...scoreNum,
-                                    color: tile.tone,
-                                    fontSize: 20,
-                                    fontWeight: 800,
-                                    lineHeight: 1.3,
-                                }}
+                            All types
+                        </button>
+                        {ALL_SOURCES.map((source) => (
+                            <button
+                                key={source}
+                                type="button"
+                                className="tx-chip"
+                                aria-pressed={sources.includes(source)}
+                                onClick={() => toggleSource(source)}
                             >
-                                {tile.value}
-                            </div>
-                        </div>
-                    </Col>
-                ))}
-            </Row>
+                                <i className={`tx-dot tx-dot--${SOURCE_META[source].tone}`} />
+                                {SOURCE_META[source].label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            </section>
 
-            <Table
-                size="small"
-                bordered
-                className="brfc-club-table"
-                rowKey={(entry) => `${entry.source}-${entry.sourceId}`}
-                loading={isFetching}
-                columns={columns}
-                dataSource={entries}
-                scroll={{ x: "max-content" }}
-                style={{ borderRadius: 10, overflow: "hidden" }}
-                pagination={{
-                    // The server pages this, so the table is told where it is rather than working
-                    // it out from a dataSource that only ever holds one page.
-                    current: page + 1,
-                    pageSize,
-                    total: log?.totalEntries ?? 0,
-                    showSizeChanger: true,
-                    pageSizeOptions: ["25", "50", "100", "200"],
-                    // The range, not just the count: on a paged log "where am I" is the question a
-                    // bare total leaves unanswered.
-                    showTotal: (total, [first, last]) =>
-                        total ? `Showing ${first}–${last} of ${total} transactions` : "No transactions",
-                    onChange: (nextPage, nextSize) => {
-                        setPage(nextPage - 1);
-                        setPageSize(nextSize);
-                    },
-                }}
-            />
+            {/* Totals across everything the filters match, not just the page on screen */}
+            <section className="tx-panel tx-totals">
+                <div className="tx-totals__grid">
+                    {totals.map((total) => (
+                        <div key={total.label} className="tx-total">
+                            <div className="tx-total__label">
+                                {total.icon}
+                                {total.label}
+                            </div>
+                            <div className="tx-total__value">{total.value}</div>
+                        </div>
+                    ))}
+                </div>
+                <div className="tx-note">
+                    A handover moves cash between holders without changing what the club has, so it is left
+                    out of Net.
+                </div>
+            </section>
+
+            {/* The entries */}
+            <section className="tx-panel tx-list">
+                <header className="tx-list__head">
+                    <div>
+                        <div className="tx-kicker">Transactions</div>
+                        <div className="tx-sub">
+                            {period} · {summary?.entryCount ?? totalEntries}{" "}
+                            {(summary?.entryCount ?? totalEntries) === 1 ? "entry" : "entries"}
+                        </div>
+                    </div>
+                </header>
+
+                <Spin spinning={isFetching}>
+                    {entries.length ? (
+                        <>
+                            <div className="tx-cols" aria-hidden>
+                                <span className="tx-cols__main">Transaction</span>
+                                <span className="tx-cols__audit">Recorded</span>
+                                <span className="tx-cols__status">Status</span>
+                                <span className="tx-cols__amount">Amount</span>
+                            </div>
+                            {days.map((day) => (
+                                <div key={day.date} className="tx-day">
+                                    <div className="tx-day__head">
+                                        <span>{dayjs(day.date).format("ddd, DD MMM YYYY")}</span>
+                                        <span className="tx-day__meta">
+                                            {day.entries.length} {day.entries.length === 1 ? "entry" : "entries"}
+                                            {day.entries.length > 1 && netOf(day.entries) !== 0 && (
+                                                <span className={netOf(day.entries) < 0 ? "tx-out" : "tx-in"}>
+                                                    {netOf(day.entries) < 0 ? "−" : "+"}
+                                                    <Money value={Math.abs(netOf(day.entries))} />
+                                                </span>
+                                            )}
+                                        </span>
+                                    </div>
+                                    <ul className="tx-day__list">{day.entries.map(renderEntry)}</ul>
+                                </div>
+                            ))}
+                        </>
+                    ) : (
+                        <div className="tx-empty">
+                            <span className="tx-empty__icon">
+                                <InboxOutlined />
+                            </span>
+                            {isFetching ? "Loading transactions…" : "No transactions match these filters"}
+                        </div>
+                    )}
+                </Spin>
+
+                {totalEntries > 0 && (
+                    <footer className="tx-list__foot">
+                        {/* The range, not just the count: on a paged log "where am I" is the question
+                            a bare total leaves unanswered. */}
+                        <span>
+                            Showing {firstShown}–{lastShown} of {totalEntries}
+                        </span>
+                        {/* The server pages this, so the control is told where it is rather than
+                            working it out from entries that only ever hold one page. */}
+                        <Pagination
+                            current={page + 1}
+                            pageSize={pageSize}
+                            total={totalEntries}
+                            simple={isPhone}
+                            showSizeChanger={!isPhone}
+                            pageSizeOptions={["25", "50", "100", "200"]}
+                            hideOnSinglePage={false}
+                            onChange={(nextPage, nextSize) => {
+                                setPage(nextPage - 1);
+                                setPageSize(nextSize);
+                            }}
+                        />
+                    </footer>
+                )}
+            </section>
         </div>
     );
 }

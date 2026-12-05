@@ -1,0 +1,50 @@
+/* Range picker popup on a phone. Give a RangePicker
+   classNames={{ popup: { root: "brfc-range-popup" } }} to use it.
+
+   antd lays the presets and two calendars side by side, far wider than a phone. Instead: the
+   presets as a row of chips on top, then a single calendar. The selectors carry the dropdown class
+   as well, because antd injects its own rules at run time and an equal match would lose to them. */
+@media (max-width: 575px) {
+    .ant-picker-dropdown.brfc-range-popup .ant-picker-panel-layout {
+        flex-direction: column;
+    }
+
+    /* As wide as the calendar below and no wider: zero width with a 100% floor keeps the chips
+       from sizing the popup, so they wrap instead of pushing it past the screen edge. */
+    .ant-picker-dropdown.brfc-range-popup .ant-picker-presets {
+        width: 0;
+        min-width: 100%;
+        max-width: none;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.22);
+    }
+
+    .ant-picker-dropdown.brfc-range-popup .ant-picker-presets ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        height: auto;
+        padding: 10px;
+        overflow: visible;
+        border-inline-end: 0;
+    }
+
+    .ant-picker-dropdown.brfc-range-popup .ant-picker-presets ul li {
+        margin: 0 !important;
+        padding: 4px 12px;
+        border: 1px solid rgba(198, 161, 91, 0.5);
+        border-radius: 999px;
+        font-size: 12.5px;
+        line-height: 1.4;
+    }
+
+    /* One calendar at a time. The second goes, and the first gets the forward arrows that the
+       picker otherwise keeps for the second (it only hides them, so they still work). */
+    .ant-picker-dropdown.brfc-range-popup .ant-picker-panels > .ant-picker-panel:not(:first-child) {
+        display: none;
+    }
+
+    .ant-picker-dropdown.brfc-range-popup .ant-picker-panels .ant-picker-header-next-btn,
+    .ant-picker-dropdown.brfc-range-popup .ant-picker-panels .ant-picker-header-super-next-btn {
+        visibility: visible !important;
+    }
+}
