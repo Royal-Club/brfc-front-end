@@ -1,16 +1,11 @@
-import { MenuFoldOutlined, MenuUnfoldOutlined, UserOutlined, SettingOutlined, LogoutOutlined, BulbOutlined, TrophyOutlined, BarChartOutlined, DashboardOutlined } from "@ant-design/icons";
+import { MenuOutlined, MenuFoldOutlined, MenuUnfoldOutlined, UserOutlined, SettingOutlined, LogoutOutlined, BulbOutlined, TrophyOutlined, BarChartOutlined, DashboardOutlined, DownOutlined } from "@ant-design/icons";
 import {
     Avatar,
-    Button,
-    Col,
     Dropdown,
     Layout,
     Menu,
     Modal,
-    Row,
-    Space,
     Switch,
-    theme,
     Typography,
     Drawer,
     Timeline,
@@ -32,6 +27,7 @@ import AppFooter from "../CommonAtoms/AppFooter";
 import type { MenuProps } from "antd";
 import { useGetMyGoalkeepingHistoryQuery } from "../../state/features/player/playerSlice";
 import { showBdLocalTime } from "../../utils/utils";
+import { initialsOf } from "../Tournaments/squadUtils";
 // Not lazy, unlike the routed pages below: the dock is on every page, so a split chunk would be
 // fetched on every page anyway. The heavy part - the room and its socket - is lazily loaded inside
 // it, only once someone opens the panel.
@@ -108,9 +104,6 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
     isDarkMode,
     setIsDarkMode,
 }) => {
-    const {
-        token: { colorBgContainer },
-    } = theme.useToken();
     const loginInfo = useSelector(selectLoginInfo);
     const [isModalVisible, setIsModalVisible] = useState(false);
     // Read up front so a phone never renders a frame without its menu bar.
@@ -188,6 +181,19 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
     const headerHiddenHere =
         (isOnDashboard || isOnTournamentList || isOnTeamBuilding || isOnJoinTournament) && !isMobile;
     const showHeader = Boolean(user?.token) && !headerHiddenHere;
+
+    // Dashboard ⇄ Player Statistics, offered only on those two pages.
+    const statsShortcut = (isOnDashboard || isOnStatisticsPage) ? (
+        <button
+            type="button"
+            className="brfc-head__btn"
+            onClick={isOnStatisticsPage ? handleDashboardClick : handlePlayerStatisticsClick}
+            title={isOnStatisticsPage ? "Dashboard" : "Player Statistics"}
+            aria-label={isOnStatisticsPage ? "Dashboard" : "Player Statistics"}
+        >
+            {isOnStatisticsPage ? <DashboardOutlined /> : <BarChartOutlined />}
+        </button>
+    ) : null;
 
     const items: MenuProps['items'] = [
         {
@@ -323,129 +329,77 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
                 minHeight: '100vh'
             }}>
                 {showHeader && (
-                    <Header
-                        style={{
-                            padding: 0,
-                            backgroundColor: colorBgContainer,
-                            height: '64px',
-                            display: 'flex',
-                            alignItems: 'center',
-                        }}
-                    >
-                        <Row justify="space-between" align="middle" style={{ width: '100%', height: '100%' }}>
-                            <Col style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
-                                <Button
-                                    type="text"
-                                    icon={
-                                        collapsed ? (
-                                            <MenuUnfoldOutlined />
-                                        ) : (
-                                            <MenuFoldOutlined />
-                                        )
-                                    }
-                                    onClick={() => {
-                                        onToggleCollapse(!collapsed);
-                                    }}
-                                    style={{
-                                        fontSize: "16px",
-                                        width: 64,
-                                        height: 64,
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                    }}
-                                />
-                                {(isOnDashboard || isOnStatisticsPage) && (
-                                    <Button
-                                        type="text"
-                                        icon={isOnStatisticsPage ? <DashboardOutlined /> : <BarChartOutlined />}
-                                        onClick={isOnStatisticsPage ? handleDashboardClick : handlePlayerStatisticsClick}
-                                        style={{
-                                            fontSize: "16px",
-                                            width: 64,
-                                            height: 64,
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                        }}
-                                        title={isOnStatisticsPage ? "Dashboard" : "Player Statistics"}
-                                    />
-                                )}
-                                {isMobile && (
-                                    <div style={{ 
-                                        display: 'flex', 
-                                        alignItems: 'center', 
-                                        marginLeft: '8px',
-                                        height: '100%'
-                                    }}>
-                                        <img 
-                                            src={companyLogo} 
-                                            alt="BRFC Logo" 
-                                            style={{ 
-                                                height: '32px', 
-                                                objectFit: 'contain' 
-                                            }} 
-                                        />
-                                        <Typography.Text 
-                                            strong 
-                                            style={{ 
-                                                marginLeft: '8px', 
-                                                fontSize: '18px',
-                                                color: isDarkMode ? '#ffffff' : '#000000'
-                                            }}
-                                        >
-                                            BRFC
-                                        </Typography.Text>
-                                    </div>
-                                )}
-                            </Col>
-                            <Col
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    height: '100%',
-                                    paddingRight: isMobile ? 16 : 32,
-                                }}
+                    // Styles: theme/appHeader.css.
+                    <Header className={`brfc-head ${isDarkMode ? "brfc-head--dark" : "brfc-head--light"}`}>
+                        {/* On a phone the sidebar is a hidden drawer, so this only ever opens it. */}
+                        <button
+                            type="button"
+                            className="brfc-head__btn"
+                            onClick={() => onToggleCollapse(!collapsed)}
+                            aria-label={isMobile ? "Open menu" : collapsed ? "Expand menu" : "Collapse menu"}
+                            aria-expanded={!collapsed}
+                        >
+                            {isMobile ? <MenuOutlined /> : collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
+                        </button>
+
+                        {/* Wider screens keep the shortcut beside the menu button; phones move it to
+                            the right so the crest can sit next to the menu. */}
+                        {!isMobile && statsShortcut}
+
+                        {/* The sidebar carries the crest on wider screens. */}
+                        {isMobile && (
+                            <button
+                                type="button"
+                                className="brfc-head__brand"
+                                onClick={() => navigate("/")}
+                                aria-label="BRFC, BJIT Royal Football Club: home"
                             >
-                                {user.token && (
-                                    <Dropdown
-                                        overlay={<Menu items={items} />}
-                                        trigger={["click"]}
-                                        placement="bottomRight"
+                                <span className="brfc-head__crest">
+                                    <img src={companyLogo} alt="" />
+                                </span>
+                                <span className="brfc-head__wordmark">
+                                    <span className="brfc-head__name">BRFC</span>
+                                    <span className="brfc-head__tag">Royal Football Club</span>
+                                </span>
+                            </button>
+                        )}
+
+                        <div className="brfc-head__actions">
+                            {isMobile && statsShortcut}
+                            {user.token && (
+                                <Dropdown
+                                    overlay={<Menu items={items} />}
+                                    trigger={["click"]}
+                                    placement="bottomRight"
+                                >
+                                    <button
+                                        type="button"
+                                        className={`brfc-head__me${isMobile ? "" : " brfc-head__me--chip"}`}
+                                        aria-label={`${user.username}, account menu`}
                                     >
-                                        <Space style={{ cursor: 'pointer', height: '100%', alignItems: 'center' }}>
-                                            <Avatar
-                                                src={user?.image}
-                                                alt={user.username}
-                                                size={isMobile ? 32 : 40}
-                                            />
-                                            {!isMobile && (
-                                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', justifyContent: 'center' }}>
-                                                    <Typography.Text 
-                                                        strong 
-                                                        style={{ 
-                                                            fontSize: '14px', 
-                                                            lineHeight: '18px'
-                                                        }}
-                                                    >
-                                                        {user.username}
-                                                    </Typography.Text>
-                                                    <Typography.Text 
-                                                        type="secondary" 
-                                                        style={{ 
-                                                            fontSize: '12px', 
-                                                            lineHeight: '16px'
-                                                        }}
-                                                    >
+                                        <Avatar
+                                            className="brfc-head__avatar"
+                                            src={user?.image || undefined}
+                                            alt=""
+                                            size={isMobile ? 36 : 34}
+                                        >
+                                            {initialsOf(user.username)}
+                                        </Avatar>
+                                        {!isMobile && (
+                                            <>
+                                                <span className="brfc-head__me-text">
+                                                    <span className="brfc-head__me-name">{user.username}</span>
+                                                    <span className="brfc-head__me-role">
                                                         {loginInfo?.roles?.join(', ') || 'User'}
-                                                    </Typography.Text>
-                                                </div>
-                                            )}
-                                        </Space>
-                                    </Dropdown>
-                                )}
-                            </Col>
-                        </Row>
+                                                    </span>
+                                                </span>
+                                                <DownOutlined className="brfc-head__chev" />
+                                            </>
+                                        )}
+                                    </button>
+                                </Dropdown>
+                            )}
+                        </div>
                     </Header>
                 )}
                 <Content
