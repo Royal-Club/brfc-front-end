@@ -1,10 +1,11 @@
-import { Typography, List, Button, Popconfirm, Tag, Space, message } from "antd";
+import { Popconfirm, message } from "antd";
 import {
     ArrowDownOutlined,
     ArrowUpOutlined,
     CheckOutlined,
     CloseOutlined,
     ClockCircleOutlined,
+    LoadingOutlined,
 } from "@ant-design/icons";
 import dayjs from "dayjs";
 import {
@@ -16,17 +17,20 @@ import {
 import { PendingCashTransfer } from "../../../interfaces/ICashTransfer";
 import { fmtMoney } from "../../../utils/acFormat";
 import { notifyRequestError } from "../../../utils/errorNotification";
-import { club, kicker } from "../../../theme/clubTheme";
+// Styles: MyCashInHand.css, loaded by the page this sits on.
 
-const { Text } = Typography;
+const when = (transfer: PendingCashTransfer) =>
+    transfer.date ? dayjs(transfer.date).format("DD MMM YYYY") : "—";
 
-const partyLabel = (holder: string | null, account: string) =>
-    holder ? `${holder} — ${account}` : account;
+/** The account, and the date it changed hands. The person is named on the line above. */
+const meta = (account: string, transfer: PendingCashTransfer) => `${account} · ${when(transfer)}`;
 
-const subtitle = (transfer: PendingCashTransfer) => {
-    const when = transfer.date ? dayjs(transfer.date).format("DD MMM YYYY") : "—";
-    return transfer.note ? `${when} · ${transfer.note}` : when;
-};
+const Money = ({ value }: { value: number }) => (
+    <>
+        <span className="mc-cur">৳</span>
+        {fmtMoney(value)}
+    </>
+);
 
 /**
  * The handovers waiting on the signed-in custodian: money offered to them, which they accept or
@@ -74,129 +78,121 @@ function PendingHandovers() {
         }
     };
 
+    const busy = isAccepting || isRejecting || isCancelling;
+
     return (
-        <>
+        // Side by side when both kinds are waiting and there is room; stacked otherwise.
+        <div className="mc-pending-grid">
             {incoming.length > 0 && (
-                <>
-                    <div style={{ ...kicker, color: club.gold, margin: "26px 0 10px" }}>
-                        Waiting for you to accept
-                    </div>
-                    <Text type="secondary" style={{ display: "block", marginBottom: 12 }}>
-                        Nothing is added to your cash in hand until you accept it.
-                    </Text>
-                    <List
-                        itemLayout="horizontal"
-                        dataSource={incoming}
-                        renderItem={(transfer) => (
-                            <List.Item
-                                actions={[
+                <section className="mc-panel mc-pending mc-pending--in">
+                    <header className="mc-panel__head">
+                        <div>
+                            <div className="mc-kicker">
+                                <ArrowDownOutlined /> Waiting for you to accept
+                            </div>
+                            <div className="mc-sub">Nothing is added to your cash in hand until you accept it.</div>
+                        </div>
+                        <span className="mc-count">{incoming.length}</span>
+                    </header>
+                    <ul className="mc-transfers">
+                        {incoming.map((transfer) => (
+                            <li key={transfer.id} className="mc-transfer">
+                                <span className="mc-transfer__icon" aria-hidden>
+                                    <ArrowDownOutlined />
+                                </span>
+                                <div className="mc-transfer__main">
+                                    <div className="mc-transfer__line">
+                                        <span className="mc-transfer__amount">
+                                            <Money value={transfer.amount} />
+                                        </span>
+                                        <span className="mc-transfer__party">
+                                            from <b>{transfer.fromHolderName ?? transfer.fromAccountName}</b>
+                                        </span>
+                                    </div>
+                                    <div className="mc-transfer__meta">{meta(transfer.fromAccountName, transfer)}</div>
+                                    {transfer.note && <div className="mc-transfer__note">{transfer.note}</div>}
+                                </div>
+                                <div className="mc-transfer__actions">
                                     <Popconfirm
-                                        key="accept"
                                         title="Accept this money?"
                                         description={`${fmtMoney(transfer.amount)} will be added to your cash in hand.`}
                                         okText="Accept"
                                         onConfirm={() => onAccept(transfer)}
                                     >
-                                        <Button
-                                            type="primary"
-                                            size="small"
-                                            icon={<CheckOutlined />}
-                                            loading={isAccepting}
-                                        >
-                                            Accept
-                                        </Button>
-                                    </Popconfirm>,
+                                        <button type="button" className="mc-btn mc-btn--gold" disabled={busy}>
+                                            {isAccepting ? <LoadingOutlined /> : <CheckOutlined />} Accept
+                                        </button>
+                                    </Popconfirm>
                                     <Popconfirm
-                                        key="reject"
                                         title="Turn this down?"
                                         description="Use this if the money never reached you."
                                         okText="Reject"
                                         okButtonProps={{ danger: true }}
                                         onConfirm={() => onReject(transfer)}
                                     >
-                                        <Button
-                                            danger
-                                            size="small"
-                                            icon={<CloseOutlined />}
-                                            loading={isRejecting}
-                                        >
-                                            Reject
-                                        </Button>
-                                    </Popconfirm>,
-                                ]}
-                            >
-                                <List.Item.Meta
-                                    avatar={<ArrowDownOutlined style={{ color: club.gold }} />}
-                                    title={
-                                        <Space>
-                                            <span className="brfc-amount brfc-amount--pos">
-                                                {fmtMoney(transfer.amount)}
-                                            </span>
-                                            <Text type="secondary">from</Text>
-                                            <Text>
-                                                {partyLabel(transfer.fromHolderName, transfer.fromAccountName)}
-                                            </Text>
-                                        </Space>
-                                    }
-                                    description={subtitle(transfer)}
-                                />
-                            </List.Item>
-                        )}
-                    />
-                </>
+                                        <button type="button" className="mc-btn mc-btn--danger" disabled={busy}>
+                                            {isRejecting ? <LoadingOutlined /> : <CloseOutlined />} Reject
+                                        </button>
+                                    </Popconfirm>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
             )}
 
             {outgoing.length > 0 && (
-                <>
-                    <div style={{ ...kicker, color: club.gold, margin: "26px 0 10px" }}>
-                        Waiting to be accepted
-                    </div>
-                    <Text type="secondary" style={{ display: "block", marginBottom: 12 }}>
-                        Still counted as your cash in hand until the other person accepts it.
-                    </Text>
-                    <List
-                        itemLayout="horizontal"
-                        dataSource={outgoing}
-                        renderItem={(transfer) => (
-                            <List.Item
-                                actions={[
+                <section className="mc-panel mc-pending mc-pending--out">
+                    <header className="mc-panel__head">
+                        <div>
+                            <div className="mc-kicker">
+                                <ArrowUpOutlined /> Waiting to be accepted
+                            </div>
+                            <div className="mc-sub">
+                                Still counted as your cash in hand until the other person accepts it.
+                            </div>
+                        </div>
+                        <span className="mc-count">{outgoing.length}</span>
+                    </header>
+                    <ul className="mc-transfers">
+                        {outgoing.map((transfer) => (
+                            <li key={transfer.id} className="mc-transfer">
+                                <span className="mc-transfer__icon" aria-hidden>
+                                    <ArrowUpOutlined />
+                                </span>
+                                <div className="mc-transfer__main">
+                                    <div className="mc-transfer__line">
+                                        <span className="mc-transfer__amount">
+                                            <Money value={transfer.amount} />
+                                        </span>
+                                        <span className="mc-transfer__party">
+                                            to <b>{transfer.toHolderName ?? transfer.toAccountName}</b>
+                                        </span>
+                                        <span className="mc-pill">
+                                            <ClockCircleOutlined /> Pending
+                                        </span>
+                                    </div>
+                                    <div className="mc-transfer__meta">{meta(transfer.toAccountName, transfer)}</div>
+                                    {transfer.note && <div className="mc-transfer__note">{transfer.note}</div>}
+                                </div>
+                                <div className="mc-transfer__actions">
                                     <Popconfirm
-                                        key="cancel"
                                         title="Cancel this handover?"
                                         okText="Cancel it"
                                         okButtonProps={{ danger: true }}
                                         onConfirm={() => onCancel(transfer)}
                                     >
-                                        <Button size="small" loading={isCancelling}>
-                                            Cancel
-                                        </Button>
-                                    </Popconfirm>,
-                                ]}
-                            >
-                                <List.Item.Meta
-                                    avatar={<ArrowUpOutlined style={{ color: club.gold }} />}
-                                    title={
-                                        <Space>
-                                            <span className="brfc-amount brfc-amount--neg">
-                                                {fmtMoney(transfer.amount)}
-                                            </span>
-                                            <Text type="secondary">to</Text>
-                                            <Text>
-                                                {partyLabel(transfer.toHolderName, transfer.toAccountName)}
-                                            </Text>
-                                            <Tag icon={<ClockCircleOutlined />} color="gold">
-                                                Pending
-                                            </Tag>
-                                        </Space>
-                                    }
-                                    description={subtitle(transfer)}
-                                />
-                            </List.Item>
-                        )}
-                    />
-                </>
+                                        <button type="button" className="mc-btn mc-btn--ghost" disabled={busy}>
+                                            {isCancelling ? <LoadingOutlined /> : <CloseOutlined />} Cancel
+                                        </button>
+                                    </Popconfirm>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
             )}
-        </>
+        </div>
     );
 }
 
