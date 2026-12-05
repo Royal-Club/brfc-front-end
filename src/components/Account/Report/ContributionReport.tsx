@@ -1,41 +1,28 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import {
-    Button,
-    Card,
-    Col,
-    DatePicker,
-    Dropdown,
-    Input,
-    Row,
-    Segmented,
-    Space,
-    Table,
-    Tag,
-    theme,
-    Tooltip,
-    Typography,
-    message,
-} from "antd";
-import type { ColumnsType } from "antd/es/table";
+import { Avatar, Button, DatePicker, Dropdown, Input, Spin, Tooltip, Typography, message } from "antd";
 import type { MenuProps } from "antd";
 import {
     DownloadOutlined,
     FileImageOutlined,
     FilePdfOutlined,
+    InboxOutlined,
     ReloadOutlined,
     SearchOutlined,
 } from "@ant-design/icons";
 import dayjs, { Dayjs } from "dayjs";
 import { useGetContributionReportQuery } from "../../../state/features/account/contributionReportSlice";
+import { useGetPlayersQuery } from "../../../state/features/player/playerSlice";
 import { ContributionReportRow } from "../../../interfaces/IContributionReport";
 import { fmtMoney } from "../../../utils/acFormat";
+import { toAbsolutePlayerPhotoUrl } from "../../../utils/playerPhotoUtils";
 import { exportNodeToPng, exportTableToPdf, loadImageAsDataUrl, PdfCell } from "../../../utils/reportExport";
+import useIsMobile from "../../../hooks/useIsMobile";
+import { initialsOf } from "../../Tournaments/squadUtils";
 import ContributionReportSheet from "./ContributionReportSheet";
-import { club, kicker, scoreNum } from "../../../theme/clubTheme";
 import clubLogo from "../../../assets/logo.png";
-import type { CSSProperties } from "react";
 import "../../../theme/clubTable.css";
+import "./MonthlyReports.css";
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
@@ -52,12 +39,49 @@ const STATUS_LABEL: Record<PaymentStatus, string> = {
     onHold: "On hold",
 };
 
+/**
+ * What each status means on screen. One month has no "partial", and a player with nothing for it
+ * is simply due; across a range the same states read as how much of it they paid.
+ */
+const SCREEN_LABEL: Record<"single" | "range", Record<PaymentStatus, string>> = {
+    single: { paid: "Paid", partial: "Partial", unpaid: "Due", onHold: "On hold" },
+    range: { paid: "Fully paid", partial: "Partial", unpaid: "Never paid", onHold: "On hold" },
+};
+
 const STATUS_TONE: Record<PaymentStatus, string> = {
     paid: "active",
     partial: "gold",
     unpaid: "inactive",
     onHold: "neutral",
 };
+
+/** The order statuses are listed in: the ones to chase first. */
+const STATUS_ORDER: PaymentStatus[] = ["unpaid", "partial", "paid", "onHold"];
+
+type SortKey = "name" | "due" | "paid";
+
+const SORT_LABEL: Record<SortKey, string> = {
+    name: "Name",
+    due: "Most due",
+    paid: "Top paid",
+};
+
+/** A figure for a grid cell: no currency sign and no ".00", which a column of dues does not need. */
+const compact = (value: number): string => value.toLocaleString("en-US", { maximumFractionDigits: 2 });
+
+/** Taka sign in front of a figure, a step quieter than the figure itself. */
+const Money = ({ value }: { value: number }) => (
+    <>
+        <span className="mr-cur">৳</span>
+        {fmtMoney(value)}
+    </>
+);
+
+const PersonAvatar = ({ name, photo, size }: { name: string; photo?: string; size: number }) => (
+    <Avatar className="mr-avatar" size={size} src={photo} alt="" aria-hidden>
+        {initialsOf(name)}
+    </Avatar>
+);
 
 /**
  * Months that have not happened yet cannot be paid for, and would report the whole club as
@@ -86,9 +110,7 @@ interface TableRow extends ContributionReportRow {
 }
 
 function ContributionReport() {
-    // The app toggles between antd's light and dark algorithms, so the report is built from theme
-    // tokens rather than fixed club colours — only the gold accent is constant across both.
-    const { token } = theme.useToken();
+    const isMobile = useIsMobile(768);
 
     // Default to the current month — the everyday question is "who has not paid this month?".
     // Wider views are one click away in the range picker presets.
@@ -96,6 +118,7 @@ function ContributionReport() {
     const [activeOnly, setActiveOnly] = useState(true);
     const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
     const [search, setSearch] = useState("");
+    const [sortKey, setSortKey] = useState<SortKey>("name");
     const [isExporting, setIsExporting] = useState(false);
     const [generatedAt, setGeneratedAt] = useState(() => dayjs().format("D MMM YYYY, h:mm A"));
 
@@ -133,13 +156,30 @@ function ContributionReport() {
         [spansYears]
     );
 
+    const isSingleMonth = months.length === 1;
+    const labels = SCREEN_LABEL[isSingleMonth ? "single" : "range"];
+
+    // One month cannot be part paid, so a "Partial" filter carried over from a range would show
+    // nobody. It falls back to everyone until a range is picked again.
+    const activeStatus: StatusFilter = isSingleMonth && statusFilter === "partial" ? "all" : statusFilter;
+
+    /** Every player the report returned, before the status filter and the search. */
+    const allRows: TableRow[] = useMemo(
+        () =>
+            (report?.rows ?? []).map((row) => ({
+                ...row,
+                key: row.playerId,
+                status: rowStatus(row, months.length),
+            })),
+        [report, months]
+    );
+
     const rows: TableRow[] = useMemo(() => {
         const term = search.trim().toLowerCase();
-        return (report?.rows ?? [])
-            .map((row) => ({ ...row, key: row.playerId, status: rowStatus(row, months.length) }))
-            .filter((row) => statusFilter === "all" || row.status === statusFilter)
+        return allRows
+            .filter((row) => activeStatus === "all" || row.status === activeStatus)
             .filter((row) => !term || row.playerName.toLowerCase().includes(term));
-    }, [report, months, statusFilter, search]);
+    }, [allRows, activeStatus, search]);
 
     const monthlyTotals = useMemo(
         () => months.map((month) => rows.reduce((sum, row) => sum + (row.monthlyAmounts[month] ?? 0), 0)),
@@ -147,8 +187,6 @@ function ContributionReport() {
     );
     const grandTotal = useMemo(() => rows.reduce((sum, row) => sum + row.totalPaid, 0), [rows]);
     const paidMonthTotal = useMemo(() => rows.reduce((sum, row) => sum + row.paidMonthCount, 0), [rows]);
-
-    const isSingleMonth = months.length === 1;
 
     // "September 2026" for one month, "Jan 2026 — Sep 2026" across a range.
     const period = useMemo(() => {
@@ -160,12 +198,11 @@ function ContributionReport() {
 
     const filterLine = [
         activeOnly ? "Active players" : "All players",
-        statusFilter === "all" ? null : STATUS_LABEL[statusFilter],
+        activeStatus === "all" ? null : STATUS_LABEL[activeStatus],
         search.trim() ? `Search: "${search.trim()}"` : null,
     ]
         .filter(Boolean)
         .join("  ·  ");
-    const subtitle = [period, filterLine].filter(Boolean).join("  •  ");
 
     const filename = isSingleMonth
         ? `contribution-report-${months[0]}`
@@ -363,147 +400,133 @@ function ContributionReport() {
         },
     };
 
-    const columns: ColumnsType<TableRow> = [
-        {
-            title: "Player",
-            dataIndex: "playerName",
-            key: "playerName",
-            fixed: "left",
-            width: 190,
-            sorter: (a, b) => a.playerName.localeCompare(b.playerName),
-            render: (name: string, row) => (
-                <Space size={6}>
-                    <b>{name}</b>
-                    {!row.active && <Tag style={{ margin: 0, fontSize: 10 }}>inactive</Tag>}
-                </Space>
-            ),
-        },
-        ...months.map((month) => ({
-            title: monthLabel(month),
-            dataIndex: month,
-            key: month,
-            align: "center" as const,
-            width: 78,
-            sorter: (a: TableRow, b: TableRow) =>
-                (a.monthlyAmounts[month] ?? 0) - (b.monthlyAmounts[month] ?? 0),
-            render: (_: unknown, row: TableRow) => {
-                const amount = row.monthlyAmounts[month];
-                if (amount !== undefined) {
-                    return <span className="brfc-amount" style={scoreNum}>{fmtMoney(amount)}</span>;
-                }
-                if (row.onHoldMonths.includes(month)) {
-                    return (
-                        <span className="brfc-amount brfc-amount--muted" style={{ fontSize: 11 }}>
-                            On hold
-                        </span>
-                    );
-                }
-                return (
-                    <span className="brfc-amount brfc-amount--neg" style={{ fontWeight: 700 }}>
-                        Due
-                    </span>
-                );
-            },
-        })),
-        {
-            title: "Paid",
-            dataIndex: "paidMonthCount",
-            key: "paidMonthCount",
-            align: "center",
-            width: 88,
-            fixed: "right",
-            sorter: (a, b) => a.paidMonthCount - b.paidMonthCount,
-            render: (paid: number, row) => {
-                const owed = months.length - row.onHoldMonthCount;
-                const tooltip = [
-                    row.unpaidMonths.length ? `Due: ${row.unpaidMonths.map(monthLabel).join(", ")}` : null,
-                    row.onHoldMonths.length ? `On hold: ${row.onHoldMonths.map(monthLabel).join(", ")}` : null,
-                ].filter(Boolean);
+    // Players' photos, for the faces in the roster and the grid.
+    const { data: playersData } = useGetPlayersQuery();
+    const photoById = useMemo(() => {
+        const map: Record<number, string> = {};
+        playersData?.content?.forEach((player) => {
+            const src = toAbsolutePlayerPhotoUrl(player.photoUrl);
+            if (src) map[player.id] = src;
+        });
+        return map;
+    }, [playersData]);
 
-                return (
-                    <Tooltip
-                        title={tooltip.length ? tooltip.join(" — ") : "Paid every month in range"}
-                    >
-                        <span className={`brfc-status brfc-status--${STATUS_TONE[row.status]}`}>
-                            <span className="brfc-status__dot" />
-                            {/* Out of the months they actually owed — excused months are not dues. */}
-                            {paid}/{owed}
-                        </span>
-                    </Tooltip>
-                );
-            },
-        },
-        {
-            title: "Total",
-            dataIndex: "totalPaid",
-            key: "totalPaid",
-            align: "right",
-            width: 110,
-            fixed: "right",
-            sorter: (a, b) => a.totalPaid - b.totalPaid,
-            render: (total: number) => <span className="brfc-amount">{fmtMoney(total)}</span>,
-        },
-    ];
+    // The summary and the chip counts describe everyone the report covers. The status chips and the
+    // search only narrow the list below, so looking someone up never changes the club's figures.
+    const counts = useMemo(() => {
+        const tally: Record<PaymentStatus, number> = { paid: 0, partial: 0, unpaid: 0, onHold: 0 };
+        allRows.forEach((row) => {
+            tally[row.status] += 1;
+        });
+        return tally;
+    }, [allRows]);
 
-    // Counted from the filtered rows, not the server's whole-club summary: the tiles and the table
-    // are exported as one image, so they have to agree with each other.
-    const tiles = [
-        { label: "Players", value: rows.length, tone: token.colorText },
-        {
-            label: "Fully paid",
-            value: rows.filter((row) => row.status === "paid").length,
-            tone: token.colorSuccess,
-        },
-        {
-            label: "Partial",
-            value: rows.filter((row) => row.status === "partial").length,
-            tone: token.colorWarning,
-        },
-        {
-            label: "Never paid",
-            value: neverPaidCount,
-            tone: token.colorError,
-        },
-        {
-            label: "On hold",
-            value: onHoldPlayerCount,
-            tone: token.colorTextTertiary,
-        },
-        {
-            label: "Unpaid months",
-            value: rows.reduce((sum, row) => sum + row.unpaidMonthCount, 0),
-            tone: token.colorError,
-        },
-        { label: "Collected", value: fmtMoney(grandTotal), tone: club.gold },
-    ];
+    const overall = useMemo(() => {
+        const collected = allRows.reduce((sum, row) => sum + row.totalPaid, 0);
+        const paidMonths = allRows.reduce((sum, row) => sum + row.paidMonthCount, 0);
+        const unpaidMonths = allRows.reduce((sum, row) => sum + row.unpaidMonthCount, 0);
+        const owedMonths = paidMonths + unpaidMonths;
+        return {
+            collected,
+            paidMonths,
+            unpaidMonths,
+            owedMonths,
+            rate: owedMonths ? Math.round((paidMonths / owedMonths) * 100) : null,
+            // Excused players owe nothing, so they are left out of "of how many".
+            owingPlayers: allRows.length - counts.onHold,
+            chasePlayers: counts.unpaid + counts.partial,
+        };
+    }, [allRows, counts]);
 
-    const fieldLabel: CSSProperties = {
-        ...kicker,
-        color: token.colorTextSecondary,
-        display: "block",
-        marginBottom: 6,
-    };
+    const sortedRows = useMemo(() => {
+        const list = [...rows];
+        if (sortKey === "due") {
+            list.sort((a, b) => b.unpaidMonthCount - a.unpaidMonthCount || a.playerName.localeCompare(b.playerName));
+        } else if (sortKey === "paid") {
+            list.sort((a, b) => b.totalPaid - a.totalPaid || a.playerName.localeCompare(b.playerName));
+        } else {
+            list.sort((a, b) => a.playerName.localeCompare(b.playerName));
+        }
+        return list;
+    }, [rows, sortKey]);
 
-    if (isError) {
-        return (
-            <div className="brfc-page" style={{ padding: "24px 0" }}>
-                <Text type="danger">Failed to load the contribution report.</Text>{" "}
-                <Button type="link" onClick={() => refetch()}>
-                    Retry
-                </Button>
-            </div>
-        );
-    }
+    // The month grid opens on the latest months, which are the ones still being collected. The
+    // older ones are a swipe to the left.
+    const matrixRef = useRef<HTMLDivElement>(null);
+    const hasGrid = !isSingleMonth && rows.length > 0;
+    useEffect(() => {
+        const matrix = matrixRef.current;
+        if (hasGrid && matrix) matrix.scrollLeft = matrix.scrollWidth;
+    }, [hasGrid, months]);
 
-    return (
-        <div className="brfc-page" style={{ padding: "4px 0" }}>
-            {messageContext}
+    const statusOptions = STATUS_ORDER.filter((status) => !(isSingleMonth && status === "partial"));
+    const owedOf = (row: TableRow) => months.length - row.onHoldMonthCount;
+    const longMonth = (month: string) => dayjs(`${month}-01`).format("MMMM YYYY");
 
-            <div className="brfc-page-header" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}>
-                <Title level={2} style={{ margin: 0, lineHeight: 1.1 }}>
-                    Monthly Contribution Report
-                </Title>
-                <Space>
+    const stats = isSingleMonth
+        ? [
+              { label: "Collected", value: <Money value={overall.collected} />, tone: "mr-gold", hint: period },
+              {
+                  label: "Paid",
+                  value: counts.paid,
+                  tone: "mr-pos",
+                  hint: `of ${overall.owingPlayers} ${overall.owingPlayers === 1 ? "player" : "players"}`,
+              },
+              {
+                  label: "Still due",
+                  value: counts.unpaid,
+                  tone: counts.unpaid ? "mr-neg" : "mr-pos",
+                  hint: counts.unpaid === 1 ? "player" : "players",
+              },
+              {
+                  label: "Collection rate",
+                  value: overall.rate === null ? "—" : `${overall.rate}%`,
+                  tone: "",
+                  hint: counts.onHold ? `${counts.onHold} on hold, not counted` : "of players who owe",
+              },
+          ]
+        : [
+              {
+                  label: "Collected",
+                  value: <Money value={overall.collected} />,
+                  tone: "mr-gold",
+                  hint: `over ${months.length} months`,
+              },
+              {
+                  label: "Paid every month",
+                  value: counts.paid,
+                  tone: "mr-pos",
+                  hint: `of ${overall.owingPlayers} ${overall.owingPlayers === 1 ? "player" : "players"}`,
+              },
+              {
+                  label: "Unpaid months",
+                  value: overall.unpaidMonths,
+                  tone: overall.unpaidMonths ? "mr-neg" : "mr-pos",
+                  hint: `across ${overall.chasePlayers} ${overall.chasePlayers === 1 ? "player" : "players"}`,
+              },
+              {
+                  label: "Collection rate",
+                  value: overall.rate === null ? "—" : `${overall.rate}%`,
+                  tone: "",
+                  hint: `${overall.paidMonths} of ${overall.owedMonths} months paid`,
+              },
+          ];
+
+    const isFiltered = activeStatus !== "all" || Boolean(search.trim());
+    const shownLine = isFiltered
+        ? `${rows.length} of ${allRows.length} players`
+        : `${allRows.length} ${allRows.length === 1 ? "player" : "players"}`;
+
+    const header = (
+        <>
+            <div className="brfc-page-header mr-header">
+                <div>
+                    <Title level={2} style={{ margin: 0, lineHeight: 1.1, fontSize: isMobile ? 22 : undefined }}>
+                        Monthly Contribution Report
+                    </Title>
+                    <Text type="secondary">Who has paid their monthly contribution, month by month.</Text>
+                </div>
+                <div className="mr-actions">
                     <Button icon={<ReloadOutlined />} onClick={() => refetch()} loading={isFetching}>
                         Refresh
                     </Button>
@@ -512,92 +535,231 @@ function ContributionReport() {
                             Download
                         </Button>
                     </Dropdown>
-                </Space>
+                </div>
             </div>
-
             <div className="brfc-gold-divider" />
+        </>
+    );
 
-            {/* Filters */}
-            <Card
-                size="small"
-                style={{ marginBottom: 16, border: `1px solid ${club.panelBorder}`, borderRadius: 12 }}
-            >
-                <Row gutter={[12, 12]} align="middle">
-                    <Col xs={24} md={10} lg={8}>
-                        <Text style={fieldLabel}>
-                            Month range
-                        </Text>
-                        <RangePicker
-                            picker="month"
-                            value={range}
-                            onChange={handleRangeChange}
-                            disabledDate={isFutureMonth}
-                            allowClear={false}
-                            style={{ width: "100%" }}
-                            presets={[
-                                { label: "This month", value: [dayjs(), dayjs()] },
-                                { label: "Last month", value: [dayjs().subtract(1, "month"), dayjs().subtract(1, "month")] },
-                                { label: "This year", value: [dayjs().startOf("year"), dayjs()] },
-                                { label: "Last 6 months", value: [dayjs().subtract(5, "month"), dayjs()] },
-                                { label: "Last 12 months", value: [dayjs().subtract(11, "month"), dayjs()] },
-                                {
-                                    label: "Last year",
-                                    value: [
-                                        dayjs().subtract(1, "year").startOf("year"),
-                                        dayjs().subtract(1, "year").endOf("year"),
-                                    ],
-                                },
-                            ]}
-                        />
-                    </Col>
+    if (isError) {
+        return (
+            <div className="brfc-page" style={{ padding: isMobile ? "12px 0" : "4px 0" }}>
+                {header}
+                <section className="mr-panel">
+                    <div className="mr-empty">
+                        <span className="mr-empty__icon">
+                            <InboxOutlined />
+                        </span>
+                        Failed to load the contribution report.
+                        <Button onClick={() => refetch()}>Retry</Button>
+                    </div>
+                </section>
+            </div>
+        );
+    }
 
-                    <Col xs={24} sm={12} md={7} lg={5}>
-                        <Text style={fieldLabel}>
-                            Players
-                        </Text>
-                        <Segmented
-                            block
-                            value={activeOnly ? "active" : "all"}
-                            onChange={(value) => setActiveOnly(value === "active")}
-                            options={[
-                                { label: "Active", value: "active" },
-                                { label: "All", value: "all" },
-                            ]}
-                        />
-                    </Col>
+    const emptyState = (
+        <div className="mr-empty">
+            <span className="mr-empty__icon">
+                <InboxOutlined />
+            </span>
+            {isFetching ? "Loading the report…" : "No players match these filters"}
+        </div>
+    );
 
-                    <Col xs={24} sm={12} md={7} lg={6}>
-                        <Text style={fieldLabel}>
-                            Status
-                        </Text>
-                        <Segmented
-                            block
-                            value={statusFilter}
-                            onChange={(value) => setStatusFilter(value as StatusFilter)}
-                            options={[
-                                { label: "All", value: "all" },
-                                { label: "Paid", value: "paid" },
-                                { label: "Partial", value: "partial" },
-                                { label: "Unpaid", value: "unpaid" },
-                                { label: "On hold", value: "onHold" },
-                            ]}
-                        />
-                    </Col>
+    /** One month: everyone as a card, grouped by where they stand, the ones to chase first. */
+    const renderRoster = () => {
+        const groups = STATUS_ORDER.map((status) => ({
+            status,
+            people: [...rows]
+                .filter((row) => row.status === status)
+                .sort((a, b) => a.playerName.localeCompare(b.playerName)),
+        })).filter((group) => group.people.length);
 
-                    <Col xs={24} lg={5}>
-                        <Text style={fieldLabel}>
-                            Find a player
-                        </Text>
-                        <Input
-                            allowClear
-                            placeholder="Player name"
-                            prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                        />
-                    </Col>
-                </Row>
-            </Card>
+        const groupTitle: Record<PaymentStatus, string> = {
+            unpaid: "Still due",
+            partial: "Partial",
+            paid: "Paid",
+            onHold: "On hold",
+        };
+
+        return groups.map(({ status, people }) => {
+            const amount = people.reduce((sum, row) => sum + row.totalPaid, 0);
+            return (
+                <div key={status} className={`mr-group mr-group--${status}`}>
+                    <div className="mr-group__head">
+                        <span className="mr-group__title">
+                            <i className={`mr-dot mr-dot--${status}`} />
+                            {groupTitle[status]}
+                        </span>
+                        <span className="mr-group__meta">
+                            {people.length} {people.length === 1 ? "player" : "players"}
+                            {amount > 0 && (
+                                <>
+                                    {" · "}
+                                    <Money value={amount} />
+                                </>
+                            )}
+                        </span>
+                    </div>
+                    <ul className="mr-roster">
+                        {people.map((row) => {
+                            const paid = row.monthlyAmounts[months[0]];
+                            return (
+                                <li key={row.key} className={`mr-person mr-person--${row.status}`}>
+                                    <PersonAvatar name={row.playerName} photo={photoById[row.playerId]} size={34} />
+                                    <div className="mr-person__who">
+                                        <span className="mr-person__name" title={row.playerName}>
+                                            {row.playerName}
+                                        </span>
+                                        {!row.active && <span className="mr-tag">Inactive</span>}
+                                    </div>
+                                    <div className="mr-person__end">
+                                        {paid !== undefined ? (
+                                            <span className="mr-pos">
+                                                <Money value={paid} />
+                                            </span>
+                                        ) : (
+                                            <span className={`brfc-status brfc-status--${STATUS_TONE[row.status]}`}>
+                                                <i className="brfc-status__dot" />
+                                                {labels[row.status]}
+                                            </span>
+                                        )}
+                                    </div>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </div>
+            );
+        });
+    };
+
+    /** A range: one row per player, one column per month. */
+    const renderGrid = () => {
+        const owedTotal = rows.reduce((sum, row) => sum + owedOf(row), 0);
+        return (
+            <div className="mr-matrix" ref={matrixRef}>
+                <table className="mr-grid">
+                    <thead>
+                        <tr>
+                            <th scope="col" className="mr-grid__name">
+                                Player
+                            </th>
+                            {months.map((month) => (
+                                <th key={month} scope="col">
+                                    {monthLabel(month)}
+                                </th>
+                            ))}
+                            <th scope="col" className="mr-grid__wide mr-grid__paid">
+                                Paid
+                            </th>
+                            <th scope="col" className="mr-grid__wide mr-grid__end mr-grid__num">
+                                Total
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {sortedRows.map((row) => {
+                            const onHold = new Set(row.onHoldMonths);
+                            const tooltip = [
+                                row.unpaidMonths.length ? `Due: ${row.unpaidMonths.map(monthLabel).join(", ")}` : null,
+                                row.onHoldMonths.length ? `On hold: ${row.onHoldMonths.map(monthLabel).join(", ")}` : null,
+                            ].filter(Boolean);
+                            return (
+                                <tr key={row.key}>
+                                    <th scope="row" className="mr-grid__name">
+                                        <div className="mr-grid__who">
+                                            <PersonAvatar name={row.playerName} photo={photoById[row.playerId]} size={26} />
+                                            <div className="mr-grid__text">
+                                                <span className="mr-grid__line">
+                                                    <span className="mr-grid__label" title={row.playerName}>
+                                                        {row.playerName}
+                                                    </span>
+                                                    {!row.active && <span className="mr-tag">Inactive</span>}
+                                                </span>
+                                                <span className="mr-grid__meta">
+                                                    {owedOf(row) === 0 ? (
+                                                        "On hold all period"
+                                                    ) : (
+                                                        <>
+                                                            {row.paidMonthCount}/{owedOf(row)} paid ·{" "}
+                                                            <Money value={row.totalPaid} />
+                                                        </>
+                                                    )}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </th>
+                                    {months.map((month) => {
+                                        const amount = row.monthlyAmounts[month];
+                                        const state: PaymentStatus =
+                                            amount !== undefined ? "paid" : onHold.has(month) ? "onHold" : "unpaid";
+                                        const text =
+                                            state === "paid" ? compact(amount) : state === "onHold" ? "Hold" : "Due";
+                                        const spoken =
+                                            state === "paid"
+                                                ? `paid ৳${fmtMoney(amount)}`
+                                                : state === "onHold"
+                                                  ? "on hold"
+                                                  : "due";
+                                        return (
+                                            <td key={month}>
+                                                <span
+                                                    className={`mr-cell mr-cell--${state}`}
+                                                    title={`${row.playerName}, ${longMonth(month)}: ${spoken}`}
+                                                >
+                                                    {text}
+                                                </span>
+                                            </td>
+                                        );
+                                    })}
+                                    <td className="mr-grid__wide mr-grid__paid">
+                                        <Tooltip title={tooltip.length ? tooltip.join(" — ") : "Paid every month in range"}>
+                                            <span className={`brfc-status brfc-status--${STATUS_TONE[row.status]}`}>
+                                                <span className="brfc-status__dot" />
+                                                {/* Out of the months they actually owed — excused months are not dues. */}
+                                                {owedOf(row) === 0 ? "Hold" : `${row.paidMonthCount}/${owedOf(row)}`}
+                                            </span>
+                                        </Tooltip>
+                                    </td>
+                                    <td className="mr-grid__wide mr-grid__end mr-grid__num mr-grid__total">
+                                        <Money value={row.totalPaid} />
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row" className="mr-grid__name">
+                                <div className="mr-grid__text">
+                                    <span>Total ({rows.length})</span>
+                                    <span className="mr-grid__meta">
+                                        <Money value={grandTotal} />
+                                    </span>
+                                </div>
+                            </th>
+                            {monthlyTotals.map((total, index) => (
+                                <td key={months[index]}>{total > 0 ? compact(total) : "—"}</td>
+                            ))}
+                            <td className="mr-grid__wide mr-grid__paid">
+                                {paidMonthTotal}/{owedTotal}
+                            </td>
+                            <td className="mr-grid__wide mr-grid__end mr-grid__num">
+                                <Money value={grandTotal} />
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        );
+    };
+
+    return (
+        <div className="brfc-page" style={{ padding: isMobile ? "12px 0" : "4px 0" }}>
+            {messageContext}
+            {header}
 
             {/* The document that gets downloaded. Rendered off-screen at a fixed width so the PNG is
                 the same sheet whatever the reader's window size or theme, and never a screenshot of
@@ -619,78 +781,194 @@ function ContributionReport() {
                 />
             </div>
 
-            <div
-                style={{
-                    background: token.colorBgContainer,
-                    border: `1px solid ${token.colorBorderSecondary}`,
-                    borderRadius: 12,
-                    padding: 16,
-                }}
-            >
-                <div style={{ marginBottom: 12 }}>
-                    <Text style={{ ...kicker, color: club.gold }}>Monthly Contribution Report</Text>
-                    <div style={{ color: token.colorTextSecondary, fontSize: 12, marginTop: 2 }}>{subtitle}</div>
+            {/* Filters */}
+            <section className="mr-panel mr-filters">
+                <div className="mr-filters__row">
+                    <div className="mr-field">
+                        <span className="mr-label">Month range</span>
+                        <RangePicker
+                            picker="month"
+                            value={range}
+                            onChange={handleRangeChange}
+                            disabledDate={isFutureMonth}
+                            allowClear={false}
+                            inputReadOnly={isMobile}
+                            classNames={{ popup: { root: "brfc-range-popup" } }}
+                            presets={[
+                                { label: "This month", value: [dayjs(), dayjs()] },
+                                { label: "Last month", value: [dayjs().subtract(1, "month"), dayjs().subtract(1, "month")] },
+                                { label: "This year", value: [dayjs().startOf("year"), dayjs()] },
+                                { label: "Last 6 months", value: [dayjs().subtract(5, "month"), dayjs()] },
+                                { label: "Last 12 months", value: [dayjs().subtract(11, "month"), dayjs()] },
+                                {
+                                    label: "Last year",
+                                    value: [
+                                        dayjs().subtract(1, "year").startOf("year"),
+                                        dayjs().subtract(1, "year").endOf("year"),
+                                    ],
+                                },
+                            ]}
+                        />
+                    </div>
+                    <div className="mr-field">
+                        <span className="mr-label">Find a player</span>
+                        <Input
+                            allowClear
+                            placeholder="Player name"
+                            prefix={<SearchOutlined style={{ opacity: 0.5 }} />}
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                        />
+                    </div>
                 </div>
-
-                <Row gutter={[10, 10]} style={{ marginBottom: 14 }}>
-                    {tiles.map((tile) => (
-                        <Col xs={12} sm={8} lg={4} key={tile.label}>
-                            <div
-                                style={{
-                                    background: token.colorFillQuaternary,
-                                    border: `1px solid ${token.colorBorderSecondary}`,
-                                    borderRadius: 10,
-                                    padding: "10px 12px",
-                                }}
+                <div className="mr-filters__row mr-filters__row--chips">
+                    <div className="mr-field">
+                        <span className="mr-label">Players</span>
+                        <div className="mr-chips" role="group" aria-label="Players">
+                            <button
+                                type="button"
+                                className="mr-chip"
+                                aria-pressed={activeOnly}
+                                onClick={() => setActiveOnly(true)}
                             >
-                                <div style={{ ...kicker, color: token.colorTextSecondary, fontSize: 10 }}>
-                                    {tile.label}
-                                </div>
-                                <div style={{ ...scoreNum, color: tile.tone, fontSize: 20, fontWeight: 800, lineHeight: 1.3 }}>
-                                    {tile.value}
-                                </div>
-                            </div>
-                        </Col>
-                    ))}
-                </Row>
+                                Active
+                            </button>
+                            <button
+                                type="button"
+                                className="mr-chip"
+                                aria-pressed={!activeOnly}
+                                onClick={() => setActiveOnly(false)}
+                            >
+                                All players
+                            </button>
+                        </div>
+                    </div>
+                    <div className="mr-field">
+                        <span className="mr-label">Status</span>
+                        <div className="mr-chips" role="group" aria-label="Payment status">
+                            <button
+                                type="button"
+                                className="mr-chip mr-chip--solid"
+                                aria-pressed={activeStatus === "all"}
+                                onClick={() => setStatusFilter("all")}
+                            >
+                                Everyone
+                                <span className="mr-chip__count">{allRows.length}</span>
+                            </button>
+                            {statusOptions.map((status) => (
+                                <button
+                                    key={status}
+                                    type="button"
+                                    className="mr-chip"
+                                    aria-pressed={activeStatus === status}
+                                    onClick={() => setStatusFilter(status)}
+                                >
+                                    <i className={`mr-dot mr-dot--${status}`} />
+                                    {labels[status]}
+                                    <span className="mr-chip__count">{counts[status]}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </section>
 
-                <Table
-                    size="small"
-                    bordered
-                    rowKey="key"
-                    className="brfc-club-table"
-                    loading={isFetching}
-                    columns={columns}
-                    dataSource={rows}
-                    pagination={false}
-                    scroll={{ x: "max-content" }}
-                    style={{ borderRadius: 10, overflow: "hidden" }}
-                    summary={() => (
-                        <Table.Summary fixed>
-                            <Table.Summary.Row className="brfc-total-row">
-                                <Table.Summary.Cell index={0}>
-                                    <b>Total ({rows.length})</b>
-                                </Table.Summary.Cell>
-                                {monthlyTotals.map((total, index) => (
-                                    <Table.Summary.Cell key={months[index]} index={index + 1} align="right">
-                                        <span className="brfc-amount" style={scoreNum}>
-                                            {total > 0 ? fmtMoney(total) : "—"}
-                                        </span>
-                                    </Table.Summary.Cell>
+            {/* Where the club stands for the period */}
+            <section className="mr-panel">
+                <div className="mr-stats">
+                    {stats.map((stat) => (
+                        <div key={stat.label} className="mr-stat">
+                            <div className="mr-stat__label">{stat.label}</div>
+                            <div className={`mr-stat__value ${stat.tone}`}>{stat.value}</div>
+                            <div className="mr-stat__hint">{stat.hint}</div>
+                        </div>
+                    ))}
+                </div>
+                {allRows.length > 0 && (
+                    <div className="mr-meter">
+                        <div className="mr-meter__top">
+                            <span>
+                                {isSingleMonth ? "This month's players" : "Players over the period"}
+                            </span>
+                            <span>
+                                <b>{allRows.length}</b> {activeOnly ? "active" : "in all"}
+                            </span>
+                        </div>
+                        <div className="mr-meter__bar" role="img" aria-label={statusOptions.map((status) => `${counts[status]} ${labels[status]}`).join(", ")}>
+                            {statusOptions.map((status) =>
+                                counts[status] ? (
+                                    <span
+                                        key={status}
+                                        className={`mr-meter__seg mr-meter__seg--${status}`}
+                                        style={{ width: `${(counts[status] / allRows.length) * 100}%` }}
+                                    />
+                                ) : null
+                            )}
+                        </div>
+                        <div className="mr-meter__legend">
+                            {statusOptions
+                                .filter((status) => counts[status] || status === "paid" || status === "unpaid")
+                                .map((status) => (
+                                    <span key={status} className="mr-meter__key">
+                                        <i className={`mr-dot mr-dot--${status}`} />
+                                        {labels[status]} <b>{counts[status]}</b>
+                                    </span>
                                 ))}
-                                <Table.Summary.Cell index={months.length + 1} align="center">
-                                    <b>
-                                        {paidMonthTotal}/{rows.length * months.length}
-                                    </b>
-                                </Table.Summary.Cell>
-                                <Table.Summary.Cell index={months.length + 2} align="right">
-                                    <span className="brfc-amount">{fmtMoney(grandTotal)}</span>
-                                </Table.Summary.Cell>
-                            </Table.Summary.Row>
-                        </Table.Summary>
+                        </div>
+                    </div>
+                )}
+            </section>
+
+            {/* The players */}
+            <section className="mr-panel">
+                <header className="mr-section__head">
+                    <div>
+                        <div className="mr-kicker">{isSingleMonth ? period : "Month by month"}</div>
+                        <div className="mr-sub">
+                            {isSingleMonth ? shownLine : `${period} · ${shownLine}`}
+                        </div>
+                    </div>
+                    {!isSingleMonth && rows.length > 1 && (
+                        <div className="mr-chips" role="group" aria-label="Sort players">
+                            {(Object.keys(SORT_LABEL) as SortKey[]).map((key) => (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    className="mr-chip mr-chip--sm"
+                                    aria-pressed={sortKey === key}
+                                    onClick={() => setSortKey(key)}
+                                >
+                                    {SORT_LABEL[key]}
+                                </button>
+                            ))}
+                        </div>
                     )}
-                />
-            </div>
+                </header>
+
+                <Spin spinning={isFetching}>
+                    {!rows.length ? emptyState : isSingleMonth ? renderRoster() : renderGrid()}
+                </Spin>
+
+                {rows.length > 0 && (
+                    <div className="mr-note">
+                        {!isSingleMonth && (
+                            <span className="mr-legend" style={{ marginBottom: 8 }}>
+                                <span className="mr-legend__key">
+                                    <i className="mr-legend__swatch mr-cell mr-cell--paid" /> Paid
+                                </span>
+                                <span className="mr-legend__key">
+                                    <i className="mr-legend__swatch mr-cell mr-cell--unpaid" /> Due
+                                </span>
+                                <span className="mr-legend__key">
+                                    <i className="mr-legend__swatch mr-cell mr-cell--onHold" /> On hold
+                                </span>
+                            </span>
+                        )}
+                        "Due" means no contribution was recorded for that month. "On hold" means the player
+                        was excused and owes nothing for it.
+                    </div>
+                )}
+            </section>
         </div>
     );
 }

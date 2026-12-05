@@ -1,26 +1,12 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import {
-    Button,
-    Card,
-    Col,
-    DatePicker,
-    Dropdown,
-    Input,
-    Row,
-    Space,
-    Table,
-    theme,
-    Tooltip,
-    Typography,
-    message,
-} from "antd";
-import type { ColumnsType } from "antd/es/table";
+import { Button, DatePicker, Dropdown, Input, Spin, Typography, message } from "antd";
 import type { MenuProps } from "antd";
 import {
     DownloadOutlined,
     FileImageOutlined,
     FilePdfOutlined,
+    InboxOutlined,
     ReloadOutlined,
     SearchOutlined,
 } from "@ant-design/icons";
@@ -29,11 +15,11 @@ import { useGetBillPaymentReportQuery } from "../../../state/features/account/bi
 import { BillPaymentReportRow } from "../../../interfaces/IBillPaymentReport";
 import { fmtMoney } from "../../../utils/acFormat";
 import { exportNodeToPng, exportTableToPdf, loadImageAsDataUrl, PdfCell } from "../../../utils/reportExport";
+import useIsMobile from "../../../hooks/useIsMobile";
 import BillPaymentReportSheet from "./BillPaymentReportSheet";
-import { club, kicker, scoreNum } from "../../../theme/clubTheme";
 import clubLogo from "../../../assets/logo.png";
-import type { CSSProperties } from "react";
 import "../../../theme/clubTable.css";
+import "./MonthlyReports.css";
 
 const { Title, Text } = Typography;
 const { RangePicker } = DatePicker;
@@ -47,8 +33,29 @@ interface TableRow extends BillPaymentReportRow {
     key: number;
 }
 
+/** A figure for a grid cell: no currency sign and no ".00", which a column of bills does not need. */
+const compact = (value: number): string => value.toLocaleString("en-US", { maximumFractionDigits: 2 });
+
+/** Taka sign in front of a figure, a step quieter than the figure itself. */
+const Money = ({ value }: { value: number }) => (
+    <>
+        <span className="mr-cur">৳</span>
+        {fmtMoney(value)}
+    </>
+);
+
+/** A signed amount: the minus goes before the taka sign, where it is read. */
+const SignedMoney = ({ value }: { value: number }) => (
+    <>
+        {value < 0 ? "−" : ""}
+        <Money value={Math.abs(value)} />
+    </>
+);
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
 function BillPaymentReport() {
-    const { token } = theme.useToken();
+    const isMobile = useIsMobile(768);
 
     // Default to the current month, matching the contribution report — the two are read side by
     // side, so they should open on the same period. Wider ranges are one click away in the presets.
@@ -214,112 +221,85 @@ function BillPaymentReport() {
         },
     };
 
-    const columns: ColumnsType<TableRow> = [
-        {
-            title: "Cost type",
-            dataIndex: "costTypeName",
-            key: "costTypeName",
-            fixed: "left",
-            width: 200,
-            sorter: (a, b) => a.costTypeName.localeCompare(b.costTypeName),
-            render: (name: string) => <b>{name}</b>,
-        },
-        ...months.map((month) => ({
-            title: monthLabel(month),
-            dataIndex: month,
-            key: month,
-            align: "right" as const,
-            width: 90,
-            sorter: (a: TableRow, b: TableRow) =>
-                (a.monthlyAmounts[month] ?? 0) - (b.monthlyAmounts[month] ?? 0),
-            render: (_: unknown, row: TableRow) => {
-                const amount = row.monthlyAmounts[month];
-                if (amount === undefined) {
-                    return <span className="brfc-amount brfc-amount--muted">—</span>;
-                }
-                const count = row.monthlyPaymentCounts?.[month] ?? 1;
-                const cell = <span className="brfc-amount" style={scoreNum}>{fmtMoney(amount)}</span>;
+    // The summary describes the whole period. The search only narrows the lists below, so looking
+    // up one cost type never changes what the club collected, spent or kept.
+    const allRows = useMemo(() => report?.rows ?? [], [report]);
+    const periodSpent = useMemo(() => allRows.reduce((sum, row) => sum + row.total, 0), [allRows]);
+    const periodNet = collected - periodSpent;
+    const paymentCount = summary?.paymentCount ?? allRows.reduce((sum, row) => sum + row.paymentCount, 0);
+    const biggest = allRows.reduce<BillPaymentReportRow | null>(
+        (top, row) => (!top || row.total > top.total ? row : top),
+        null
+    );
 
-                // Silence means one payment. The marker is the only hint a reader gets that a
-                // figure is several payments added together.
-                if (count < 2) {
-                    return cell;
-                }
-                return (
-                    <Tooltip title={`${count} payments this month`}>
-                        <span>
-                            {cell}
-                            <sup style={{ color: club.gold, fontWeight: 700, marginLeft: 2 }}>{count}</sup>
-                        </span>
-                    </Tooltip>
-                );
-            },
-        })),
+    const hasGrid = months.length > 1 && rows.length > 0;
+    const maxRowTotal = rows.reduce((max, row) => Math.max(max, row.total), 0);
+    const maxCell = rows.reduce(
+        (max, row) => Math.max(max, ...Object.values(row.monthlyAmounts)),
+        0
+    );
+
+    // The month grid opens on the latest months; the older ones are a swipe to the left.
+    const matrixRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const matrix = matrixRef.current;
+        if (hasGrid && matrix) matrix.scrollLeft = matrix.scrollWidth;
+    }, [hasGrid, months]);
+
+    const longMonth = (month: string) => dayjs(`${month}-01`).format("MMMM YYYY");
+    const isSearching = Boolean(search.trim());
+    const shownLine = isSearching
+        ? `${rows.length} of ${plural(allRows.length, "cost type", "cost types")}`
+        : plural(allRows.length, "cost type", "cost types");
+
+    // How much of what came in went out again.
+    const spentRatio = collected > 0 ? periodSpent / collected : null;
+    const spentLine =
+        spentRatio === null
+            ? periodSpent > 0
+                ? "Nothing was collected for these months"
+                : "Nothing collected or spent yet"
+            : spentRatio > 1
+              ? `Spent ${Math.round((spentRatio - 1) * 100)}% more than came in`
+              : `Spent ${Math.round(spentRatio * 100)}% of what came in`;
+
+    const stats = [
         {
-            title: "Total",
-            dataIndex: "total",
-            key: "total",
-            align: "right",
-            width: 120,
-            fixed: "right",
-            defaultSortOrder: "descend",
-            sorter: (a, b) => a.total - b.total,
-            render: (total: number) => <span className="brfc-amount">{fmtMoney(total)}</span>,
+            label: "Collected",
+            value: <Money value={collected} />,
+            tone: "",
+            hint: "dues for these months",
         },
         {
-            title: "Share",
-            dataIndex: "sharePercent",
-            key: "sharePercent",
-            align: "right",
-            width: 80,
-            fixed: "right",
-            sorter: (a, b) => a.sharePercent - b.sharePercent,
-            render: (share: number) => (
-                <span className="brfc-amount brfc-amount--muted" style={scoreNum}>
-                    {share.toFixed(1)}%
-                </span>
-            ),
+            label: "Spent",
+            value: <Money value={periodSpent} />,
+            tone: "mr-gold",
+            hint: plural(paymentCount, "payment", "payments"),
+        },
+        {
+            label: "Net",
+            value: <SignedMoney value={periodNet} />,
+            tone: periodNet < 0 ? "mr-neg" : "mr-pos",
+            hint: periodNet < 0 ? "more spent than collected" : "kept from the period",
+        },
+        {
+            label: "Biggest cost",
+            value: biggest ? biggest.costTypeName : "—",
+            tone: "",
+            hint: biggest ? `${biggest.sharePercent.toFixed(1)}% of spending` : "nothing spent",
         },
     ];
 
-    const tiles = [
-        { label: "Collected", value: fmtMoney(collected), tone: token.colorText },
-        { label: "Spent", value: fmtMoney(totalSpent), tone: token.colorText },
-        { label: "Net", value: fmtMoney(net), tone: net < 0 ? token.colorError : token.colorSuccess },
-        { label: "Cost types", value: rows.length, tone: club.gold },
-        { label: "Payments", value: summary?.paymentCount ?? 0, tone: club.gold },
-    ];
-
-    const fieldLabel: CSSProperties = {
-        ...kicker,
-        color: token.colorTextSecondary,
-        display: "block",
-        marginBottom: 6,
-    };
-
-    if (isError) {
-        return (
-            <div className="brfc-page" style={{ padding: "24px 0" }}>
-                <Text type="danger">Failed to load the bill payment report.</Text>{" "}
-                <Button type="link" onClick={() => refetch()}>
-                    Retry
-                </Button>
-            </div>
-        );
-    }
-
-    return (
-        <div className="brfc-page" style={{ padding: "4px 0" }}>
-            {messageContext}
-
-            <div
-                className="brfc-page-header"
-                style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center", justifyContent: "space-between" }}
-            >
-                <Title level={2} style={{ margin: 0, lineHeight: 1.1 }}>
-                    Bill Payment Report
-                </Title>
-                <Space>
+    const header = (
+        <>
+            <div className="brfc-page-header mr-header">
+                <div>
+                    <Title level={2} style={{ margin: 0, lineHeight: 1.1, fontSize: isMobile ? 22 : undefined }}>
+                        Bill Payment Report
+                    </Title>
+                    <Text type="secondary">What the club spent, by cost type and month.</Text>
+                </div>
+                <div className="mr-actions">
                     <Button icon={<ReloadOutlined />} onClick={() => refetch()} loading={isFetching}>
                         Refresh
                     </Button>
@@ -328,53 +308,40 @@ function BillPaymentReport() {
                             Download
                         </Button>
                     </Dropdown>
-                </Space>
+                </div>
             </div>
-
             <div className="brfc-gold-divider" />
+        </>
+    );
 
-            <Card
-                size="small"
-                style={{ marginBottom: 16, border: `1px solid ${club.panelBorder}`, borderRadius: 12 }}
-            >
-                <Row gutter={[12, 12]} align="middle">
-                    <Col xs={24} md={14} lg={10}>
-                        <Text style={fieldLabel}>Month range</Text>
-                        <RangePicker
-                            picker="month"
-                            value={range}
-                            onChange={handleRangeChange}
-                            disabledDate={isFutureMonth}
-                            allowClear={false}
-                            style={{ width: "100%" }}
-                            presets={[
-                                { label: "This month", value: [dayjs(), dayjs()] },
-                                { label: "This year", value: [dayjs().startOf("year"), dayjs()] },
-                                { label: "Last 6 months", value: [dayjs().subtract(5, "month"), dayjs()] },
-                                { label: "Last 12 months", value: [dayjs().subtract(11, "month"), dayjs()] },
-                                {
-                                    label: "Last year",
-                                    value: [
-                                        dayjs().subtract(1, "year").startOf("year"),
-                                        dayjs().subtract(1, "year").endOf("year"),
-                                    ],
-                                },
-                            ]}
-                        />
-                    </Col>
+    if (isError) {
+        return (
+            <div className="brfc-page" style={{ padding: isMobile ? "12px 0" : "4px 0" }}>
+                {header}
+                <section className="mr-panel">
+                    <div className="mr-empty">
+                        <span className="mr-empty__icon">
+                            <InboxOutlined />
+                        </span>
+                        Failed to load the bill payment report.
+                        <Button onClick={() => refetch()}>Retry</Button>
+                    </div>
+                </section>
+            </div>
+        );
+    }
 
-                    <Col xs={24} md={10} lg={8}>
-                        <Text style={fieldLabel}>Find a cost type</Text>
-                        <Input
-                            allowClear
-                            placeholder="Cost type"
-                            prefix={<SearchOutlined style={{ color: token.colorTextTertiary }} />}
-                            value={search}
-                            onChange={(event) => setSearch(event.target.value)}
-                        />
-                    </Col>
-                </Row>
-            </Card>
+    const note = (
+        <div className="mr-note">
+            {hasGrid && "A figure marked ×n is n separate payments added together. "}
+            Spending is grouped by the month it was paid; collections by the month they were for.
+        </div>
+    );
+
+    return (
+        <div className="brfc-page" style={{ padding: isMobile ? "12px 0" : "4px 0" }}>
+            {messageContext}
+            {header}
 
             {/* The document that gets downloaded, rendered off-screen at a fixed width. */}
             <div
@@ -394,76 +361,257 @@ function BillPaymentReport() {
                 />
             </div>
 
-            <div
-                style={{
-                    background: token.colorBgContainer,
-                    border: `1px solid ${token.colorBorderSecondary}`,
-                    borderRadius: 12,
-                    padding: 16,
-                }}
-            >
-                <div style={{ marginBottom: 12 }}>
-                    <Text style={{ ...kicker, color: club.gold }}>Bill Payment Report</Text>
-                    <div style={{ color: token.colorTextSecondary, fontSize: 12, marginTop: 2 }}>{period}</div>
+            {/* Filters */}
+            <section className="mr-panel mr-filters">
+                <div className="mr-filters__row">
+                    <div className="mr-field">
+                        <span className="mr-label">Month range</span>
+                        <RangePicker
+                            picker="month"
+                            value={range}
+                            onChange={handleRangeChange}
+                            disabledDate={isFutureMonth}
+                            allowClear={false}
+                            inputReadOnly={isMobile}
+                            classNames={{ popup: { root: "brfc-range-popup" } }}
+                            presets={[
+                                { label: "This month", value: [dayjs(), dayjs()] },
+                                { label: "This year", value: [dayjs().startOf("year"), dayjs()] },
+                                { label: "Last 6 months", value: [dayjs().subtract(5, "month"), dayjs()] },
+                                { label: "Last 12 months", value: [dayjs().subtract(11, "month"), dayjs()] },
+                                {
+                                    label: "Last year",
+                                    value: [
+                                        dayjs().subtract(1, "year").startOf("year"),
+                                        dayjs().subtract(1, "year").endOf("year"),
+                                    ],
+                                },
+                            ]}
+                        />
+                    </div>
+                    <div className="mr-field">
+                        <span className="mr-label">Find a cost type</span>
+                        <Input
+                            allowClear
+                            placeholder="Cost type"
+                            prefix={<SearchOutlined style={{ opacity: 0.5 }} />}
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                        />
+                    </div>
                 </div>
+            </section>
 
-                <Row gutter={[10, 10]} style={{ marginBottom: 14 }}>
-                    {tiles.map((tile) => (
-                        <Col xs={12} sm={8} lg={4} key={tile.label}>
-                            <div
-                                style={{
-                                    background: token.colorFillQuaternary,
-                                    border: `1px solid ${token.colorBorderSecondary}`,
-                                    borderRadius: 10,
-                                    padding: "10px 12px",
-                                }}
-                            >
-                                <div style={{ ...kicker, color: token.colorTextSecondary, fontSize: 10 }}>
-                                    {tile.label}
-                                </div>
-                                <div style={{ ...scoreNum, color: tile.tone, fontSize: 20, fontWeight: 800, lineHeight: 1.3 }}>
-                                    {tile.value}
-                                </div>
+            {/* The period as a statement: in, out, kept */}
+            <section className="mr-panel">
+                <div className="mr-stats">
+                    {stats.map((stat) => (
+                        <div key={stat.label} className="mr-stat">
+                            <div className="mr-stat__label">{stat.label}</div>
+                            <div className={`mr-stat__value ${stat.tone}`} title={typeof stat.value === "string" ? stat.value : undefined}>
+                                {stat.value}
                             </div>
-                        </Col>
+                            <div className="mr-stat__hint">{stat.hint}</div>
+                        </div>
                     ))}
-                </Row>
+                </div>
+                <div className="mr-meter">
+                    <div className="mr-meter__top">
+                        <span>
+                            <b>{spentLine}</b>
+                        </span>
+                        <span>
+                            <Money value={periodSpent} /> of <Money value={collected} />
+                        </span>
+                    </div>
+                    <div className="mr-meter__bar" role="img" aria-label={spentLine}>
+                        {(periodSpent > 0 || collected > 0) && (
+                            <span
+                                className={`mr-meter__seg ${
+                                    spentRatio === null || spentRatio > 1 ? "mr-meter__seg--over" : "mr-meter__seg--spent"
+                                }`}
+                                style={{
+                                    width: `${spentRatio === null ? (periodSpent > 0 ? 100 : 0) : Math.min(spentRatio, 1) * 100}%`,
+                                }}
+                            />
+                        )}
+                    </div>
+                </div>
+            </section>
 
-                <Table
-                    size="small"
-                    bordered
-                    rowKey="key"
-                    className="brfc-club-table"
-                    loading={isFetching}
-                    columns={columns}
-                    dataSource={rows}
-                    pagination={false}
-                    scroll={{ x: "max-content" }}
-                    style={{ borderRadius: 10, overflow: "hidden" }}
-                    summary={() => (
-                        <Table.Summary fixed>
-                            <Table.Summary.Row className="brfc-total-row">
-                                <Table.Summary.Cell index={0}>
-                                    <b>Total ({rows.length})</b>
-                                </Table.Summary.Cell>
-                                {monthlyTotals.map((total, index) => (
-                                    <Table.Summary.Cell key={months[index]} index={index + 1} align="right">
-                                        <span className="brfc-amount" style={scoreNum}>
-                                            {total > 0 ? fmtMoney(total) : "—"}
-                                        </span>
-                                    </Table.Summary.Cell>
+            {/* Where the money went */}
+            <section className="mr-panel">
+                <header className="mr-section__head">
+                    <div>
+                        <div className="mr-kicker">Where it went</div>
+                        <div className="mr-sub">
+                            {period} · {shownLine}
+                        </div>
+                    </div>
+                </header>
+
+                <Spin spinning={isFetching}>
+                    {rows.length ? (
+                        <>
+                            <ul className="mr-share">
+                                {rows.map((row, index) => (
+                                    <li key={row.key} className="mr-share__row">
+                                        <div className="mr-share__name">
+                                            <span className="mr-share__rank">{index + 1}</span>
+                                            <div style={{ minWidth: 0 }}>
+                                                <div className="mr-share__title" title={row.costTypeName}>
+                                                    {row.costTypeName}
+                                                </div>
+                                                <div className="mr-share__sub">
+                                                    {plural(row.paymentCount, "payment", "payments")}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        {/* Drawn against the biggest cost type rather than the
+                                            whole, so the gaps between them show. */}
+                                        <div className="mr-share__bar" aria-hidden>
+                                            <span style={{ width: `${maxRowTotal ? (row.total / maxRowTotal) * 100 : 0}%` }} />
+                                        </div>
+                                        <div className="mr-share__amount">
+                                            <Money value={row.total} />
+                                        </div>
+                                        <div className="mr-share__pct">{row.sharePercent.toFixed(1)}%</div>
+                                    </li>
                                 ))}
-                                <Table.Summary.Cell index={months.length + 1} align="right">
-                                    <span className="brfc-amount">{fmtMoney(totalSpent)}</span>
-                                </Table.Summary.Cell>
-                                <Table.Summary.Cell index={months.length + 2} align="right">
-                                    <b>100%</b>
-                                </Table.Summary.Cell>
-                            </Table.Summary.Row>
-                        </Table.Summary>
+                            </ul>
+                            <div className="mr-share__foot">
+                                <span className="mr-share__foot-label">
+                                    {isSearching ? `Total (${rows.length} shown)` : "Total spent"}
+                                </span>
+                                <span className="mr-share__foot-value">
+                                    <Money value={totalSpent} />
+                                </span>
+                            </div>
+                        </>
+                    ) : (
+                        <div className="mr-empty">
+                            <span className="mr-empty__icon">
+                                <InboxOutlined />
+                            </span>
+                            {isFetching
+                                ? "Loading the report…"
+                                : isSearching
+                                  ? "No cost type matches that search"
+                                  : "No bills were paid in this period"}
+                        </div>
                     )}
-                />
-            </div>
+                </Spin>
+
+                {!hasGrid && rows.length > 0 && note}
+            </section>
+
+            {/* Month by month, once there is more than one month to compare */}
+            {hasGrid && (
+                <section className="mr-panel">
+                    <header className="mr-section__head">
+                        <div>
+                            <div className="mr-kicker">Month by month</div>
+                            <div className="mr-sub">{period}</div>
+                        </div>
+                        <div className="mr-legend">
+                            <span className="mr-legend__key">
+                                <i
+                                    className="mr-legend__swatch"
+                                    style={{ background: "linear-gradient(90deg, rgba(198,161,91,0.12), rgba(198,161,91,0.5))", width: 34 }}
+                                />
+                                Deeper gold, more spent
+                            </span>
+                        </div>
+                    </header>
+
+                    <div className="mr-matrix" ref={matrixRef}>
+                        <table className="mr-grid">
+                            <thead>
+                                <tr>
+                                    <th scope="col" className="mr-grid__name">
+                                        Cost type
+                                    </th>
+                                    {months.map((month) => (
+                                        <th key={month} scope="col">
+                                            {monthLabel(month)}
+                                        </th>
+                                    ))}
+                                    <th scope="col" className="mr-grid__wide mr-grid__end mr-grid__end--edge mr-grid__num">
+                                        Total
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rows.map((row) => (
+                                    <tr key={row.key}>
+                                        <th scope="row" className="mr-grid__name">
+                                            <div className="mr-grid__text">
+                                                <span className="mr-grid__label" title={row.costTypeName}>
+                                                    {row.costTypeName}
+                                                </span>
+                                                <span className="mr-grid__meta">
+                                                    <Money value={row.total} /> · {row.sharePercent.toFixed(1)}%
+                                                </span>
+                                            </div>
+                                        </th>
+                                        {months.map((month) => {
+                                            const amount = row.monthlyAmounts[month];
+                                            if (amount === undefined) {
+                                                return (
+                                                    <td key={month}>
+                                                        <span className="mr-cell mr-cell--none">—</span>
+                                                    </td>
+                                                );
+                                            }
+                                            const count = row.monthlyPaymentCounts?.[month] ?? 1;
+                                            const depth = maxCell ? amount / maxCell : 0;
+                                            return (
+                                                <td key={month}>
+                                                    <span
+                                                        className="mr-cell mr-cell--spend"
+                                                        style={{ background: `rgba(198, 161, 91, ${(0.1 + depth * 0.42).toFixed(3)})` }}
+                                                        title={`${row.costTypeName}, ${longMonth(month)}: ৳${fmtMoney(amount)}${
+                                                            count > 1 ? ` in ${count} payments` : ""
+                                                        }`}
+                                                    >
+                                                        {compact(amount)}
+                                                        {/* Silence means one payment: the marker is
+                                                            the only hint a figure is several added up. */}
+                                                        {count > 1 && <span className="mr-cell__count">×{count}</span>}
+                                                    </span>
+                                                </td>
+                                            );
+                                        })}
+                                        <td className="mr-grid__wide mr-grid__end mr-grid__end--edge mr-grid__num mr-grid__total">
+                                            <Money value={row.total} />
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <th scope="row" className="mr-grid__name">
+                                        <div className="mr-grid__text">
+                                            <span>Total ({rows.length})</span>
+                                            <span className="mr-grid__meta">
+                                                <Money value={totalSpent} />
+                                            </span>
+                                        </div>
+                                    </th>
+                                    {monthlyTotals.map((total, index) => (
+                                        <td key={months[index]}>{total > 0 ? compact(total) : "—"}</td>
+                                    ))}
+                                    <td className="mr-grid__wide mr-grid__end mr-grid__end--edge mr-grid__num">
+                                        <Money value={totalSpent} />
+                                    </td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    {note}
+                </section>
+            )}
         </div>
     );
 }

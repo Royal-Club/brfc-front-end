@@ -1,0 +1,962 @@
+/* The monthly reports: Contribution Report and Bill Payment Report.
+   Panels are the club's navy in both themes, like the other finance pages. */
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+.mr-header {
+    align-items: center;
+}
+
+.mr-actions {
+    display: flex;
+    gap: 8px;
+}
+
+/* ── Shared ────────────────────────────────────────────────────────────── */
+.mr-panel {
+    min-width: 0;
+    padding: 18px 20px;
+    color: #F5F7FA;
+    border-radius: 14px;
+    background: linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+    border: 1px solid rgba(198, 161, 91, 0.28);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.mr-panel + .mr-panel {
+    margin-top: 16px;
+}
+
+.mr-kicker,
+.mr-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: #D8BC84;
+}
+
+.mr-label {
+    margin-bottom: 7px;
+    font-size: 10.5px;
+    color: rgba(216, 188, 132, 0.85);
+}
+
+.mr-sub {
+    margin-top: 4px;
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.mr-cur {
+    margin-right: 0.15em;
+    font-size: 0.8em;
+    font-weight: 600;
+    opacity: 0.72;
+}
+
+.mr-pos {
+    color: #3DBE74;
+}
+
+.mr-neg {
+    color: #E0736B;
+}
+
+.mr-gold {
+    color: #E2C275;
+}
+
+.mr-note {
+    margin-top: 14px;
+    padding-top: 12px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: rgba(245, 247, 250, 0.5);
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.mr-avatar.ant-avatar {
+    flex-shrink: 0;
+    font-size: 12px !important;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    color: #E2C275;
+    background: linear-gradient(160deg, #22355C 0%, #14213D 100%);
+    border: 0;
+    box-shadow: 0 0 0 2px #14213D, 0 0 0 3.5px rgba(198, 161, 91, 0.7);
+}
+
+/* The global avatar hover zoom in index.css makes a ring inside a list wobble. */
+.mr-avatar.ant-avatar:hover {
+    transform: none;
+}
+
+.mr-grid .mr-avatar.ant-avatar {
+    font-size: 10px !important;
+    box-shadow: 0 0 0 1.5px rgba(198, 161, 91, 0.6);
+}
+
+.mr-tag {
+    flex-shrink: 0;
+    padding: 0 6px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    line-height: 16px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 4px;
+}
+
+/* ── Filters ───────────────────────────────────────────────────────────── */
+.mr-filters__row {
+    display: grid;
+    grid-template-columns: minmax(260px, 1fr) minmax(0, 1.4fr);
+    gap: 14px;
+}
+
+.mr-filters__row + .mr-filters__row {
+    margin-top: 14px;
+}
+
+.mr-filters__row--chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 32px;
+}
+
+.mr-field {
+    min-width: 0;
+}
+
+.mr-filters .ant-picker,
+.mr-filters .ant-input-affix-wrapper {
+    width: 100%;
+    min-height: 38px;
+    border-radius: 10px;
+}
+
+.mr-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.mr-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.75);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.mr-chip:hover {
+    color: #FFFFFF;
+    border-color: rgba(198, 161, 91, 0.5);
+}
+
+.mr-chip[aria-pressed="true"] {
+    color: #F5F7FA;
+    background: rgba(198, 161, 91, 0.16);
+    border-color: #C6A15B;
+}
+
+.mr-chip--solid[aria-pressed="true"] {
+    color: #0E1830;
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+}
+
+.mr-chip:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 2px;
+}
+
+.mr-chip--sm {
+    padding: 4px 11px;
+    font-size: 12px;
+}
+
+.mr-chip__count {
+    min-width: 20px;
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.mr-chip--solid[aria-pressed="true"] .mr-chip__count {
+    background: rgba(14, 24, 48, 0.16);
+}
+
+.mr-dot {
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.mr-dot--paid {
+    background: #3DBE74;
+}
+
+.mr-dot--partial {
+    background: #E2C275;
+}
+
+.mr-dot--unpaid {
+    background: #E0736B;
+}
+
+.mr-dot--onHold {
+    background: #8792A8;
+}
+
+/* ── Summary ───────────────────────────────────────────────────────────── */
+.mr-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.mr-stat {
+    min-width: 0;
+    padding: 2px 18px;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.mr-stat:first-child {
+    padding-left: 0;
+    border-left: 0;
+}
+
+.mr-stat__label {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 1.1px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.mr-stat__value {
+    margin-top: 6px;
+    overflow: hidden;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.1;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+}
+
+.mr-stat__hint {
+    margin-top: 4px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.5);
+}
+
+/* One bar, split by share. */
+.mr-meter {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.mr-meter__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
+    margin-bottom: 9px;
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.7);
+}
+
+.mr-meter__top b {
+    color: #F5F7FA;
+}
+
+.mr-meter__bar {
+    display: flex;
+    gap: 2px;
+    height: 10px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.mr-meter__seg {
+    min-width: 0;
+    height: 100%;
+    transition: width 0.3s ease;
+}
+
+.mr-meter__seg--paid {
+    background: linear-gradient(90deg, #2E9E5B, #3DBE74);
+}
+
+.mr-meter__seg--partial {
+    background: linear-gradient(90deg, #C6A15B, #E2C275);
+}
+
+.mr-meter__seg--unpaid {
+    background: linear-gradient(90deg, #C85D55, #E0736B);
+}
+
+.mr-meter__seg--onHold {
+    background: #5E6A82;
+}
+
+.mr-meter__seg--spent {
+    background: linear-gradient(90deg, #C6A15B, #E2C275);
+}
+
+.mr-meter__seg--over {
+    background: linear-gradient(90deg, #C85D55, #E0736B);
+}
+
+.mr-meter__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.mr-meter__key {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.mr-meter__key b {
+    font-variant-numeric: tabular-nums;
+    color: #F5F7FA;
+}
+
+/* ── Section head ──────────────────────────────────────────────────────── */
+.mr-section__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px 16px;
+    margin-bottom: 14px;
+}
+
+.mr-section__head > :first-child {
+    min-width: 0;
+}
+
+.mr-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.mr-legend__key {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.mr-legend__swatch {
+    width: 14px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+/* ── Roster: one month, grouped by status ──────────────────────────────── */
+.mr-group + .mr-group {
+    margin-top: 18px;
+}
+
+.mr-group__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+    padding: 7px 12px;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    border-radius: 8px;
+}
+
+.mr-group__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.mr-group__meta {
+    font-size: 12px;
+    letter-spacing: 0;
+    text-transform: none;
+    font-variant-numeric: tabular-nums;
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.mr-group--unpaid .mr-group__head {
+    color: #F0928A;
+    background: rgba(224, 115, 107, 0.09);
+}
+
+.mr-group--paid .mr-group__head {
+    color: #6FD49A;
+    background: rgba(46, 158, 91, 0.09);
+}
+
+.mr-group--onHold .mr-group__head {
+    color: #A9B3C7;
+    background: rgba(135, 146, 168, 0.1);
+}
+
+.mr-roster {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mr-person {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.mr-person--unpaid {
+    border-color: rgba(224, 115, 107, 0.26);
+    background: rgba(224, 115, 107, 0.04);
+}
+
+.mr-person__who {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+}
+
+.mr-person__name {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.mr-person__end {
+    flex-shrink: 0;
+    font-size: 14px;
+    font-weight: 800;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.mr-person__end .brfc-status {
+    font-size: 10px;
+    padding: 1px 8px;
+}
+
+/* ── Month grid ────────────────────────────────────────────────────────── */
+/* A real table: the player or cost type stays put on the left while the months scroll. Sticky
+   cells need a solid fill, so every fill here is opaque and the tints are mixed in by hand. */
+.mr-matrix {
+    overflow-x: auto;
+    border-radius: 12px;
+    background: #111C33;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(198, 161, 91, 0.4) transparent;
+}
+
+.mr-grid {
+    width: max-content;
+    min-width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.mr-grid th,
+.mr-grid td {
+    padding: 6px 3px;
+    text-align: center;
+    white-space: nowrap;
+    background: #111C33;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.mr-grid thead th {
+    padding: 10px 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.55);
+    background: #1C2435;
+    border-bottom: 1px solid rgba(198, 161, 91, 0.3);
+}
+
+.mr-grid tbody tr:hover > * {
+    background: #1A2335;
+}
+
+.mr-grid tfoot > tr > * {
+    font-weight: 800;
+    color: #E2C275;
+    background: #1F2736;
+    border-top: 1px solid rgba(198, 161, 91, 0.3);
+    border-bottom: 0;
+}
+
+.mr-grid__name {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 196px;
+    max-width: 240px;
+    padding-left: 14px !important;
+    padding-right: 12px !important;
+    text-align: left !important;
+    /* The soft shadow says the months run on underneath, when the grid is scrolled. */
+    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.08), 8px 0 10px -7px rgba(0, 0, 0, 0.6);
+}
+
+.mr-grid thead .mr-grid__name {
+    z-index: 2;
+}
+
+.mr-grid__who {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+
+.mr-grid__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.mr-grid__line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.mr-grid__label {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    color: #F5F7FA;
+}
+
+/* What the hidden end columns say, under the name on a phone. */
+.mr-grid__meta {
+    display: none;
+    margin-top: 1px;
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.mr-grid tfoot .mr-grid__meta {
+    color: rgba(226, 194, 117, 0.75);
+}
+
+.mr-grid__num {
+    padding-right: 14px !important;
+    padding-left: 12px !important;
+    text-align: right !important;
+}
+
+.mr-grid__total {
+    font-weight: 800;
+    color: #F5F7FA;
+}
+
+.mr-grid td:first-of-type {
+    padding-left: 10px;
+}
+
+.mr-grid__paid {
+    padding-left: 14px !important;
+}
+
+/* Tablets and up: the totals stay pinned to the right edge while the months scroll under them,
+   so a long range never pushes them out of sight. Fixed widths, because each pinned column's
+   offset is the width of the ones to its right. */
+@media (min-width: 768px) {
+    .mr-grid .mr-grid__end,
+    .mr-grid .mr-grid__paid {
+        position: sticky;
+        z-index: 1;
+    }
+
+    .mr-grid .mr-grid__end {
+        right: 0;
+        width: 132px;
+        min-width: 132px;
+    }
+
+    .mr-grid .mr-grid__paid {
+        right: 132px;
+        width: 84px;
+        min-width: 84px;
+        box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.08), -8px 0 10px -7px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Without a Paid column, the Total column draws the divider itself. */
+    .mr-grid .mr-grid__end--edge {
+        box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.08), -8px 0 10px -7px rgba(0, 0, 0, 0.6);
+    }
+}
+
+/* One month's cell. */
+.mr-cell {
+    display: block;
+    min-width: 58px;
+    padding: 5px 6px;
+    font-weight: 700;
+    border-radius: 7px;
+}
+
+.mr-cell--paid {
+    color: #7FDCA4;
+    background: rgba(46, 158, 91, 0.15);
+}
+
+.mr-cell--unpaid {
+    color: #F0928A;
+    background: rgba(224, 115, 107, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(224, 115, 107, 0.38);
+}
+
+.mr-cell--onHold {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.5);
+    background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0 4px, transparent 4px 8px);
+}
+
+.mr-cell--none {
+    font-weight: 500;
+    color: rgba(245, 247, 250, 0.25);
+}
+
+/* Spend: the deeper the gold, the bigger the figure. The fill is set inline. */
+.mr-cell--spend {
+    color: #F5F7FA;
+}
+
+.mr-cell__count {
+    margin-left: 3px;
+    font-size: 10px;
+    font-weight: 800;
+    color: #E2C275;
+}
+
+.mr-legend__swatch.mr-cell--paid,
+.mr-legend__swatch.mr-cell--unpaid,
+.mr-legend__swatch.mr-cell--onHold {
+    min-width: 0;
+    padding: 0;
+}
+
+/* ── Where the money went ──────────────────────────────────────────────── */
+.mr-share {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mr-share__row {
+    display: grid;
+    grid-template-columns: minmax(170px, 1.1fr) minmax(120px, 2fr) 140px 62px;
+    grid-template-areas: "name bar amount pct";
+    align-items: center;
+    column-gap: 18px;
+    padding: 11px 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.mr-share__row:last-child {
+    border-bottom: 0;
+}
+
+.mr-share__name {
+    grid-area: name;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+}
+
+.mr-share__rank {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #E2C275;
+    border-radius: 8px;
+    background: rgba(198, 161, 91, 0.12);
+}
+
+.mr-share__title {
+    overflow: hidden;
+    font-size: 13.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.mr-share__sub {
+    margin-top: 1px;
+    font-size: 11.5px;
+    color: rgba(245, 247, 250, 0.5);
+}
+
+.mr-share__bar {
+    grid-area: bar;
+    height: 10px;
+}
+
+.mr-share__bar > span {
+    display: block;
+    height: 100%;
+    min-width: 3px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(198, 161, 91, 0.55), #E2C275);
+}
+
+.mr-share__amount {
+    grid-area: amount;
+    font-size: 14.5px;
+    font-weight: 800;
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.mr-share__pct {
+    grid-area: pct;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.mr-share__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 6px;
+    padding: 12px 4px 0;
+    font-weight: 800;
+    color: #E2C275;
+    border-top: 1px solid rgba(198, 161, 91, 0.3);
+}
+
+.mr-share__foot-label {
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.mr-share__foot-value {
+    font-size: 15px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── Empty ─────────────────────────────────────────────────────────────── */
+.mr-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 40px 12px;
+    text-align: center;
+    font-size: 13px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.mr-empty__icon {
+    display: grid;
+    place-items: center;
+    width: 54px;
+    height: 54px;
+    margin-bottom: 4px;
+    font-size: 22px;
+    color: #E2C275;
+    border-radius: 50%;
+    background: rgba(198, 161, 91, 0.1);
+    border: 1px solid rgba(198, 161, 91, 0.35);
+}
+
+/* ── Tablets ───────────────────────────────────────────────────────────── */
+@media (max-width: 991px) {
+    .mr-share__row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "name amount"
+            "bar  pct";
+        row-gap: 8px;
+        column-gap: 14px;
+    }
+
+    .mr-share__bar {
+        height: 8px;
+        margin-left: 37px;
+    }
+}
+
+/* ── Phones ────────────────────────────────────────────────────────────── */
+@media (max-width: 767px) {
+    .mr-header {
+        align-items: stretch;
+    }
+
+    .mr-actions {
+        width: 100%;
+    }
+
+    .mr-actions > * {
+        flex: 1;
+    }
+
+    .mr-panel {
+        padding: 16px;
+    }
+
+    .mr-filters__row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .mr-filters__row--chips {
+        display: grid;
+        gap: 14px;
+    }
+
+    /* A chip row scrolls sideways instead of wrapping into a block. */
+    .mr-chips {
+        flex-wrap: nowrap;
+        margin: 0 -16px;
+        padding: 0 16px 2px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .mr-chips::-webkit-scrollbar {
+        display: none;
+    }
+
+    .mr-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px 0;
+    }
+
+    .mr-stat:nth-child(odd) {
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    .mr-stat__value {
+        font-size: 18px;
+    }
+
+    .mr-section__head .mr-chips {
+        margin: 0;
+        padding: 0;
+    }
+
+    .mr-group__head {
+        padding: 7px 10px;
+    }
+
+    .mr-roster {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* The month grid keeps the months; the totals at the far end move under each name. */
+    .mr-matrix {
+        margin: 0 -6px;
+    }
+
+    .mr-grid__name {
+        min-width: 132px;
+        max-width: 150px;
+        padding-left: 10px !important;
+        padding-right: 8px !important;
+    }
+
+    .mr-grid__who {
+        gap: 7px;
+    }
+
+    .mr-grid__who .mr-avatar {
+        display: none !important;
+    }
+
+    .mr-grid__label {
+        font-size: 12.5px;
+    }
+
+    .mr-grid__meta {
+        display: block;
+    }
+
+    .mr-grid__wide {
+        display: none;
+    }
+
+    .mr-cell {
+        min-width: 54px;
+        padding: 5px 5px;
+        font-size: 12px;
+    }
+
+    .mr-share__row {
+        padding: 11px 0;
+    }
+}
