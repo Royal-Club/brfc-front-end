@@ -1,0 +1,413 @@
+/* Financial Health page: the panels below the KPI cards.
+
+   Wide screens put the cash holders and then the trend down the left and the unpaid list down the right,
+   at exactly their combined height: the list scrolls inside its panel instead of stretching the row
+   (it used to grow the shared panel to the full length of the list, leaving a blank block under the
+   chart). Narrower screens stack everything in one column. */
+
+/* ── Layout ────────────────────────────────────────────────────────────── */
+.fh-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+        "cash"
+        "trend"
+        "unpaid";
+    gap: 16px;
+    margin-top: 26px;
+}
+
+.fh-trend {
+    grid-area: trend;
+}
+
+.fh-cash {
+    grid-area: cash;
+}
+
+.fh-unpaid {
+    grid-area: unpaid;
+}
+
+/* Kept in step with the isStacked breakpoint in ClubFinancialHealth.tsx. */
+@media (min-width: 1200px) {
+    .fh-grid {
+        grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr);
+        grid-template-areas:
+            "cash unpaid"
+            "trend unpaid";
+    }
+
+    /* The list is taken out of the flow so it adds nothing to the row heights; the panel is
+       stretched to the left column's height and the list scrolls within whatever that leaves. */
+    .fh-unpaid__list {
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 240px;
+    }
+
+    /* The bottom edge fades out so a cut-off row reads as "more below"; the padding lets the last
+       row scroll clear of the fade. */
+    .fh-unpaid__scroll {
+        position: absolute;
+        inset: 0;
+        overflow-y: auto;
+        margin-right: -6px;
+        padding-right: 6px;
+        padding-bottom: 20px;
+        -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 32px), transparent 100%);
+        mask-image: linear-gradient(180deg, #000 calc(100% - 32px), transparent 100%);
+    }
+}
+
+/* ── Panel ─────────────────────────────────────────────────────────────── */
+.fh-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 20px;
+    color: #F5F7FA;
+    border-radius: 14px;
+    background: linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+    border: 1px solid rgba(198, 161, 91, 0.28);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.fh-panel__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.fh-kicker {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: #D8BC84;
+}
+
+.fh-sub {
+    margin-top: 3px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.fh-centred {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    min-height: 120px;
+    text-align: center;
+    font-size: 13px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+/* The player's photo in a gold ring, or their initials when they have none. Size comes from the
+   Avatar's size prop. */
+.fh-avatar.ant-avatar {
+    flex-shrink: 0;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    color: #E2C275;
+    background: linear-gradient(160deg, #22355C 0%, #14213D 100%);
+    border: 0;
+    box-shadow: 0 0 0 2px #14213D, 0 0 0 3.5px rgba(198, 161, 91, 0.75);
+}
+
+/* Initials, when there is no photo. antd sets an inline 18px on the avatar, which is too loud for
+   a list, hence !important. */
+.fh-holder .fh-avatar.ant-avatar {
+    font-size: 13px !important;
+}
+
+.fh-debtor .fh-avatar.ant-avatar {
+    font-size: 11px !important;
+}
+
+/* The global avatar hover zoom in index.css makes a ring inside a list row wobble. */
+.fh-avatar.ant-avatar:hover {
+    transform: none;
+}
+
+.fh-count {
+    min-width: 28px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 700;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    color: #C6A15B;
+    background: rgba(198, 161, 91, 0.12);
+    border: 1px solid rgba(198, 161, 91, 0.28);
+}
+
+/* ── Trend ─────────────────────────────────────────────────────────────── */
+.fh-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+}
+
+.fh-legend__key {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.fh-legend__swatch {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+}
+
+.fh-trend__chart {
+    position: relative;
+    height: 288px;
+}
+
+/* ── Cash in hand ──────────────────────────────────────────────────────── */
+.fh-cash__total {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+}
+
+.fh-cash__total-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.5);
+}
+
+.fh-cash__total-value {
+    margin-top: 2px;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.3px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    color: #F5F7FA;
+}
+
+.fh-currency {
+    margin-right: 4px;
+    font-size: 0.62em;
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.fh-cash__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Phones: who and how much on one line, their share as a bar underneath. */
+.fh-holder {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+        "avatar who amount"
+        ".      bar bar";
+    align-items: center;
+    column-gap: 12px;
+    row-gap: 8px;
+    padding: 12px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.fh-holder:first-child {
+    border-top: 0;
+    padding-top: 4px;
+}
+
+.fh-holder .fh-avatar {
+    grid-area: avatar;
+}
+
+.fh-holder__who {
+    grid-area: who;
+    min-width: 0;
+}
+
+.fh-holder__name {
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #F5F7FA;
+}
+
+.fh-holder__acct {
+    margin-top: 2px;
+    overflow: hidden;
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: rgba(245, 247, 250, 0.5);
+}
+
+.fh-holder__code {
+    font-variant-numeric: tabular-nums;
+    color: rgba(216, 188, 132, 0.75);
+}
+
+.fh-holder__bar {
+    grid-area: bar;
+}
+
+.fh-holder__bar .club-meter__fill {
+    background: linear-gradient(90deg, #A8843F 0%, #E2C275 100%);
+}
+
+.fh-holder__amount {
+    grid-area: amount;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    text-align: right;
+}
+
+.fh-holder__value {
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    color: #F5F7FA;
+}
+
+.fh-holder__value.is-zero {
+    color: rgba(245, 247, 250, 0.45);
+}
+
+.fh-holder__value.is-negative {
+    color: #E0736B;
+}
+
+.fh-holder__share {
+    margin-top: 2px;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: rgba(216, 188, 132, 0.8);
+}
+
+/* Wider: the bar moves inline, between the name and the amount. */
+@media (min-width: 576px) {
+    .fh-holder {
+        grid-template-columns: auto minmax(0, 1.15fr) minmax(80px, 1fr) minmax(120px, auto);
+        grid-template-areas: "avatar who bar amount";
+        column-gap: 16px;
+    }
+}
+
+/* ── Unpaid ────────────────────────────────────────────────────────────── */
+.fh-unpaid__progress {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: -2px 0 12px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.fh-unpaid__progress .club-meter {
+    flex: 1 1 auto;
+}
+
+.fh-unpaid__progress b {
+    color: #F5F7FA;
+    font-variant-numeric: tabular-nums;
+}
+
+.fh-unpaid__progress-text {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+.fh-debtor {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.fh-debtor:first-child {
+    border-top: 0;
+}
+
+.fh-debtor__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #F5F7FA;
+}
+
+.fh-more {
+    width: 100%;
+    margin-top: 10px;
+    padding: 10px 12px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    color: #D8BC84;
+    background: rgba(198, 161, 91, 0.08);
+    border: 1px solid rgba(198, 161, 91, 0.3);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.fh-more:hover {
+    background: rgba(198, 161, 91, 0.14);
+    border-color: rgba(198, 161, 91, 0.55);
+}
+
+.fh-more:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 2px;
+}
+
+/* ── Phones ────────────────────────────────────────────────────────────── */
+@media (max-width: 767px) {
+    .fh-grid {
+        gap: 14px;
+        margin-top: 22px;
+    }
+
+    .fh-panel {
+        padding: 16px;
+    }
+
+    .fh-trend__chart {
+        height: 230px;
+    }
+
+    .fh-cash__total-value {
+        font-size: 19px;
+    }
+}
