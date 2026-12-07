@@ -1,4 +1,4 @@
-import { MenuOutlined, MenuFoldOutlined, MenuUnfoldOutlined, UserOutlined, SettingOutlined, LogoutOutlined, BulbOutlined, TrophyOutlined, BarChartOutlined, DashboardOutlined, DownOutlined } from "@ant-design/icons";
+import { MenuOutlined, UserOutlined, SettingOutlined, LogoutOutlined, BulbOutlined, TrophyOutlined, BarChartOutlined, DashboardOutlined, DownOutlined } from "@ant-design/icons";
 import {
     Avatar,
     Dropdown,
@@ -176,7 +176,7 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
     const isOnTeamBuilding = location.pathname.startsWith("/tournaments/team-building/");
     const isOnJoinTournament = location.pathname.startsWith("/tournaments/join-tournament/");
     // These pages open straight onto their own full-width header. Profile and logout stay in the
-    // sidebar footer, and the sidebar has its own collapse button. Phones keep the bar, because its
+    // sidebar footer, and the sidebar has the collapse button. Phones keep the bar, because its
     // button is the only way to open the menu there.
     const headerHiddenHere =
         (isOnDashboard || isOnTournamentList || isOnTeamBuilding || isOnJoinTournament) && !isMobile;
@@ -331,19 +331,23 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
                 {showHeader && (
                     // Styles: theme/appHeader.css.
                     <Header className={`brfc-head ${isDarkMode ? "brfc-head--dark" : "brfc-head--light"}`}>
-                        {/* On a phone the sidebar is a hidden drawer, so this only ever opens it. */}
-                        <button
-                            type="button"
-                            className="brfc-head__btn"
-                            onClick={() => onToggleCollapse(!collapsed)}
-                            aria-label={isMobile ? "Open menu" : collapsed ? "Expand menu" : "Collapse menu"}
-                            aria-expanded={!collapsed}
-                        >
-                            {isMobile ? <MenuOutlined /> : collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-                        </button>
+                        {/* Phones only: there the sidebar is a hidden drawer and this is the only way
+                            to open it. Wider screens collapse the menu with the sidebar's own button, so
+                            a second one here would just repeat it. */}
+                        {isMobile && (
+                            <button
+                                type="button"
+                                className="brfc-head__btn"
+                                onClick={() => onToggleCollapse(false)}
+                                aria-label="Open menu"
+                                aria-expanded={!collapsed}
+                            >
+                                <MenuOutlined />
+                            </button>
+                        )}
 
-                        {/* Wider screens keep the shortcut beside the menu button; phones move it to
-                            the right so the crest can sit next to the menu. */}
+                        {/* Wider screens keep the shortcut on the left; phones move it to the right
+                            so the crest can sit next to the menu button. */}
                         {!isMobile && statsShortcut}
 
                         {/* The sidebar carries the crest on wider screens. */}

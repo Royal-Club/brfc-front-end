@@ -330,8 +330,8 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
               )}
             </div>
 
-            {/* The top bar's menu button is missing on pages that hide that bar, so the sidebar
-                carries its own. On a phone it closes the drawer. */}
+            {/* The only collapse button on wider screens: the top bar's menu button is phones-only,
+                where it opens this drawer. On a phone this one closes it. */}
             <Tooltip title={hint(collapsed ? "Expand menu" : "Collapse menu")} placement="right">
               <button
                 type="button"
