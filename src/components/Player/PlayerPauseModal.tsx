@@ -41,12 +41,6 @@ interface PlayerPauseModalProps {
 const monthLabel = (isoDate: string | null): string =>
     isoDate ? dayjs(isoDate).format("MMM YYYY") : "—";
 
-/** Pulls a readable message out of an RTK Query error, falling back to a generic line. */
-const errorText = (error: unknown, fallback: string): string => {
-    const message = (error as { data?: { message?: string } })?.data?.message;
-    return message || fallback;
-};
-
 /**
  * Puts a player on hold for their monthly contributions, or takes them off hold.
  *
@@ -79,10 +73,8 @@ function PlayerPauseModal({ open, playerId, playerName, onClose }: PlayerPauseMo
             }).unwrap();
             messageApi.success(`${playerName} is on hold.`);
             pauseForm.resetFields();
-        } catch (error) {
-            // A failed validateFields rejects too; only surface real API failures.
-            if ((error as { errorFields?: unknown }).errorFields) return;
-            messageApi.error(errorText(error, "Could not put this player on hold."));
+        } catch {
+            // A failed validateFields shows on the form, and the API layer already shows the server's message.
         }
     };
 
@@ -95,8 +87,8 @@ function PlayerPauseModal({ open, playerId, playerName, onClose }: PlayerPauseMo
             }).unwrap();
             messageApi.success(`${playerName} owes contributions again from ${resumeMonth.format("MMM YYYY")}.`);
             setResumeMonth(null);
-        } catch (error) {
-            messageApi.error(errorText(error, "Could not resume this player."));
+        } catch {
+            // The API layer already shows the server's message.
         }
     };
 
@@ -104,8 +96,8 @@ function PlayerPauseModal({ open, playerId, playerName, onClose }: PlayerPauseMo
         try {
             await deletePause(pauseId).unwrap();
             messageApi.success("Hold removed.");
-        } catch (error) {
-            messageApi.error(errorText(error, "Could not remove this hold."));
+        } catch {
+            // The API layer already shows the server's message.
         }
     };
 

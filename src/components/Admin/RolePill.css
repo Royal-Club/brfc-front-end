@@ -1,0 +1,12 @@
+/* A role, in its own colour. Used on Role Management and the player list. */
+.rm-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 9px;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 19px;
+    white-space: nowrap;
+    border: 1px solid;
+    border-radius: 999px;
+}

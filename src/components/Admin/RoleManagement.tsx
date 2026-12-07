@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Alert, Button, Input, Modal, Select, Skeleton, Switch, Tooltip, Typography, message } from "antd";
 import {
     CloseOutlined,
@@ -21,45 +22,10 @@ import PlayerAvatar from "../Util/PlayerAvatar";
 import { toAbsolutePlayerPhotoUrl } from "../../utils/playerPhotoUtils";
 import { fmtMoney } from "../../utils/acFormat";
 import { HeroStat } from "../CommonAtoms/ClubUI";
+import { RolePill, STAFF_ROLES, byRank, roleMeta, topRank } from "./roleMeta";
 import "./RoleManagement.css";
 
 const { Text } = Typography;
-
-interface RoleMeta {
-    label: string;
-    color: string;
-    /** What the role lets someone do. Only the roles the server checks have one. */
-    hint: string;
-    /** Display order, most access first. */
-    rank: number;
-}
-
-const ROLE_META: Record<string, RoleMeta> = {
-    SUPERADMIN: { label: "Super admin", color: "#E0736B", rank: 0, hint: "Full access, including this page and club cash accounts." },
-    ADMIN: { label: "Admin", color: "#E8955A", rank: 1, hint: "Club management: players, finance, tournaments, venues." },
-    COORDINATOR: { label: "Coordinator", color: "#6E9BFF", rank: 2, hint: "Runs tournaments and matchday: fixtures, teams, resources." },
-    ACCOUNTANT: { label: "Accountant", color: "#3DBE74", rank: 3, hint: "Holds club cash in a named account and records money in and out." },
-    TEAM_OWNER: { label: "Team owner", color: "#B48CF2", rank: 4, hint: "Bids for players in the auction." },
-    PLAYER: { label: "Player", color: "#8792A8", rank: 9, hint: "Club membership itself. Everyone keeps this one." },
-};
-
-/** Roles that give access beyond playing and the auction. */
-const STAFF_ROLES = ["SUPERADMIN", "ADMIN", "COORDINATOR", "ACCOUNTANT"];
-
-/** A role the club added for its own bookkeeping: shown by name, ranked after the known ones. */
-const roleMeta = (name: string): RoleMeta =>
-    ROLE_META[name] ?? {
-        label: name.charAt(0) + name.slice(1).toLowerCase().replace(/_/g, " "),
-        color: "#5BB5C9",
-        rank: 5,
-        hint: "",
-    };
-
-const byRank = (a: { name: string }, b: { name: string }) =>
-    roleMeta(a.name).rank - roleMeta(b.name).rank || a.name.localeCompare(b.name);
-
-/** The rank of the most senior role someone holds, for sorting staff to the top. */
-const topRank = (member: IPlayer) => Math.min(9, ...(member.roles ?? []).map(role => roleMeta(role.name).rank));
 
 const initials = (name?: string) =>
     (name ?? "")
@@ -68,19 +34,6 @@ const initials = (name?: string) =>
         .join("")
         .toUpperCase()
         .substring(0, 2);
-
-const RolePill: React.FC<{ name: string }> = ({ name }) => {
-    const meta = roleMeta(name);
-    return (
-        <span
-            className="rm-pill"
-            style={{ color: meta.color, background: `${meta.color}1F`, borderColor: `${meta.color}59` }}
-            title={meta.hint || undefined}
-        >
-            {meta.label}
-        </span>
-    );
-};
 
 export default function RoleManagement() {
     const loginInfo = useSelector(selectLoginInfo);
@@ -93,12 +46,15 @@ export default function RoleManagement() {
     // both carry the roles, but that one is superadmin-only and this one is readable by any
     // signed-in member, and it brings the photos with it.
     const { data: playersData, isLoading, isError, refetch: refetchPlayers } = useGetPlayersQuery();
-    const { data: rolesData } = useGetRolesQuery();
+    const { data: rolesData, isLoading: isLoadingRoles } = useGetRolesQuery();
     // The cash accounts and the assignment itself are superadmin-only on the server, so a
     // read-only viewer never fires them.
-    const { data: cashAccountsData } = useGetAssignableCashAccountsQuery(undefined, {
+    const { data: cashAccountsData, isLoading: isLoadingCash } = useGetAssignableCashAccountsQuery(undefined, {
         skip: !isSuperAdmin,
     });
+    // ?member=<id> opens that member's editor: the player list links here for "Set roles".
+    const [searchParams, setSearchParams] = useSearchParams();
+    const linkedMemberId = Number(searchParams.get("member"));
     const [assignRoles, { isLoading: isSaving }] = useAssignRolesMutation();
 
     const [search, setSearch] = useState("");
@@ -184,6 +140,17 @@ export default function RoleManagement() {
         // Show the account they already hold, so re-saving does not look like a change.
         setSelectedCashAccount(cashAccounts.find(account => account.holderId === member.id)?.id);
     };
+
+    // Once the members, roles and cash accounts are in, so the editor opens showing the account
+    // they hold. The parameter is dropped either way, so a refresh doesn't reopen it.
+    useEffect(() => {
+        if (!linkedMemberId || isLoading || isLoadingRoles || isLoadingCash) return;
+        const member = members.find(candidate => candidate.id === linkedMemberId);
+        if (member && isSuperAdmin) openEditor(member);
+        setSearchParams({}, { replace: true });
+        // openEditor is rebuilt every render; the inputs that matter are listed.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [linkedMemberId, isLoading, isLoadingRoles, isLoadingCash, members, isSuperAdmin]);
 
     const closeEditor = () => {
         setEditing(null);
