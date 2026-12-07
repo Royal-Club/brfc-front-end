@@ -302,9 +302,9 @@
     color: rgba(245, 247, 250, 0.85);
 }
 
-.plf-form .ant-form-item-label > label .ant-form-item-optional {
-    font-weight: 400;
-    color: rgba(245, 247, 250, 0.5);
+/* Required fields wear antd's asterisk, in a red that reads on the navy panel. */
+.plf-form .ant-form-item-required::before {
+    color: #FF6B6B !important;
 }
 
 .plf-form .ant-input,

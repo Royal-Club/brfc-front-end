@@ -430,7 +430,6 @@ function PlayerPage({ id }: { id?: string }) {
                         form={form}
                         name="player-form"
                         layout="vertical"
-                        requiredMark="optional"
                         initialValues={initial}
                         onFinish={save}
                         onValuesChange={(_, all) => setChanged(!sameValues(all, initial))}
