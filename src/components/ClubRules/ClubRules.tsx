@@ -1,243 +1,228 @@
-import {
-    Button,
-    Modal,
-    Form,
-    Input,
-    Typography,
-    message,
-    Skeleton,
-    Empty,
-    Tooltip,
-    theme,
-} from "antd";
-import { useState, CSSProperties } from "react";
+import { CopyOutlined, EditOutlined, PlusOutlined, ReadOutlined } from "@ant-design/icons";
+import { Button, Form, Input, Modal, Skeleton, Tooltip, message } from "antd";
+import React, { useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import {
-    useGetClubRulesQuery,
-    useCreateClubRulesMutation,
-    useUpdateClubRulesMutation,
     IClubRules,
+    useCreateClubRulesMutation,
+    useGetClubRulesQuery,
+    useUpdateClubRulesMutation,
 } from "../../state/features/clubRules/clubRulesSlice";
 import { selectLoginInfo } from "../../state/slices/loginInfoSlice";
-import Title from "antd/es/typography/Title";
-import { PlusOutlined, EditOutlined } from "@ant-design/icons";
-import clubRulesCover from "../../assets/club-rules-cover.png";
-import { club } from "../../theme/clubTheme";
+import { canManageClubRules } from "../../utils/roleUtils";
 import "./ClubRules.css";
 
-const { Text } = Typography;
+/** "01", "02" … so the numbers line up down the list. */
+const ruleNumber = (index: number) => String(index + 1).padStart(2, "0");
+
+/** The rules are mostly written in Bangla. Marking them lets the browser pick a Bengali font and break lines properly. */
+const isBangla = (text: string) => /[ঀ-৿]/.test(text);
+
+const normalise = (text?: string) => (text ?? "").trim().replace(/\s+/g, " ");
 
 export default function ClubRules() {
     const loginInfo = useSelector(selectLoginInfo);
-    const { data: clubRules, refetch, isLoading, isFetching } =
-        useGetClubRulesQuery();
-    const [createClubRules] = useCreateClubRulesMutation();
-    const [updateClubRules] = useUpdateClubRulesMutation();
+    const canManage = canManageClubRules(loginInfo.roles);
+    const [messageApi, messageContext] = message.useMessage();
 
+    const { data, isLoading, isError, refetch } = useGetClubRulesQuery();
+    const [createRule, { isLoading: isCreating }] = useCreateClubRulesMutation();
+    const [updateRule, { isLoading: isUpdating }] = useUpdateClubRulesMutation();
+
+    const [form] = Form.useForm<{ description: string }>();
     const [modalOpen, setModalOpen] = useState(false);
-    const [form] = Form.useForm();
-    const [isEdit, setIsEdit] = useState(false);
-    const [currentRule, setCurrentRule] = useState<IClubRules | null>(null);
-    const [submitting, setSubmitting] = useState(false);
+    // null while adding a new rule.
+    const [editing, setEditing] = useState<IClubRules | null>(null);
 
-    const { token } = theme.useToken();
+    // Oldest first, so a rule keeps its number when others are added after it.
+    const rules = useMemo(() => [...(data?.content ?? [])].sort((a, b) => (a.id ?? 0) - (b.id ?? 0)), [data]);
 
-    const isAdmin =
-        loginInfo.roles.includes("ADMIN") ||
-        loginInfo.roles.includes("SUPERADMIN");
+    const editingIndex = editing ? rules.findIndex(rule => rule.id === editing.id) : -1;
+    const modalTitle = editing ? `Edit rule ${ruleNumber(editingIndex)}` : `Add rule ${ruleNumber(rules.length)}`;
 
-    const rules = clubRules?.content ?? [];
-
-    // Theme tokens exposed to CSS so the page is correct in dark & light mode.
-    const themeVars = {
-        "--cr-surface": token.colorBgElevated,
-        "--cr-surface-hover": token.colorFillQuaternary,
-        "--cr-border": token.colorBorderSecondary,
-        // Club identity — champagne gold accent instead of the generic blue.
-        "--cr-primary": club.gold,
-        "--cr-primary-bg": "rgba(198, 161, 91, 0.15)",
-        "--cr-gold-soft": club.goldSoft,
-        "--cr-navy-deep": club.navyDeep,
-        "--cr-text": token.colorText,
-        "--cr-text-secondary": token.colorTextSecondary,
-        "--cr-radius": `${token.borderRadiusLG}px`,
-    } as CSSProperties;
-
-    const showModal = (rule: IClubRules | null = null) => {
-        clearModalField();
-        setIsEdit(!!rule);
-        setCurrentRule(rule);
-        if (rule) {
-            form.setFieldsValue({ description: rule.description });
-        }
+    const openModal = (rule: IClubRules | null) => {
+        setEditing(rule);
+        form.resetFields();
+        form.setFieldsValue({ description: rule?.description ?? "" });
         setModalOpen(true);
     };
 
-    const clearModalField = () => {
-        form.resetFields();
-        setCurrentRule(null);
+    const closeModal = () => {
+        setModalOpen(false);
+        setEditing(null);
     };
 
-    const handleOk = async () => {
-        let values;
+    const save = async () => {
+        let values: { description: string };
         try {
             values = await form.validateFields();
         } catch {
-            // Form validation errors are shown inline by antd.
             return;
         }
-
-        setSubmitting(true);
+        const description = values.description.trim();
         try {
-            if (isEdit && currentRule) {
-                await updateClubRules({ ...currentRule, ...values }).unwrap();
-                message.success("Club rule updated successfully");
+            if (editing) {
+                await updateRule({ id: editing.id, description }).unwrap();
+                messageApi.success(`Rule ${ruleNumber(editingIndex)} updated.`);
             } else {
-                await createClubRules(values).unwrap();
-                message.success("Club rule created successfully");
+                await createRule({ description }).unwrap();
+                messageApi.success(`Rule ${ruleNumber(rules.length)} added.`);
             }
-            refetch();
-            setModalOpen(false);
-            clearModalField();
+            closeModal();
         } catch {
-            message.error("Failed to save club rule.");
-        } finally {
-            setSubmitting(false);
+            // The API layer already shows the server's message; keep the form open to fix it.
         }
     };
 
-    return (
-        <div className="club-rules-page" style={themeVars}>
-            {/* Hero banner */}
-            <div className="club-rules-hero">
-                <img
-                    src={clubRulesCover}
-                    alt="Club Rules"
-                    className="club-rules-hero-img"
-                />
-                <div className="club-rules-hero-overlay">
-                    <Title level={2} className="club-rules-hero-title">
-                        Club Rules
-                    </Title>
-                    <Text className="club-rules-hero-subtitle">
-                        Guidelines every member is expected to follow — on and
-                        off the pitch.
-                    </Text>
-                </div>
+    // As a numbered list, ready to paste into the team chat.
+    const copyAll = async () => {
+        const text = ["BRFC Club Rules", "", ...rules.map((rule, i) => `${i + 1}. ${normalise(rule.description)}`)].join(
+            "\n"
+        );
+        try {
+            await navigator.clipboard.writeText(text);
+            messageApi.success(`All ${rules.length} rules copied.`);
+        } catch {
+            messageApi.error("Couldn't copy the rules. Select the text and copy it instead.");
+        }
+    };
+
+    // ─── Body ─────────────────────────────────────────────────────────────────
+    let body: React.ReactNode;
+    if (isLoading) {
+        body = (
+            <ol className="cr-list">
+                {Array.from({ length: 6 }).map((_, i) => (
+                    <li key={i} className="cr-rule">
+                        <span className="cr-rule__num">{ruleNumber(i)}</span>
+                        <Skeleton active title={false} paragraph={{ rows: 2 }} className="cr-rule__skeleton" />
+                    </li>
+                ))}
+            </ol>
+        );
+    } else if (isError) {
+        body = (
+            <div className="cr-empty">
+                <span>Couldn't load the club rules.</span>
+                <button type="button" className="cr-btn" onClick={() => refetch()}>
+                    Try again
+                </button>
             </div>
-
-            <div className="club-rules-divider" />
-
-            <div className="club-rules-wrapper">
-                <div className="club-rules-bar">
-                    <Text className="club-rules-count">
-                        {rules.length}{" "}
-                        {rules.length === 1 ? "rule" : "rules"}
-                    </Text>
-                    {isAdmin && (
-                        <Button
-                            type="primary"
-                            icon={<PlusOutlined />}
-                            onClick={() => showModal()}
-                            className="club-rules-add-btn"
-                        >
-                            Add Rule
-                        </Button>
-                    )}
-                </div>
-
-                {isLoading || isFetching ? (
-                    <div className="club-rules-grid">
-                        {[1, 2, 3, 4].map((i) => (
-                            <div className="club-rules-card" key={i}>
-                                <Skeleton active title={false} paragraph={{ rows: 2 }} />
-                            </div>
-                        ))}
-                    </div>
-                ) : rules.length === 0 ? (
-                    <div className="club-rules-empty">
-                        <Empty
-                            description="No club rules added yet."
-                            image={Empty.PRESENTED_IMAGE_SIMPLE}
-                        >
-                            {isAdmin && (
-                                <Button
-                                    type="primary"
-                                    icon={<PlusOutlined />}
-                                    onClick={() => showModal()}
-                                >
-                                    Add the first rule
-                                </Button>
-                            )}
-                        </Empty>
-                    </div>
-                ) : (
-                    <ol className="club-rules-grid">
-                        {rules.map((rule, index) => (
-                            <li className="club-rules-card" key={rule.id ?? index}>
-                                <span className="club-rules-number">
-                                    {index + 1}
-                                </span>
-                                <Text className="club-rules-text">
-                                    {rule.description}
-                                </Text>
-                                {isAdmin && (
-                                    <Tooltip title="Edit rule">
-                                        <Button
-                                            type="text"
-                                            shape="circle"
-                                            icon={<EditOutlined />}
-                                            onClick={() => showModal(rule)}
-                                            className="club-rules-edit"
-                                            aria-label="Edit rule"
-                                        />
-                                    </Tooltip>
-                                )}
-                            </li>
-                        ))}
-                    </ol>
+        );
+    } else if (rules.length === 0) {
+        body = (
+            <div className="cr-empty">
+                <span>
+                    {canManage ? "No rules yet. Add the first one members should follow." : "No club rules have been added yet."}
+                </span>
+                {canManage && (
+                    <button type="button" className="cr-btn" onClick={() => openModal(null)}>
+                        <PlusOutlined /> Add the first rule
+                    </button>
                 )}
             </div>
+        );
+    } else {
+        body = (
+            <ol className="cr-list">
+                {rules.map((rule, i) => (
+                    <li key={rule.id ?? i} id={`rule-${i + 1}`} className="cr-rule">
+                        <span className="cr-rule__num" aria-hidden>
+                            {ruleNumber(i)}
+                        </span>
+                        <p className="cr-rule__text" lang={isBangla(rule.description) ? "bn" : undefined}>
+                            {rule.description}
+                        </p>
+                        {canManage && (
+                            <Tooltip title={`Edit rule ${ruleNumber(i)}`}>
+                                <button
+                                    type="button"
+                                    className="cr-rule__edit"
+                                    aria-label={`Edit rule ${i + 1}`}
+                                    onClick={() => openModal(rule)}
+                                >
+                                    <EditOutlined />
+                                </button>
+                            </Tooltip>
+                        )}
+                    </li>
+                ))}
+            </ol>
+        );
+    }
 
-            {/* Floating add button (mobile-friendly shortcut) */}
-            {isAdmin && (
-                <Tooltip title="Add new rule" placement="left">
-                    <Button
-                        type="primary"
-                        shape="circle"
-                        icon={<PlusOutlined />}
-                        className="club-rules-fab"
-                        onClick={() => showModal()}
-                        aria-label="Add new rule"
-                    />
-                </Tooltip>
-            )}
+    return (
+        <div className="cr-page">
+            {messageContext}
+            <section className={`cr-panel club-rise${rules.length > 1 ? " cr-panel--split" : ""}`}>
+                <header className="cr-head">
+                    <span className="cr-head__badge" aria-hidden>
+                        <ReadOutlined />
+                    </span>
+                    <div className="cr-head__text">
+                        <h1 className="cr-head__title">Club Rules</h1>
+                        <div className="cr-head__sub">
+                            {isLoading
+                                ? "Loading…"
+                                : rules.length === 0
+                                  ? "What every member plays by, on and off the pitch"
+                                  : `${rules.length} rule${rules.length === 1 ? "" : "s"} every member plays by, on and off the pitch`}
+                        </div>
+                    </div>
+                    <div className="cr-head__actions">
+                        {rules.length > 0 && (
+                            <Tooltip title="Copy every rule as a numbered list, ready to paste into the team chat">
+                                <button type="button" className="cr-btn cr-btn--quiet" onClick={copyAll}>
+                                    <CopyOutlined /> <span className="cr-btn__label">Copy all</span>
+                                </button>
+                            </Tooltip>
+                        )}
+                        {canManage && (
+                            <Button type="primary" icon={<PlusOutlined />} onClick={() => openModal(null)}>
+                                Add rule
+                            </Button>
+                        )}
+                    </div>
+                </header>
+                {body}
+            </section>
 
             <Modal
-                title={isEdit ? "Edit Club Rule" : "Create Club Rule"}
+                title={modalTitle}
                 open={modalOpen}
-                onOk={handleOk}
-                confirmLoading={submitting}
-                onCancel={() => setModalOpen(false)}
-                okText={isEdit ? "Update" : "Create"}
-                className="club-rules-modal"
-                destroyOnClose
-                centered
+                onOk={save}
+                onCancel={closeModal}
+                okText={editing ? "Save changes" : "Add rule"}
+                confirmLoading={isCreating || isUpdating}
+                // Keeps the form mounted, so it can be filled in before the modal opens.
+                forceRender
+                className="cr-modal"
             >
-                <Form form={form} layout="vertical">
+                <Form form={form} layout="vertical" autoComplete="off">
                     <Form.Item
                         name="description"
-                        label="Description"
+                        label="Rule"
+                        extra="Write it the way members should read it. Bangla or English both work."
                         rules={[
+                            { required: true, whitespace: true, message: "Write the rule first." },
                             {
-                                required: true,
-                                message: "Please enter the rule description",
+                                validator: (_, value?: string) => {
+                                    const text = normalise(value);
+                                    const twin = rules.findIndex(
+                                        rule => rule.id !== editing?.id && normalise(rule.description) === text
+                                    );
+                                    return text && twin >= 0
+                                        ? Promise.reject(new Error(`This is already rule ${ruleNumber(twin)}.`))
+                                        : Promise.resolve();
+                                },
                             },
                         ]}
                     >
                         <Input.TextArea
-                            placeholder="Enter club rule description"
-                            autoSize={{ minRows: 3, maxRows: 6 }}
+                            className="cr-modal__text"
+                            placeholder="e.g. Monthly fees are due by the 5th of each month."
+                            autoSize={{ minRows: 4, maxRows: 10 }}
+                            showCount
                         />
                     </Form.Item>
                 </Form>
