@@ -1,704 +1,480 @@
-import { EditOutlined, SearchOutlined, PlusOutlined, CalendarOutlined } from "@ant-design/icons";
-import { notifyRequestError } from "../../../utils/errorNotification";
-import {
-    Button,
-    DatePicker,
-    DatePickerProps,
-    Form,
-    Input,
-    InputNumber,
-    InputRef,
-    Modal,
-    Select,
-    Space,
-    Spin,
-    Typography,
-} from "antd";
+import { ReactNode, useMemo, useState } from "react";
+import { Tooltip } from "antd";
+import { CloseOutlined, EditOutlined, WalletOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
-import "../../../theme/clubTable.css";
-
-import Table, { ColumnsType } from "antd/es/table";
-import Title from "antd/es/typography/Title";
-import { useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 import IAcCollection from "../../../interfaces/IAcCollection";
-import IPlayer from "../../../interfaces/IPlayer";
-import { API_URL } from "../../../settings";
-import axiosApi from "../../../state/api/axiosBase";
 import { selectLoginInfo } from "../../../state/slices/loginInfoSlice";
-import FormatCurrencyWithSymbol from "../../Util/FormatCurrencyWithSymbol";
-import PlayerMonthlyAmountChart from "./PlayerMonthlyAmountChart";
-const { Text } = Typography;
+import { useGetAcCollectionsQuery } from "../../../state/features/account/accountSlice";
+import { useGetMyCashInHandQuery } from "../../../state/features/account/myCashInHandSlice";
+import { isAdmin } from "../../../utils/roleUtils";
+import {
+    AcHead,
+    CustodianButton,
+    EmptyState,
+    ErrorState,
+    Money,
+    SearchBox,
+    SkeletonRows,
+    YearStepper,
+    matchesQuery,
+} from "../AcKit";
+import MonthTiles, { MonthTotal, MonthUnit } from "../MonthTiles";
+import CollectionFormModal, { playerIdsOf } from "./CollectionFormModal";
 
+const PLAYERS_UNIT: MonthUnit = { one: "player", many: "players", short: "paid", joiner: "from" };
+
+/** Faces shown on a row; the names beside them say how many more there are. */
+const FACES_MAX = 3;
+
+/** A row lists up to this many payers; past it, the first two show and the rest fold into "+n". */
+const NAMES_MAX = 3;
+const NAMES_FOLDED = 2;
+
+interface MonthGroup {
+    key: string;
+    label: string;
+    rows: IAcCollection[];
+    total: number;
+    players: number;
+}
+
+const monthKey = (value: string | Date) => dayjs(value).format("YYYY-MM");
+
+interface Payer {
+    id: number;
+    name: string;
+    photoUrl?: string;
+}
+
+const payersOf = (collection: IAcCollection): Payer[] =>
+    collection.players?.length
+        ? [...collection.players]
+              .map(p => ({ id: p.id, name: p.name, photoUrl: p.photoUrl }))
+              .sort((a, b) => a.name.localeCompare(b.name))
+        : (collection.allPayersName ?? "")
+              .split(",")
+              .map(name => name.trim())
+              .filter(Boolean)
+              .map((name, i) => ({ id: -i - 1, name }));
+
+/** "MA" for "Md. Alman Hossain", skipping the honorific so the initials say who it is. */
+const initialsOf = (name: string) =>
+    name
+        .split(/\s+/)
+        .filter(word => !/^md\.?$/i.test(word))
+        .slice(0, 2)
+        .map(word => word[0]?.toUpperCase() ?? "")
+        .join("") || "?";
+
+/**
+ * Membership fees received: a strip of what came in for each month of the year, then the
+ * collections themselves, grouped by the month they pay for.
+ */
 function AcCollection() {
     const loginInfo = useSelector(selectLoginInfo);
-    const canManage =
-        loginInfo.roles.includes("ADMIN") || loginInfo.roles.includes("SUPERADMIN");
-    const searchInput = useRef<InputRef>(null);
-    const [tableLoadingSpin, setTableSpinLoading] = useState(false);
-    const [playerApiLoading, setPlayerApiLoading] = useState(false);
+    const canManage = isAdmin(loginInfo.roles ?? []);
 
-    const [acCollectionForm] = Form.useForm();
-    const [acCollections, setAcCollections] = useState<IAcCollection[]>([]);
-    const [acCollectionId, setAcCollectionId] = useState<number>();
-    const [isFormDisabled, setIsFormDisabled] = useState(false);
-    const [playerListSize, setPlayerListSize] = useState(0);
-    const [paymentAmount, setPaymentAmount] = useState(1000);
-    const [players, setPlayers] = useState<IPlayer[]>([]);
+    const { data, isLoading, isError, refetch } = useGetAcCollectionsQuery();
+    // Admins only: the endpoint is closed to players, and only an admin could act on the answer.
+    const { data: cashData } = useGetMyCashInHandQuery(undefined, { skip: !canManage });
+    const cash = cashData?.content;
+    // The server pays a new collection into the recorder's own cash account, so only a member who
+    // holds one can record. Editing keeps the original voucher's account, so any admin can correct.
+    const canRecord = canManage && !!cash?.custodian;
 
-    const [selectedDate, setSelectedDate] = useState<string | string[]>(
-        dayjs().format("YYYY-MM-DD")
-    );
-    const [selectedMonth, setSelectedMonth] = useState<string | string[]>(
-        dayjs().format("YYYY-MM-01")
-    );
-
-    // Modal related properties
-    const [modalLoadingSpin, setModalSpinLoading] = useState(false);
-    const [modalState, setModalState] = useState("CREATE");
-    const [modalOkButtonText, setModalOkButtonText] = useState("Create");
+    const [year, setYear] = useState<number | null>(null);
+    const [month, setMonth] = useState<number | null>(null);
+    const [search, setSearch] = useState("");
+    const [expanded, setExpanded] = useState<Set<number>>(new Set());
     const [modalOpen, setModalOpen] = useState(false);
-    const [modalConfirmLoading, setModalConfirmLoading] = useState(false);
-    const [isMultiPlayers, setIsMultiPlayers] = useState(false);
+    /** The collection being corrected, or null when the modal records a new one. */
+    const [editing, setEditing] = useState<IAcCollection | null>(null);
 
-    // console.log(acCollections.map((item) => dayjs(item.monthOfPayment).format("MMMM")));
-    const getUniqueMonths = () => {
-        return [
-            ...new Set(
-                acCollections.map((item) =>
-                    dayjs(item.monthOfPayment).format("MMMM")
-                )
-            ),
-        ];
-    };
+    // Newest first, as the server sends them: by id, which is the order they were recorded in.
+    const collections = useMemo(() => data?.content ?? [], [data]);
 
-    const getUniqueYears = () => {
-        return [
-            ...new Set(acCollections.map((item) => dayjs(item.date).year())),
-        ];
-    };
+    // Fixed for the visit, so the figures below don't shift under a page left open past midnight.
+    const [now] = useState(() => dayjs());
+    const years = useMemo(() => {
+        const found = collections.map(c => dayjs(c.monthOfPayment).year());
+        return { min: Math.min(now.year(), ...found), max: Math.max(now.year(), ...found) };
+    }, [collections, now]);
+    // This year until another is picked, unless this year has nothing and an earlier one does.
+    const defaultYear = useMemo(() => {
+        const withData = new Set(collections.map(c => dayjs(c.monthOfPayment).year()));
+        if (withData.size === 0 || withData.has(now.year())) return now.year();
+        return Math.max(...Array.from(withData));
+    }, [collections, now]);
+    const shownYear = year ?? defaultYear;
 
-    useEffect(() => {
-        getAcCollectionList();
-        getPlayers();
-    }, []);
-
-    const getAcCollectionList = () => {
-        setTableSpinLoading(true);
-        axiosApi
-            .get(`${API_URL}/ac/collections`)
-            .then((response) => {
-                response.data.content.forEach(
-                    (x: { [x: string]: any; id: any }) => {
-                        x["key"] = x.id;
-                    }
-                );
-                setAcCollections(response.data.content);
-                setTableSpinLoading(false);
-            })
-            .catch((err) => {
-                console.log("server error", err);
-                setTableSpinLoading(false);
-            });
-    };
-
-    useEffect(() => {
-        if (modalState === "CREATE") {
-            setModalOkButtonText("Create");
-            setIsFormDisabled(false);
-            setAcCollectionId(0);
-        } else {
-            setModalOkButtonText("Change");
-            setIsFormDisabled(false);
+    // Header figures, always about now rather than the year being browsed.
+    const header = useMemo(() => {
+        const thisMonth = now.format("YYYY-MM");
+        let monthTotal = 0;
+        let yearTotal = 0;
+        const paid = new Set<number>();
+        for (const c of collections) {
+            const paidFor = dayjs(c.monthOfPayment);
+            if (paidFor.year() === now.year()) yearTotal += Number(c.totalAmount);
+            if (paidFor.format("YYYY-MM") === thisMonth) {
+                monthTotal += Number(c.totalAmount);
+                playerIdsOf(c).forEach(id => paid.add(id));
+            }
         }
-    }, [modalState]);
+        return { monthTotal, yearTotal, paid: paid.size };
+    }, [collections, now]);
 
-    const showModal = () => {
-        setModalOkButtonText("Create");
-        clearModalField();
-        setIsMultiPlayers(false);
+    const monthTotals = useMemo<MonthTotal[]>(() => {
+        const totals = Array.from({ length: 12 }, () => ({ total: 0, ids: new Set<number>() }));
+        for (const c of collections) {
+            const paidFor = dayjs(c.monthOfPayment);
+            if (paidFor.year() !== shownYear) continue;
+            const slot = totals[paidFor.month()];
+            slot.total += Number(c.totalAmount);
+            playerIdsOf(c).forEach(id => slot.ids.add(id));
+        }
+        return totals.map(t => ({ total: t.total, count: t.ids.size }));
+    }, [collections, shownYear]);
+
+    const shown = useMemo(
+        () =>
+            collections.filter(c => {
+                const paidFor = dayjs(c.monthOfPayment);
+                return (
+                    paidFor.year() === shownYear &&
+                    (month === null || paidFor.month() === month) &&
+                    matchesQuery(search, c.allPayersName, c.transactionId, c.voucherCode, c.description, c.totalAmount)
+                );
+            }),
+        [collections, shownYear, month, search]
+    );
+
+    // Latest month first; inside a month, the latest received first.
+    const groups = useMemo<MonthGroup[]>(() => {
+        const byMonth = new Map<string, IAcCollection[]>();
+        for (const c of shown) {
+            const key = monthKey(c.monthOfPayment);
+            byMonth.set(key, [...(byMonth.get(key) ?? []), c]);
+        }
+        return Array.from(byMonth.entries())
+            .sort(([a], [b]) => b.localeCompare(a))
+            .map(([key, rows]) => {
+                const ids = new Set<number>();
+                rows.forEach(r => playerIdsOf(r).forEach(id => ids.add(id)));
+                return {
+                    key,
+                    label: dayjs(`${key}-01`).format("MMMM YYYY"),
+                    rows: [...rows].sort((a, b) => dayjs(b.date).diff(dayjs(a.date)) || b.id - a.id),
+                    total: rows.reduce((sum, r) => sum + Number(r.totalAmount), 0),
+                    players: ids.size,
+                };
+            });
+    }, [shown]);
+
+    const shownTotal = groups.reduce((sum, g) => sum + g.total, 0);
+    const filtered = month !== null || search.trim() !== "";
+
+    const pickYear = (next: number) => {
+        setYear(next);
+        setMonth(null);
+    };
+
+    const toggleExpanded = (id: number) =>
+        setExpanded(prev => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+
+    const openCreate = () => {
+        setEditing(null);
         setModalOpen(true);
     };
 
-    const showModalForMultiple = () => {
-        clearModalField();
+    const openEdit = (collection: IAcCollection) => {
+        setEditing(collection);
         setModalOpen(true);
-        setModalOkButtonText("Create(s)");
-        setIsMultiPlayers(true);
     };
 
-    const clearModalField = () => {
-        acCollectionForm.resetFields();
-        setSelectedDate(dayjs().format("YYYY-MM-DD"));
-        setSelectedMonth(dayjs().format("YYYY-MM-01"));
-        setPaymentAmount(1000);
-    };
-
-    const handleCancel = () => {
+    const closeModal = () => {
         setModalOpen(false);
-        setModalSpinLoading(false);
-        setModalState("CREATE");
+        setEditing(null);
     };
 
-    const handleSearch = (selectedKeys: any, confirm: any, dataIndex: any) => {
-        confirm();
+    /*
+     * Cells marked acl-w only show on a wide panel, where each collection fits on one line with a
+     * column per fact, in ledger order: date, references, who and why, then the figures. Cells
+     * marked acl-m are the stacked versions of the same facts for a panel too narrow for that.
+     * acPages.css switches between them.
+     */
+    const row = (c: IAcCollection) => {
+        const payers = payersOf(c);
+        const names = payers.map(p => p.name);
+        const many = payers.length > 1;
+        const folds = payers.length > NAMES_MAX;
+        const isOpen = expanded.has(c.id);
+        const received = dayjs(c.date);
+        return (
+            <li key={c.id} className="acp-tr acp-tr--hover acl-row">
+                <span className="acl-date acl-c-date" title={`Received ${received.format("dddd, D MMMM YYYY")}`}>
+                    <b>{received.format("DD")}</b> {received.format("MMM")}
+                    <span className="acl-date__yr"> {received.format("YYYY")}</span>
+                </span>
+                <span className="acp-code acl-w" title="Transaction ID">
+                    {c.transactionId}
+                </span>
+                <span className="acl-voucher acl-w" title="Receipt voucher">
+                    {c.voucherCode ?? "—"}
+                </span>
+                <span className="acl-who">
+                    <span className="acl-faces" aria-hidden>
+                        {payers.slice(0, FACES_MAX).map(p => (
+                            <span key={p.id} className="acl-face">
+                                {p.photoUrl ? <img src={p.photoUrl} alt="" loading="lazy" /> : initialsOf(p.name)}
+                            </span>
+                        ))}
+                    </span>
+                    <span className="acp-stack acl-who__text">
+                        <span className="acl-names">
+                            <span className="acp-name acl-name" title={names.join(", ")}>
+                                {(folds && !isOpen ? names.slice(0, NAMES_FOLDED) : names).join(", ") || "—"}
+                            </span>
+                            {folds && (
+                                <button
+                                    type="button"
+                                    className="acl-more"
+                                    aria-expanded={isOpen}
+                                    onClick={() => toggleExpanded(c.id)}
+                                >
+                                    {isOpen ? "Less" : `+${names.length - NAMES_FOLDED}`}
+                                </button>
+                            )}
+                        </span>
+                        {c.description && (
+                            <span className="acp-desc acl-m" title={c.description}>
+                                {c.description}
+                            </span>
+                        )}
+                        <span className="acl-mini">
+                            {received.format("DD MMM")} · <span className="acp-code">{c.transactionId}</span>
+                        </span>
+                    </span>
+                </span>
+                <span className="acl-note acl-w" title={c.description || undefined}>
+                    {c.description || <span className="acl-none">—</span>}
+                </span>
+                <span className="acl-num acl-w">
+                    <Money value={Number(c.amount)} />
+                </span>
+                <span className="acl-num acl-count acl-w">{payers.length}</span>
+                <span className="acp-stack acl-amt">
+                    <Money value={Number(c.totalAmount)} className="acl-amt__total" />
+                    {many && (
+                        <span className="acl-amt__each acl-m">
+                            {payers.length} × <Money value={Number(c.amount)} />
+                        </span>
+                    )}
+                </span>
+                <span className="acp-stack acl-ref acl-m">
+                    <span className="acp-code" title="Transaction ID">
+                        {c.transactionId}
+                    </span>
+                    <span className="acl-voucher" title="Receipt voucher">
+                        {c.voucherCode ?? "No voucher"}
+                    </span>
+                </span>
+                {canManage && (
+                    <span className="acp-actions">
+                        <Tooltip title="Edit collection">
+                            <button
+                                type="button"
+                                className="acp-icon-btn"
+                                aria-label={`Edit collection ${c.transactionId}`}
+                                onClick={() => openEdit(c)}
+                            >
+                                <EditOutlined />
+                            </button>
+                        </Tooltip>
+                    </span>
+                )}
+            </li>
+        );
     };
 
-    const handleReset = (clearFilters: any) => {
-        clearFilters();
-    };
-
-    const getColumnSearchProps = (dataIndex: any) => ({
-        filterDropdown: ({
-            setSelectedKeys,
-            selectedKeys,
-            confirm,
-            clearFilters,
-        }: any) => (
-            <div style={{ padding: 8 }}>
-                <Input
-                    placeholder={`Search ${dataIndex}`}
-                    value={selectedKeys[0]}
-                    onChange={(e) =>
-                        setSelectedKeys(e.target.value ? [e.target.value] : [])
-                    }
-                    onPressEnter={() =>
-                        handleSearch(selectedKeys, confirm, dataIndex)
-                    }
-                    style={{ marginBottom: 8, display: "block" }}
+    let body: ReactNode;
+    if (isLoading) {
+        body = <SkeletonRows rows={7} />;
+    } else if (isError) {
+        body = <ErrorState what="collections" onRetry={refetch} />;
+    } else if (collections.length === 0) {
+        body = (
+            <EmptyState
+                action={
+                    canRecord ? (
+                        <button type="button" className="acp-btn" onClick={openCreate}>
+                            Record the first collection
+                        </button>
+                    ) : undefined
+                }
+            >
+                No collections recorded yet.
+            </EmptyState>
+        );
+    } else {
+        body = (
+            <>
+                <MonthTiles
+                    title="Collected by month"
+                    year={shownYear}
+                    months={monthTotals}
+                    unit={PLAYERS_UNIT}
+                    selected={month}
+                    onSelect={setMonth}
                 />
-                <Space>
-                    <Button
-                        type="primary"
-                        onClick={() =>
-                            handleSearch(selectedKeys, confirm, dataIndex)
+                {groups.length === 0 ? (
+                    <EmptyState
+                        action={
+                            filtered ? (
+                                <button
+                                    type="button"
+                                    className="acp-btn"
+                                    onClick={() => {
+                                        setMonth(null);
+                                        setSearch("");
+                                    }}
+                                >
+                                    Show all of {shownYear}
+                                </button>
+                            ) : undefined
                         }
-                        icon={<SearchOutlined />}
-                        size="small"
-                        style={{ width: 90 }}
                     >
-                        Search
-                    </Button>
-                    <Button
-                        onClick={() =>
-                            clearFilters && handleReset(clearFilters)
-                        }
-                        size="small"
-                        style={{ width: 90 }}
-                    >
-                        Reset
-                    </Button>
-                    <Button
-                        type="link"
-                        size="small"
-                        onClick={() => {
-                            confirm({ closeDropdown: false });
-                        }}
-                    >
-                        Filter
-                    </Button>
-                </Space>
-            </div>
-        ),
-        filterIcon: (filtered: any) => (
-            <SearchOutlined
-                style={{ color: filtered ? "#c6a15b" : undefined }}
-            />
-        ),
-        onFilter: (value: any, record: any) =>
-            record[dataIndex]
-                ?.toString()
-                ?.toLowerCase()
-                ?.includes(value.toLowerCase()),
-        onFilterDropdownOpenChange: (visible: any) => {
-            if (visible) {
-                setTimeout(() => searchInput.current?.select(), 100);
-            }
-        },
-        render: (text: any) => text,
-    });
-
-    // table rendering settings
-    const acCollectionColumns: ColumnsType<IAcCollection> = [
-        {
-            title: "TrxID",
-            dataIndex: "transactionId",
-            key: "transactionId",
-            ...getColumnSearchProps("transactionId"),
-            render: (trx: string) =>
-                trx ? <span className="brfc-chip">{trx}</span> : <Text type="secondary">—</Text>,
-        },
-        {
-            title: "Date",
-            dataIndex: "date",
-            key: "date",
-            render: (_, record) => (
-                <Space size={7}>
-                    <CalendarOutlined style={{ color: "#c6a15b", fontSize: 13 }} />
-                    <Text type="secondary" style={{ fontVariantNumeric: "tabular-nums" }}>
-                        {dayjs(record.date).format("YYYY-MMM-DD")}
-                    </Text>
-                </Space>
-            ),
-            sorter: (a, b) => dayjs(a.date).unix() - dayjs(b.date).unix(),
-            filters: getUniqueYears().map((year) => ({
-                text: year.toString(),
-                value: year,
-            })),
-            onFilter: (value, record) => {
-                return dayjs(record.date).year() === value;
-            },
-        },
-        {
-            title: "Month Of Payment",
-            dataIndex: "monthOfPayment",
-            key: "monthOfPayment",
-            render: (_, record) => (
-                <Text type="secondary">{dayjs(record.monthOfPayment).format("MMM YYYY")}</Text>
-            ),
-            sorter: (a, b) =>
-                dayjs(a.monthOfPayment).unix() - dayjs(b.monthOfPayment).unix(),
-            filters: getUniqueMonths().map((month) => ({
-                text: month,
-                value: month,
-            })),
-            onFilter: (value, record) => {
-                return dayjs(record.monthOfPayment).format("MMMM") === value;
-            },
-        },
-        {
-            title: "Payeer Name",
-            dataIndex: "allPayersName",
-            key: "allPayersName",
-            render: (_: any, record: IAcCollection) => {
-                if (record.players.length > 1) {
-                    return <>Expand to see</>;
-                } else {
-                    return <span>{record.allPayersName}</span>;
-                }
-            },
-        },
-        Table.EXPAND_COLUMN,
-        {
-            title: "Amount",
-            dataIndex: "amount",
-            key: "amount",
-            align: "right",
-            render: (_: any, record: IAcCollection) => (
-                <span className="brfc-amount">
-                    <FormatCurrencyWithSymbol amount={record.amount} />
-                </span>
-            ),
-            sorter: (a, b) => a.amount - b.amount,
-        },
-        {
-            title: "Voucher",
-            dataIndex: "voucherCode",
-            key: "voucherCode",
-            ...getColumnSearchProps("voucherCode"),
-            render: (code: string) =>
-                code ? <span className="brfc-chip">{code}</span> : <Text type="secondary">—</Text>,
-        },
-        {
-            title: "Total Amount",
-            dataIndex: "totalAmount",
-            key: "totalAmount",
-            align: "right",
-            render: (_: any, record: IAcCollection) => (
-                <span className="brfc-amount" style={{ color: "#c6a15b" }}>
-                    <FormatCurrencyWithSymbol amount={record.totalAmount} />
-                </span>
-            ),
-            sorter: (a, b) => a.amount - b.amount,
-        },
-        ...(canManage
-            ? [
-                  {
-                      title: "Action",
-                      key: "action",
-                      render: (_: any, record: IAcCollection) => (
-                          <Button
-                              size="small"
-                              icon={<EditOutlined />}
-                              className="brfc-act-btn"
-                              onClick={() => updateAction(record.id)}
-                          >
-                              Edit
-                          </Button>
-                      ),
-                  },
-              ]
-            : []),
-    ];
-
-    const onChangeDate: DatePickerProps["onChange"] = (date, dateString) => {
-        setSelectedDate(dateString);
-    };
-
-    const onChangeMonth: DatePickerProps["onChange"] = (date, dateString) => {
-        setSelectedMonth(dateString + "-01");
-    };
-
-    const onChangeAmount = (value: number) => {
-        setPaymentAmount(value);
-    };
-
-    const modalFormSubmit = async () => {
-        try {
-            await acCollectionForm.validateFields();
-            setModalConfirmLoading(true);
-
-            const playerIds = acCollectionForm.getFieldValue("playerIds");
-
-            const requestData = {
-                playerIds: Array.isArray(playerIds) ? playerIds : [playerIds],
-                amount: acCollectionForm.getFieldValue("amount"),
-                description: acCollectionForm.getFieldValue("description"),
-                monthOfPayment: selectedMonth,
-                date: selectedDate,
-            };
-
-            if (modalState === "CREATE") {
-                axiosApi
-                    .post(`${API_URL}/ac/collections`, requestData)
-                    .then(() => {
-                        setModalOpen(false);
-                        clearModalField();
-                        setModalConfirmLoading(false);
-                        getAcCollectionList();
-                    })
-                    .catch((err) => {
-                        notifyRequestError(err, "Could not save the collection");
-                        setModalConfirmLoading(false);
-                    });
-            } else {
-                axiosApi
-                    .put(
-                        `${API_URL}/ac/collections/${acCollectionId}`,
-                        requestData
-                    )
-                    .then(() => {
-                        clearModalField();
-                        setModalOpen(false);
-                        setModalConfirmLoading(false);
-                        getAcCollectionList();
-                        setModalState("CREATE");
-                    })
-                    .catch((err) => {
-                        notifyRequestError(err, "Could not save the collection");
-                        setModalConfirmLoading(false);
-                    });
-            }
-        } catch (errorInfo) {
-            console.log("Failed:", errorInfo);
-        }
-    };
-
-    const getPlayers = () => {
-        setPlayerApiLoading(true);
-        axiosApi
-            .get(`${API_URL}/players`)
-            .then((response) => {
-                if (response.data?.content) {
-                    response.data?.content.forEach(
-                        (x: { [x: string]: any; id: any }) => {
-                            x["key"] = x.id;
-                        }
-                    );
-                    setPlayers(response.data.content);
-                }
-                setPlayerApiLoading(false);
-            })
-            .catch((err) => {
-                console.log("server error", err);
-                setPlayerApiLoading(false);
-            });
-    };
-
-    const onChangePlayerList = (selectedValues: any) => {
-        setPlayerListSize(selectedValues.length);
-    };
-
-    const updateAction = (id: number) => {
-        setAcCollectionId(id);
-        setModalState("UPDATE");
-        showModal();
-        setModalSpinLoading(true);
-        axiosApi
-            .get(`${API_URL}/ac/collections/${id}`)
-            .then((response) => {
-                const formattedDate = dayjs(response.data.content.date).format(
-                    "YYYY-MM-DD"
-                );
-                const formattedMonthOfPayment = dayjs(
-                    response.data.content.monthOfPayment
-                ).format("YYYY-MM");
-
-                setSelectedDate(formattedDate);
-                setSelectedMonth(formattedMonthOfPayment + "-01");
-
-                acCollectionForm.setFieldsValue({
-                    transactionId: response.data.content.transactionId,
-                    playerIds: response.data.content.playerIds,
-                    amount: response.data.content.amount,
-                    description: response.data.content.description,
-                    monthOfPayment: dayjs(
-                        response.data.content.monthOfPayment,
-                        "YYYY-MM"
-                    ),
-                    date: dayjs(response.data.content.date, "YYYY-MM-DD"),
-                });
-
-                // Check if playerIds has more than 1 element
-                const playerIds = response.data.content.playerIds;
-                if (Array.isArray(playerIds) && playerIds.length > 1) {
-                    setModalOkButtonText("Change(s)");
-                    setIsMultiPlayers(true);
-                } else {
-                    setModalOkButtonText("Change");
-                    setIsMultiPlayers(false);
-                }
-
-                setModalSpinLoading(false);
-            })
-            .catch((err) => {
-                console.log("server error", err);
-                setModalSpinLoading(false);
-            });
-    };
+                        {search.trim()
+                            ? `No collections in ${month === null ? shownYear : dayjs().year(shownYear).month(month).format("MMMM YYYY")} match "${search.trim()}".`
+                            : month !== null
+                            ? `Nothing collected for ${dayjs().year(shownYear).month(month).format("MMMM YYYY")}.`
+                            : `Nothing collected for ${shownYear}.`}
+                    </EmptyState>
+                ) : (
+                    <ul className={`acl-list${canManage ? " acl-list--edit" : ""}`}>
+                        <li className="acp-tr acp-thead acl-row" aria-hidden>
+                            <span className="acl-c-date">Received</span>
+                            <span className="acl-w">TrxID</span>
+                            <span className="acl-w">Voucher</span>
+                            <span>Paid by</span>
+                            <span className="acl-w">Comment</span>
+                            <span className="acl-w acp-r">Rate</span>
+                            <span className="acl-w acp-r">Players</span>
+                            <span className="acp-r">Amount</span>
+                            <span className="acl-ref acl-m">Reference</span>
+                            {canManage && <span />}
+                        </li>
+                        {groups.map(group => (
+                            <li key={group.key} className="acl-group">
+                                <div className="acp-tr acp-group acl-row">
+                                    <span className="acp-group__name acl-lead">
+                                        <span className="acp-panel__title">{group.label}</span>
+                                        <span className="acp-group__count">
+                                            {group.players} player{group.players === 1 ? "" : "s"} · {group.rows.length}{" "}
+                                            collection{group.rows.length === 1 ? "" : "s"}
+                                        </span>
+                                    </span>
+                                    <span className="acl-amt">
+                                        <Money value={group.total} />
+                                    </span>
+                                </div>
+                                <ul>{group.rows.map(row)}</ul>
+                            </li>
+                        ))}
+                        <li className="acp-tr acp-total acl-row">
+                            <span className="acp-total__label acl-lead">
+                                {filtered ? "Shown" : shownYear} · {shown.length} collection{shown.length === 1 ? "" : "s"}
+                            </span>
+                            <span className="acl-amt">
+                                <Money value={shownTotal} />
+                            </span>
+                        </li>
+                    </ul>
+                )}
+            </>
+        );
+    }
 
     return (
-        <div className="brfc-page">
-            {/* Page header */}
-            <div className="brfc-page-header">
-                <Title level={2} style={{ margin: 0, lineHeight: 1.1 }}>Payment Collections</Title>
-                {canManage && (
-                    <Space>
-                        <Button type="primary" icon={<PlusOutlined />} onClick={showModal}>
-                            New Collection
-                        </Button>
-                        <Button icon={<PlusOutlined />} onClick={showModalForMultiple}>
-                            Bulk Collect
-                        </Button>
-                    </Space>
-                )}
-            </div>
-
-            {/* Gold divider under the header */}
-            <div className="brfc-gold-divider" />
-
-            {acCollections && <PlayerMonthlyAmountChart acCollections={acCollections} />}
-
-            <Table
-                loading={tableLoadingSpin}
-                size="small"
-                rowKey="id"
-                className="brfc-club-table"
-                style={{ borderRadius: 10, overflow: "hidden", marginTop: 16 }}
-                dataSource={acCollections}
-                columns={acCollectionColumns}
-                expandable={{
-                    expandedRowRender: (record) => (
-                        <p style={{ margin: 0 }}>
-                            {record.allPayersName}
-                        </p>
-                    ),
-                    rowExpandable: (record) =>
-                        record.players.length > 1,
-                }}
-                pagination={{
-                    showTotal: (total) => `Total ${total} records`,
-                }}
-                scroll={{ x: "max-content" }}
+        <div className="acp-page">
+            <AcHead
+                icon={<WalletOutlined />}
+                title="Collections"
+                sub="Membership fees, by the month paid for"
+                stats={
+                    isLoading || isError
+                        ? undefined
+                        : [
+                              {
+                                  label: now.format("MMMM"),
+                                  value: <Money value={header.monthTotal} />,
+                                  tone: "gold",
+                                  title: `Collected for ${now.format("MMMM YYYY")}`,
+                              },
+                              {
+                                  label: "Players paid",
+                                  value: header.paid,
+                                  title: `Players with a collection for ${now.format("MMMM YYYY")}`,
+                              },
+                              {
+                                  label: `${now.year()} so far`,
+                                  value: <Money value={header.yearTotal} />,
+                                  title: `Collected for the months of ${now.year()}`,
+                              },
+                          ]
+                }
+                actions={
+                    <CustodianButton
+                        canManage={canManage}
+                        custodian={cash?.custodian}
+                        label="Record collection"
+                        why="Only a member who holds club cash can record a collection: the money goes into their cash account."
+                        onClick={openCreate}
+                    />
+                }
             />
 
-                        <Modal
-                            title="Payment Collection"
-                            open={modalOpen}
-                            onOk={modalFormSubmit}
-                            confirmLoading={modalConfirmLoading}
-                            onCancel={handleCancel}
-                            okText={modalOkButtonText}
-                            okButtonProps={{ disabled: isFormDisabled }}
-                            width={700}
-                        >
-                            <Spin spinning={modalLoadingSpin}>
-                                <div style={{ padding: "0 16px" }}>
-                                    <Form
-                                        name="acCollectionForm"
-                                        form={acCollectionForm}
-                                        labelCol={{ span: 6 }}
-                                        wrapperCol={{ span: 18 }}
-                                        initialValues={{
-                                            remember: true,
-                                            date: dayjs(),
-                                            monthOfPayment: dayjs(),
-                                            amount: 1000,
-                                        }}
-                                        autoComplete="off"
-                                        disabled={isFormDisabled}
-                                    >
-                                        {modalState !== "CREATE" && (
-                                            <Form.Item
-                                                label="Transaction ID"
-                                                name="transactionId"
-                                                style={{ marginBottom: "16px" }}
-                                            >
-                                                <Input
-                                                    readOnly={true}
-                                                    style={{
-                                                        borderRadius: "4px",
-                                                    }}
-                                                />
-                                            </Form.Item>
-                                        )}
+            <section className="acp-panel club-rise">
+                {!isLoading && !isError && collections.length > 0 && (
+                    <div className="acp-toolbar">
+                        <YearStepper year={shownYear} min={years.min} max={years.max} onChange={pickYear} />
+                        {month !== null && (
+                            <button
+                                type="button"
+                                className="acp-chip is-on"
+                                onClick={() => setMonth(null)}
+                                aria-label={`Showing ${dayjs().month(month).format("MMMM")} only. Show the whole year.`}
+                            >
+                                {dayjs().month(month).format("MMMM")}
+                                <CloseOutlined className="acl-chip-x" />
+                            </button>
+                        )}
+                        <div className="acp-toolbar__end">
+                            <span className="acp-toolbar__count">
+                                {shown.length} collection{shown.length === 1 ? "" : "s"}
+                            </span>
+                            <SearchBox value={search} onChange={setSearch} placeholder="Search player, TrxID, voucher…" />
+                        </div>
+                    </div>
+                )}
+                {body}
+            </section>
 
-                                        <Form.Item
-                                            label="Player"
-                                            name="playerIds"
-                                            rules={[
-                                                {
-                                                    required: true,
-                                                    message:
-                                                        "Player can not be null!",
-                                                },
-                                            ]}
-                                            style={{ marginBottom: "16px" }}
-                                        >
-                                            <Select
-                                                virtual
-                                                mode={
-                                                    isMultiPlayers
-                                                        ? "multiple"
-                                                        : undefined
-                                                }
-                                                showSearch
-                                                placeholder="Select a Player"
-                                                filterOption={(input, option) =>
-                                                    (option?.label ?? "")
-                                                        .toLowerCase()
-                                                        .includes(
-                                                            input.toLowerCase()
-                                                        )
-                                                }
-                                                options={players.map(
-                                                    (player) => ({
-                                                        value: player.id,
-                                                        label: `${player.name} [${player.employeeId}]`,
-                                                    })
-                                                )}
-                                                loading={playerApiLoading}
-                                                onChange={onChangePlayerList}
-                                                style={{ borderRadius: "4px" }}
-                                            />
-                                        </Form.Item>
-
-                                        <Form.Item
-                                            label="Collection Date"
-                                            name="date"
-                                            rules={[
-                                                {
-                                                    required: true,
-                                                    message:
-                                                        "Date can not be null!",
-                                                },
-                                            ]}
-                                            style={{ marginBottom: "16px" }}
-                                        >
-                                            <DatePicker
-                                                mode="date"
-                                                onChange={onChangeDate}
-                                                defaultValue={dayjs()}
-                                                style={{
-                                                    width: "100%",
-                                                    borderRadius: "4px",
-                                                }}
-                                            />
-                                        </Form.Item>
-
-                                        <Form.Item
-                                            label="Amount"
-                                            name="amount"
-                                            rules={[
-                                                {
-                                                    required: true,
-                                                    message:
-                                                        "Amount can not be null!",
-                                                },
-                                            ]}
-                                            style={{ marginBottom: "16px" }}
-                                        >
-                                            <InputNumber
-                                                defaultValue={1000}
-                                                onChange={(value) =>
-                                                    onChangeAmount(value ?? 0)
-                                                }
-                                                style={{
-                                                    width: "100%",
-                                                    borderRadius: "4px",
-                                                }}
-                                            />
-                                        </Form.Item>
-
-                                        <Form.Item
-                                            label="Month of Collection"
-                                            name="monthOfPayment"
-                                            rules={[
-                                                {
-                                                    required: true,
-                                                    message:
-                                                        "Month can not be null!",
-                                                },
-                                            ]}
-                                            style={{ marginBottom: "16px" }}
-                                        >
-                                            <DatePicker
-                                                onChange={onChangeMonth}
-                                                picker="month"
-                                                defaultValue={dayjs()}
-                                                style={{
-                                                    width: "100%",
-                                                    borderRadius: "4px",
-                                                }}
-                                            />
-                                        </Form.Item>
-
-
-                                        <Form.Item
-                                            name="description"
-                                            label="Comments"
-                                            style={{ marginBottom: "16px" }}
-                                        >
-                                            <Input.TextArea
-                                                style={{ borderRadius: "4px" }}
-                                            />
-                                        </Form.Item>
-                                    </Form>
-
-                                    {playerListSize > 0 &&
-                                        paymentAmount > 0 && (
-                                            <Typography.Title
-                                                level={5}
-                                                style={{
-                                                    margin: 0,
-                                                    marginTop: "16px",
-                                                }}
-                                            >
-                                                <Text type="success">
-                                                    Total transaction amount is{" "}
-                                                    <Text type="success" strong>
-                                                        {` ${
-                                                            playerListSize *
-                                                            paymentAmount
-                                                        }`}
-                                                    </Text>
-                                                    BDT.
-                                                </Text>
-                                            </Typography.Title>
-                                        )}
-                                </div>
-                            </Spin>
-                        </Modal>
+            {canManage && (
+                <CollectionFormModal
+                    open={modalOpen}
+                    editing={editing}
+                    collections={collections}
+                    cashAccountName={cash?.accountName}
+                    onClose={closeModal}
+                />
+            )}
         </div>
     );
 }

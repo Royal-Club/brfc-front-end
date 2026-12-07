@@ -1,6 +1,6 @@
 import React from "react";
-import { Input, Skeleton } from "antd";
-import { SearchOutlined } from "@ant-design/icons";
+import { Button, Input, Skeleton, Tooltip } from "antd";
+import { LeftOutlined, PlusOutlined, RightOutlined, SearchOutlined } from "@ant-design/icons";
 import { fmtMoney } from "../../utils/acFormat";
 import "./acPages.css";
 
@@ -151,7 +151,8 @@ export const AcHead: React.FC<{
 export interface ChipOption<K extends string> {
     key: K;
     label: string;
-    count?: number;
+    /** A count, or a short figure such as "৳96k", in the chip's badge. */
+    count?: number | string;
     /** A nature, to colour the chip like its pill. */
     nature?: NatureType;
 }
@@ -207,6 +208,66 @@ export const matchesQuery = (query: string, ...fields: Array<string | number | n
     const needle = query.trim().toLowerCase();
     if (!needle) return true;
     return fields.some(field => String(field ?? "").toLowerCase().includes(needle));
+};
+
+/** The year a page is showing, stepped one at a time within the years it has data for. */
+export const YearStepper: React.FC<{ year: number; min: number; max: number; onChange: (year: number) => void }> = ({
+    year,
+    min,
+    max,
+    onChange,
+}) => (
+    <div className="acl-year" role="group" aria-label="Year">
+        <button
+            type="button"
+            className="acp-icon-btn"
+            aria-label="Previous year"
+            disabled={year <= min}
+            onClick={() => onChange(year - 1)}
+        >
+            <LeftOutlined />
+        </button>
+        <span className="acl-year__value" aria-live="polite">
+            {year}
+        </span>
+        <button type="button" className="acp-icon-btn" aria-label="Next year" disabled={year >= max} onClick={() => onChange(year + 1)}>
+            <RightOutlined />
+        </button>
+    </div>
+);
+
+/**
+ * The header's "record" button for money that moves through the recorder's own cash: collections
+ * go into it, bills come out of it. The server works out the account from who is signed in, so a
+ * member holding no club cash can't record, and the button says why instead of failing on submit.
+ * Nothing at all for members who can't manage the page.
+ */
+export const CustodianButton: React.FC<{
+    canManage: boolean;
+    /** Whether the signed-in member holds a club cash account; undefined while that is loading. */
+    custodian: boolean | undefined;
+    label: string;
+    why: string;
+    onClick: () => void;
+}> = ({ canManage, custodian, label, why, onClick }) => {
+    if (!canManage) return null;
+    if (custodian) {
+        return (
+            <Button type="primary" icon={<PlusOutlined />} onClick={onClick}>
+                {label}
+            </Button>
+        );
+    }
+    return (
+        <Tooltip title={custodian === undefined ? "Checking your cash account…" : why}>
+            {/* The span carries the tooltip: a disabled button swallows the hover. */}
+            <span>
+                <Button type="primary" icon={<PlusOutlined />} disabled>
+                    {label}
+                </Button>
+            </span>
+        </Tooltip>
+    );
 };
 
 // ─── States ─────────────────────────────────────────────────────────────────

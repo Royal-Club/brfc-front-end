@@ -1,5 +1,6 @@
 import apiSlice from "../../api/apiSlice";
 import IAcCollection from "../../../interfaces/IAcCollection";
+import IAcBillPayment from "../../../interfaces/IAcBillPayment";
 import IPlayer from "../../../interfaces/IPlayer";
 import IAcChart from "../../../interfaces/IAcChart";
 import IAcNature from "../../../interfaces/IAcNature";
@@ -20,8 +21,69 @@ export interface BasicResType<T> {
 /** Chart rows are edited from the Chart of Accounts screen, so the list has to refetch itself
  *  after a create or an edit rather than showing the account the user just added as missing. */
 const apiWithTags = apiSlice.enhanceEndpoints({
-  addTagTypes: ["acChart", "costType"],
+  addTagTypes: [
+    "acChart",
+    "costType",
+    "acCollection",
+    "acBillPayment",
+    // Collections and bills are cash moving, so they also change the figures these reports show.
+    "myCashInHand",
+    "accountSummary",
+    "cashPosition",
+    "contributionReport",
+    "playerCollectionMetrics",
+    "playerPayments",
+    "billPaymentReport",
+    "transactionLog",
+  ],
 });
+
+/** Everything a recorded or corrected collection changes. */
+const COLLECTION_EFFECTS = [
+  "acCollection",
+  "myCashInHand",
+  "accountSummary",
+  "cashPosition",
+  "contributionReport",
+  "playerCollectionMetrics",
+  "playerPayments",
+  "transactionLog",
+] as const;
+
+/** Everything a recorded or corrected bill payment changes, the cost types' usage counts included. */
+const BILL_PAYMENT_EFFECTS = [
+  "acBillPayment",
+  "costType",
+  "myCashInHand",
+  "accountSummary",
+  "cashPosition",
+  "billPaymentReport",
+  "transactionLog",
+] as const;
+
+/** Body accepted by both the create and the update bill payment endpoints. */
+export interface AcBillPaymentRequest {
+  costTypeId: number;
+  amount: number;
+  /** The day it was paid, YYYY-MM-DD. */
+  paymentDate: string;
+  /** Up to 500 characters; the server refuses more. */
+  description?: string;
+  /** Required by the server. Everything recorded here has been paid. */
+  isPaid: true;
+}
+
+/** Body accepted by both the create and the update collection endpoints. */
+export interface AcCollectionRequest {
+  playerIds: number[];
+  /** Per player; the server multiplies it by the number of players for the total. */
+  amount: number;
+  /** The day the money was received, YYYY-MM-DD. */
+  date: string;
+  /** The month being paid for, as its first day: YYYY-MM-01. */
+  monthOfPayment: string;
+  description?: string;
+}
 
 /** Body accepted by both the create and the update cost type endpoints. */
 export interface CostTypeRequest {
@@ -48,30 +110,63 @@ const acCollectionApi = apiWithTags.injectEndpoints({
         url: `/ac/collections`,
         method: "GET",
       }),
+      providesTags: ["acCollection"],
     }),
 
     // Create new AC Collection
-    createAcCollection: builder.mutation<
-      BasicResType<IAcCollection>,
-      Partial<IAcCollection>
-    >({
+    // The money goes into the recorder's own cash account, picked by the server from who is
+    // signed in, so there is no account in the body.
+    createAcCollection: builder.mutation<BasicResType<number>, AcCollectionRequest>({
       query: (data) => ({
         url: `/ac/collections`,
         method: "POST",
         body: data,
       }),
+      invalidatesTags: [...COLLECTION_EFFECTS],
     }),
 
     // Update existing AC Collection
     updateAcCollection: builder.mutation<
-      BasicResType<IAcCollection>,
-      { id: number; data: Partial<IAcCollection> }
+      BasicResType<number>,
+      { id: number; data: AcCollectionRequest }
     >({
       query: ({ id, data }) => ({
         url: `/ac/collections/${id}`,
         method: "PUT",
         body: data,
       }),
+      invalidatesTags: [...COLLECTION_EFFECTS],
+    }),
+
+    getAcBillPayments: builder.query<BasicResType<IAcBillPayment[]>, void>({
+      query: () => ({
+        url: `/ac/bill-payments`,
+        method: "GET",
+      }),
+      providesTags: ["acBillPayment"],
+    }),
+
+    // Paid out of the recorder's own cash account, picked by the server from who is signed in,
+    // which also refuses a payment bigger than that account holds.
+    createAcBillPayment: builder.mutation<BasicResType<number>, AcBillPaymentRequest>({
+      query: (data) => ({
+        url: `/ac/bill-payments`,
+        method: "POST",
+        body: data,
+      }),
+      invalidatesTags: [...BILL_PAYMENT_EFFECTS],
+    }),
+
+    updateAcBillPayment: builder.mutation<
+      BasicResType<number>,
+      { id: number; data: AcBillPaymentRequest }
+    >({
+      query: ({ id, data }) => ({
+        url: `/ac/bill-payments/${id}`,
+        method: "PUT",
+        body: data,
+      }),
+      invalidatesTags: [...BILL_PAYMENT_EFFECTS],
     }),
 
     // Fetch player list
@@ -209,6 +304,9 @@ export const {
   // removed useGetAcSummaryQuery as it's now in accountSummarySlice
   useCreateAcCollectionMutation,
   useUpdateAcCollectionMutation,
+  useGetAcBillPaymentsQuery,
+  useCreateAcBillPaymentMutation,
+  useUpdateAcBillPaymentMutation,
   useGetPlayersQuery,
   useGetAcCollectionByIdQuery,
   useGetAcChartListQuery,

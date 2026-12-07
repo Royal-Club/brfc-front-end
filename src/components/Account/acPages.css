@@ -89,6 +89,11 @@
     padding-left: 0;
 }
 
+/* The actions keep their own gap, so the last figure needs no room after it. */
+.acp-kpi:last-child {
+    padding-right: 0;
+}
+
 .acp-kpi + .acp-kpi {
     border-left: 1px solid rgba(255, 255, 255, 0.08);
 }
@@ -1116,4 +1121,587 @@
             "account account account"
             "usage usage usage";
     }
+}
+
+/* ── Collections ───────────────────────────────────────────────────────── */
+/* The club's gold primary button, visibly off when this member can't record. */
+.club-hero.acp-head .ant-btn-primary:disabled {
+    opacity: 0.45;
+    box-shadow: none;
+}
+
+/* Year stepper in the toolbar: the year the tiles and the rows are showing. */
+.acl-year {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.acl-year__value {
+    min-width: 50px;
+    font-size: 16px;
+    font-weight: 800;
+    text-align: center;
+    color: #F5F7FA;
+    font-variant-numeric: tabular-nums;
+}
+
+.acl-chip-x {
+    font-size: 10px;
+    opacity: 0.75;
+}
+
+/* Month tiles: what came in for each month, and from how many, with a bar against the best month. */
+.acl-months {
+    padding: 12px 16px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.acl-months__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.acl-months__total {
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.8);
+    font-variant-numeric: tabular-nums;
+}
+
+.acl-months__grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.acl-mo {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: 8px 10px 9px;
+    font: inherit;
+    text-align: left;
+    color: #F5F7FA;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.acl-mo:hover {
+    background: rgba(198, 161, 91, 0.08);
+    border-color: rgba(198, 161, 91, 0.45);
+}
+
+.acl-mo:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 2px;
+}
+
+.acl-mo.is-on {
+    background: rgba(198, 161, 91, 0.18);
+    border-color: #C6A15B;
+}
+
+.acl-mo__name {
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.65);
+}
+
+.acl-mo.is-now .acl-mo__name,
+.acl-mo.is-on .acl-mo__name {
+    color: #D8BC84;
+}
+
+.acl-mo__amt {
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.25;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+}
+
+.acl-mo__short {
+    display: none;
+}
+
+.acl-mo__sub {
+    overflow: hidden;
+    font-size: 11.5px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.acl-mo__bar {
+    display: block;
+    height: 4px;
+    margin-top: 6px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.acl-mo__bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: #C6A15B;
+}
+
+.acl-mo.is-future {
+    opacity: 0.45;
+}
+
+/* Twelve across only fit whole figures on a wide panel; below that the figures shorten. */
+@container acp-panel (max-width: 1319px) {
+    .acl-months__grid {
+        gap: 6px;
+    }
+
+    .acl-mo {
+        padding: 7px 8px 8px;
+    }
+
+    .acl-mo__full {
+        display: none;
+    }
+
+    .acl-mo__short {
+        display: inline;
+    }
+}
+
+/* Too narrow for twelve across: six to a row. */
+@container acp-panel (max-width: 760px) {
+    .acl-months__grid {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+}
+
+/* A phone: one row that scrolls sideways. */
+@container acp-panel (max-width: 560px) {
+    .acl-months__grid {
+        grid-template-columns: none;
+        grid-auto-flow: column;
+        grid-auto-columns: 78px;
+        overflow-x: auto;
+        padding-bottom: 4px;
+        scrollbar-width: thin;
+    }
+}
+
+/* ── Collection rows ─────────────────────────────────────────────────────
+   Three layouts from one set of cells. Medium (the default): received, paid by with the comment
+   under it, amount, reference. Wide: one line per collection with a column per fact. Phone: paid
+   by and amount, with the date and TrxID under the name. --acl-lead is how many columns come
+   before the amount, so a month heading's subtotal lands under the amounts. */
+.acl-list,
+.acl-list ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.acl-list {
+    --acl-cols: 84px minmax(0, 1fr) 132px 140px;
+    --acl-lead: 2;
+}
+
+.acl-row {
+    grid-template-columns: var(--acl-cols);
+    min-height: 50px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+    font-size: 14px;
+}
+
+.acl-list--edit .acl-row {
+    grid-template-columns: var(--acl-cols) 30px;
+}
+
+.acl-lead {
+    grid-column: 1 / span var(--acl-lead);
+}
+
+.acp-thead.acl-row {
+    min-height: 34px;
+    font-size: 11px;
+}
+
+.acp-group.acl-row {
+    min-height: 42px;
+}
+
+.acp-group__name.acl-lead {
+    flex-wrap: wrap;
+    row-gap: 2px;
+}
+
+.acp-group.acl-row .acp-panel__title {
+    font-size: 12px;
+}
+
+.acp-group.acl-row .acp-group__count {
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.acl-w {
+    display: none;
+}
+
+.acl-date {
+    font-size: 13.5px;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.75);
+    font-variant-numeric: tabular-nums;
+}
+
+.acl-date b {
+    font-size: 15px;
+    font-weight: 800;
+    color: #F5F7FA;
+}
+
+.acl-date__yr {
+    display: none;
+}
+
+.acl-who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.acl-who__text {
+    flex: 1 1 auto;
+}
+
+/* Overlapping faces, each ringed in the panel colour so the overlap reads as a stack. */
+.acl-faces {
+    display: flex;
+    flex-shrink: 0;
+}
+
+.acl-face {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    overflow: hidden;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    color: #D8BC84;
+    border-radius: 50%;
+    background: #253A63;
+    box-shadow: 0 0 0 2px #17243F;
+}
+
+/* Overlap only the ring's worth, so a neighbour never covers the initials. */
+.acl-face + .acl-face {
+    margin-left: -5px;
+}
+
+.acl-face img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+
+.acl-names {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* Names wrap rather than lose a payer to an ellipsis: phones have no hover to show the rest. */
+.acp-name.acl-name {
+    font-size: 14.5px;
+    font-weight: 700;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.acl-who .acp-desc {
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.acl-more {
+    flex-shrink: 0;
+    height: 22px;
+    padding: 0 8px;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #D8BC84;
+    border-radius: 999px;
+    background: rgba(198, 161, 91, 0.12);
+    border: 1px solid rgba(198, 161, 91, 0.4);
+    cursor: pointer;
+}
+
+.acl-more:hover {
+    color: #F5F7FA;
+    border-color: #C6A15B;
+}
+
+.acl-more:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 1px;
+}
+
+/* Date and TrxID under the name, for when their columns are gone. */
+.acl-mini {
+    display: none;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.acl-amt {
+    align-items: flex-end;
+    text-align: right;
+}
+
+.acl-row .acl-amt .acp-amt {
+    font-size: 14.5px;
+}
+
+.acl-amt__total {
+    font-weight: 800;
+}
+
+.acl-row .acl-amt__each .acp-amt,
+.acl-amt__each {
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.acl-ref {
+    min-width: 0;
+}
+
+.acl-row .acp-code {
+    font-size: 12.5px;
+}
+
+.acl-voucher {
+    overflow: hidden;
+    font-size: 12.5px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.acl-note {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: rgba(245, 247, 250, 0.7);
+}
+
+.acl-none {
+    color: rgba(245, 247, 250, 0.3);
+}
+
+.acl-num {
+    text-align: right;
+    color: rgba(245, 247, 250, 0.8);
+    font-variant-numeric: tabular-nums;
+}
+
+.acl-count {
+    font-weight: 700;
+}
+
+/* Wide: one line per collection. */
+@container acp-panel (min-width: 1280px) {
+    .acl-list {
+        --acl-cols: 108px 118px 104px minmax(260px, 2fr) minmax(120px, 1fr) 104px 64px 128px;
+        --acl-lead: 7;
+    }
+
+    .acl-w {
+        display: block;
+    }
+
+    .acl-m {
+        display: none;
+    }
+
+    .acl-date__yr {
+        display: inline;
+    }
+
+    .acl-row {
+        min-height: 48px;
+    }
+}
+
+@container acp-panel (max-width: 640px) {
+    .acl-list {
+        --acl-cols: minmax(0, 1fr) auto;
+        --acl-lead: 1;
+    }
+
+    .acl-c-date,
+    .acl-ref {
+        display: none;
+    }
+
+    .acl-mini {
+        display: block;
+    }
+
+    /* One face on a phone; the names carry the rest. */
+    .acl-face {
+        width: 28px;
+        height: 28px;
+        font-size: 10px;
+    }
+
+    .acl-face + .acl-face {
+        display: none;
+    }
+}
+
+/* ── Bill payments ─────────────────────────────────────────────────────── */
+/* Wide: date, bill ID, voucher, what it was for, comment, amount. */
+@container acp-panel (min-width: 1280px) {
+    .acl-list.acl-list--bills {
+        --acl-cols: 108px 118px 104px 220px minmax(200px, 1fr) 128px;
+        --acl-lead: 5;
+    }
+}
+
+.abp-what__line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+/* The cost type: what the money went on. Every one posts to an expense account, hence the dot. */
+.abp-type {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 100%;
+    padding: 2px 10px;
+    overflow: hidden;
+    font-size: 13.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #F5F7FA;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.abp-type__dot {
+    flex-shrink: 0;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #E0736B;
+}
+
+.abp-what .acp-desc {
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+/* The record form. The modal follows the app theme, so colours come from it. */
+.acl-form__row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 12px;
+}
+
+.acl-form__row--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 560px) {
+    .acl-form__row,
+    .acl-form__row--2 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.acl-link {
+    padding: 0;
+    font: inherit;
+    color: #C6A15B;
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+.acl-link:hover {
+    text-decoration: underline;
+}
+
+.acl-opt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.acl-opt__paid {
+    flex-shrink: 0;
+    padding: 0 7px;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 18px;
+    color: #B07D1E;
+    border-radius: 999px;
+    background: rgba(245, 184, 65, 0.16);
+}
+
+.acl-form__alert {
+    margin-bottom: 12px;
+}
+
+.acl-form__sum {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding: 10px 12px;
+    font-variant-numeric: tabular-nums;
+    border-radius: 8px;
+    background: rgba(198, 161, 91, 0.1);
+    border: 1px solid rgba(198, 161, 91, 0.35);
+}
+
+.acl-form__into {
+    font-size: 12px;
+    opacity: 0.7;
 }

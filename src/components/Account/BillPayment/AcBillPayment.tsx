@@ -1,635 +1,436 @@
-import { notifyRequestError } from "../../../utils/errorNotification";
-import {
-    EditOutlined,
-    SearchOutlined,
-    PlusOutlined,
-    CalendarOutlined,
-} from "@ant-design/icons";
-import {
-    Button,
-    DatePicker,
-    Divider,
-    Form,
-    Input,
-    InputNumber,
-    InputRef,
-    Modal,
-    Select,
-    Space,
-    Spin,
-    Typography,
-} from "antd";
-import Table, { ColumnsType } from "antd/es/table";
-import Title from "antd/es/typography/Title";
-import { useEffect, useRef, useState } from "react";
-import { API_URL } from "../../../settings";
+import { ReactNode, useMemo, useState } from "react";
+import { Tooltip } from "antd";
+import { CloseOutlined, CreditCardOutlined, EditOutlined } from "@ant-design/icons";
 import dayjs from "dayjs";
-import FormatCurrencyWithSymbol from "../../Util/FormatCurrencyWithSymbol";
 import { useSelector } from "react-redux";
-import { selectLoginInfo } from "../../../state/slices/loginInfoSlice";
 import IAcBillPayment from "../../../interfaces/IAcBillPayment";
-import ICostType from "../../../interfaces/ICostType";
-import axiosApi from "../../../state/api/axiosBase";
-import AcBillPaymentGraph from "./AcBillPaymentGraph";
-import CostTypeFormModal from "../Configuration/CostTypeFormModal";
-import "../../../theme/clubTable.css";
-const { Text } = Typography;
+import { selectLoginInfo } from "../../../state/slices/loginInfoSlice";
+import { useGetAcBillPaymentsQuery } from "../../../state/features/account/accountSlice";
+import { useGetMyCashInHandQuery } from "../../../state/features/account/myCashInHandSlice";
+import { isAdmin } from "../../../utils/roleUtils";
+import {
+    AcHead,
+    ChipOption,
+    CustodianButton,
+    EmptyState,
+    ErrorState,
+    FilterChips,
+    Money,
+    SearchBox,
+    SkeletonRows,
+    YearStepper,
+    matchesQuery,
+} from "../AcKit";
+import MonthTiles, { MonthTotal, MonthUnit } from "../MonthTiles";
+import BillPaymentFormModal from "./BillPaymentFormModal";
+import { costTypeLabel } from "./costTypeLabel";
 
+const BILLS_UNIT: MonthUnit = { one: "bill", many: "bills", short: "bills", joiner: "on" };
+
+/** The "every type" chip. Cost type ids are positive, so this never clashes with one. */
+const ALL = "all";
+
+interface MonthGroup {
+    key: string;
+    label: string;
+    rows: IAcBillPayment[];
+    total: number;
+}
+
+/** "৳96k" on a chip, where the whole figure would make the row of chips wrap. */
+const fmtShort = (value: number) =>
+    value >= 1000 ? `৳${(value / 1000).toFixed(value >= 100000 ? 0 : 1).replace(/\.0$/, "")}k` : `৳${Math.round(value)}`;
+
+/**
+ * Club spending: what each month cost, what it went on, and the payments themselves grouped by
+ * the month they were paid in.
+ */
 function AcBillPayment() {
     const loginInfo = useSelector(selectLoginInfo);
-    const canManage =
-        loginInfo.roles.includes("ADMIN") || loginInfo.roles.includes("SUPERADMIN");
+    const canManage = isAdmin(loginInfo.roles ?? []);
 
-    const [tableLoadingSpin, setTableSpinLoading] = useState(false);
-    const [costTypeApiLoading, setCostTypeApiLoading] = useState(false);
-    const [acBillPaymentForm] = Form.useForm();
-    const [acBillPayments, setAcBillPayments] = useState<IAcBillPayment[]>([]);
-    const [acBillPaymentId, setAcBillPaymentId] = useState<number>();
-    const [isFormDisabled, setIsFormDisabled] = useState(false);
-    const [costTypeListSize, setCostTypeListSize] = useState(0);
-    const [paymentAmount, setPaymentAmount] = useState(0);
-    const [costTypes, setCostTypes] = useState<ICostType[]>([]);
-    /** The type the payment being edited was filed under, even if it has since been retired. */
-    const [editingCostTypeId, setEditingCostTypeId] = useState<number | null>(null);
-    /** Open when the type this payment needs does not exist yet and is being added inline. */
-    const [costTypeModalOpen, setCostTypeModalOpen] = useState(false);
-    const [filteredYear, setFilteredYear] = useState(null);
-    const [filteredMonth, setFilteredMonth] = useState(null);
+    const { data, isLoading, isError, refetch } = useGetAcBillPaymentsQuery();
+    // Admins only: the endpoint is closed to players, and only an admin could act on the answer.
+    const { data: cashData } = useGetMyCashInHandQuery(undefined, { skip: !canManage });
+    const cash = cashData?.content;
 
-    // Modal related properties
-    const [modalLoadingSpin, setModalSpinLoading] = useState(false);
-    const [modalState, setModalState] = useState("CREATE");
-    const [modalOkButtonText, setModalOkButtonText] = useState("Create");
+    // Fixed for the visit, so the figures don't shift under a page left open past midnight.
+    const [now] = useState(() => dayjs());
+    const [year, setYear] = useState<number | null>(null);
+    const [month, setMonth] = useState<number | null>(null);
+    const [type, setType] = useState<string>(ALL);
+    const [search, setSearch] = useState("");
     const [modalOpen, setModalOpen] = useState(false);
-    const [modalConfirmLoading, setModalConfirmLoading] = useState(false);
+    /** The payment being corrected, or null when the modal records a new one. */
+    const [editing, setEditing] = useState<IAcBillPayment | null>(null);
 
-    const searchInput = useRef<InputRef>(null);
+    // Newest first, as the server sends them.
+    const payments = useMemo(() => data?.content ?? [], [data]);
 
-    useEffect(() => {
-        getAcBillPaymentList();
-        getCostTypes();
-    }, []);
+    const years = useMemo(() => {
+        const found = payments.map(p => dayjs(p.paymentDate).year());
+        return { min: Math.min(now.year(), ...found), max: Math.max(now.year(), ...found) };
+    }, [payments, now]);
+    // This year until another is picked, unless this year has nothing and an earlier one does.
+    const defaultYear = useMemo(() => {
+        const withData = new Set(payments.map(p => dayjs(p.paymentDate).year()));
+        if (withData.size === 0 || withData.has(now.year())) return now.year();
+        return Math.max(...Array.from(withData));
+    }, [payments, now]);
+    const shownYear = year ?? defaultYear;
 
-    const getAcBillPaymentList = () => {
-        setTableSpinLoading(true);
-        axiosApi
-            .get(`${API_URL}/ac/bill-payments`)
-            .then((response) => {
-                response.data.content.forEach(
-                    (x: { [x: string]: any; id: any }) => {
-                        x["key"] = x.id;
-                    }
-                );
-                setAcBillPayments(response.data.content);
-                setTableSpinLoading(false);
-            })
-            .catch((err) => {
-                console.log("server error", err);
-                setTableSpinLoading(false);
-            });
+    // Header figures, always about now rather than the year being browsed.
+    const header = useMemo(() => {
+        let monthTotal = 0;
+        let yearTotal = 0;
+        const byType = new Map<string, number>();
+        for (const p of payments) {
+            const paid = dayjs(p.paymentDate);
+            if (paid.year() !== now.year()) continue;
+            yearTotal += Number(p.amount);
+            if (paid.month() === now.month()) monthTotal += Number(p.amount);
+            const name = p.costType?.name ?? "";
+            byType.set(name, (byType.get(name) ?? 0) + Number(p.amount));
+        }
+        const top = Array.from(byType.entries()).sort((a, b) => b[1] - a[1])[0];
+        return { monthTotal, yearTotal, top };
+    }, [payments, now]);
+
+    const inYear = useMemo(() => payments.filter(p => dayjs(p.paymentDate).year() === shownYear), [payments, shownYear]);
+
+    // What the year (or the month picked) went on, biggest first; each is a filter chip.
+    const typeChips = useMemo<ChipOption<string>[]>(() => {
+        const totals = new Map<string, { label: string; total: number }>();
+        let all = 0;
+        for (const p of inYear) {
+            if (month !== null && dayjs(p.paymentDate).month() !== month) continue;
+            const key = String(p.costType?.id ?? 0);
+            const entry = totals.get(key) ?? { label: costTypeLabel(p.costType?.name ?? ""), total: 0 };
+            entry.total += Number(p.amount);
+            totals.set(key, entry);
+            all += Number(p.amount);
+        }
+        if (type !== ALL && !totals.has(type)) {
+            const picked = payments.find(p => String(p.costType?.id) === type);
+            totals.set(type, { label: costTypeLabel(picked?.costType?.name ?? ""), total: 0 });
+        }
+        return [
+            { key: ALL, label: "All", count: fmtShort(all) },
+            ...Array.from(totals.entries())
+                .sort((a, b) => b[1].total - a[1].total)
+                .map(([key, entry]) => ({ key, label: entry.label, count: fmtShort(entry.total) })),
+        ];
+    }, [inYear, month, type, payments]);
+
+    const ofType = useMemo(
+        () => (type === ALL ? inYear : inYear.filter(p => String(p.costType?.id) === type)),
+        [inYear, type]
+    );
+
+    const monthTotals = useMemo<MonthTotal[]>(() => {
+        const totals = Array.from({ length: 12 }, () => ({ total: 0, count: 0 }));
+        for (const p of ofType) {
+            const slot = totals[dayjs(p.paymentDate).month()];
+            slot.total += Number(p.amount);
+            slot.count += 1;
+        }
+        return totals;
+    }, [ofType]);
+
+    const shown = useMemo(
+        () =>
+            ofType.filter(
+                p =>
+                    (month === null || dayjs(p.paymentDate).month() === month) &&
+                    matchesQuery(
+                        search,
+                        p.code,
+                        p.voucherCode,
+                        p.description,
+                        p.costType?.name,
+                        costTypeLabel(p.costType?.name ?? ""),
+                        p.costType?.chartName,
+                        p.amount
+                    )
+            ),
+        [ofType, month, search]
+    );
+
+    // Latest month first; inside a month, the latest paid first.
+    const groups = useMemo<MonthGroup[]>(() => {
+        const byMonth = new Map<string, IAcBillPayment[]>();
+        for (const p of shown) {
+            const key = dayjs(p.paymentDate).format("YYYY-MM");
+            byMonth.set(key, [...(byMonth.get(key) ?? []), p]);
+        }
+        return Array.from(byMonth.entries())
+            .sort(([a], [b]) => b.localeCompare(a))
+            .map(([key, rows]) => ({
+                key,
+                label: dayjs(`${key}-01`).format("MMMM YYYY"),
+                rows: [...rows].sort((a, b) => dayjs(b.paymentDate).diff(dayjs(a.paymentDate)) || b.id - a.id),
+                total: rows.reduce((sum, r) => sum + Number(r.amount), 0),
+            }));
+    }, [shown]);
+
+    const shownTotal = groups.reduce((sum, g) => sum + g.total, 0);
+    const filtered = month !== null || type !== ALL || search.trim() !== "";
+    const typeName = type === ALL ? null : typeChips.find(chip => chip.key === type)?.label ?? null;
+    const scopeName = month === null ? String(shownYear) : dayjs().year(shownYear).month(month).format("MMMM YYYY");
+
+    const pickYear = (next: number) => {
+        setYear(next);
+        setMonth(null);
     };
 
-    useEffect(() => {
-        if (modalState === "CREATE") {
-            setModalOkButtonText("Create");
-            setIsFormDisabled(false);
-            setAcBillPaymentId(0);
-        } else {
-            setModalOkButtonText("Change");
-            setIsFormDisabled(false);
-        }
-    }, [modalState]);
+    const clearFilters = () => {
+        setMonth(null);
+        setType(ALL);
+        setSearch("");
+    };
 
-    const showModal = () => {
-        clearModalField();
+    const openCreate = () => {
+        setEditing(null);
         setModalOpen(true);
     };
 
-    const clearModalField = () => {
-        acBillPaymentForm.resetFields();
-        setPaymentAmount(0);
-        // Otherwise a retired type stays on offer for the next new payment, carried over from
-        // whichever payment was edited last.
-        setEditingCostTypeId(null);
+    const openEdit = (payment: IAcBillPayment) => {
+        setEditing(payment);
+        setModalOpen(true);
     };
 
-    const getUniqueYears = () => {
-        return [
-            ...new Set(
-                acBillPayments.map((item) => dayjs(item.paymentDate).year())
-            ),
-        ];
-    };
-
-    const getUniqueMonths = () => {
-        return [
-            ...new Set(
-                acBillPayments.map((item) =>
-                    dayjs(item.paymentDate).format("MMMM")
-                )
-            ),
-        ];
-    };
-
-    const handleSearch = (selectedKeys: any, confirm: any, dataIndex: any) => {
-        confirm();
-    };
-
-    const handleReset = (clearFilters: any) => {
-        clearFilters();
-    };
-
-    const getColumnSearchProps = (dataIndex: any) => ({
-        filterDropdown: ({
-            setSelectedKeys,
-            selectedKeys,
-            confirm,
-            clearFilters,
-        }: any) => (
-            <div style={{ padding: 8 }}>
-                <Input
-                    placeholder={`Search ${dataIndex}`}
-                    value={selectedKeys[0]}
-                    onChange={(e) =>
-                        setSelectedKeys(e.target.value ? [e.target.value] : [])
-                    }
-                    onPressEnter={() =>
-                        handleSearch(selectedKeys, confirm, dataIndex)
-                    }
-                    style={{ marginBottom: 8, display: "block" }}
-                />
-                <Space>
-                    <Button
-                        type="primary"
-                        onClick={() =>
-                            handleSearch(selectedKeys, confirm, dataIndex)
-                        }
-                        icon={<SearchOutlined />}
-                        size="small"
-                        style={{ width: 90 }}
-                    >
-                        Search
-                    </Button>
-                    <Button
-                        onClick={() =>
-                            clearFilters && handleReset(clearFilters)
-                        }
-                        size="small"
-                        style={{ width: 90 }}
-                    >
-                        Reset
-                    </Button>
-                    <Button
-                        type="link"
-                        size="small"
-                        onClick={() => {
-                            confirm({ closeDropdown: false });
-                        }}
-                    >
-                        Filter
-                    </Button>
-                </Space>
-            </div>
-        ),
-        filterIcon: (filtered: any) => (
-            <SearchOutlined
-                style={{ color: filtered ? "#c6a15b" : undefined }}
-            />
-        ),
-        onFilter: (value: any, record: any) =>
-            record[dataIndex]
-                ?.toString()
-                ?.toLowerCase()
-                ?.includes(value.toLowerCase()),
-        onFilterDropdownOpenChange: (visible: any) => {
-            if (visible) {
-                setTimeout(() => searchInput.current?.select(), 100);
-            }
-        },
-        render: (text: any) => text,
-    });
-
-    const handleCancel = () => {
+    const closeModal = () => {
         setModalOpen(false);
-        setModalSpinLoading(false);
-        setModalState("CREATE");
+        setEditing(null);
     };
 
-    // table rendering settings
-    const acBillPaymentColumns: ColumnsType<IAcBillPayment> = [
-        {
-            title: "Bill ID",
-            dataIndex: "code",
-            key: "code",
-            ...getColumnSearchProps("code"),
-            render: (code: string) =>
-                code ? <span className="brfc-chip">{code}</span> : <Text type="secondary">—</Text>,
-        },
-        {
-            title: "Voucher",
-            dataIndex: "voucherCode",
-            key: "voucherCode",
-            ...getColumnSearchProps("voucherCode"),
-            render: (code: string) =>
-                code ? <span className="brfc-chip">{code}</span> : <Text type="secondary">—</Text>,
-        },
-        {
-            title: "Date",
-            dataIndex: "paymentDate",
-            key: "paymentDate",
-            render: (_, record) => (
-                <Space size={7}>
-                    <CalendarOutlined style={{ color: "#c6a15b", fontSize: 13 }} />
-                    <Text type="secondary" style={{ fontVariantNumeric: "tabular-nums" }}>
-                        {dayjs(record.paymentDate).format("DD-MMM-YYYY")}
-                    </Text>
-                </Space>
-            ),
-            // showSorterTooltip: { target: 'full-header' },
-            sorter: (a, b) =>
-                dayjs(a.paymentDate).unix() - dayjs(b.paymentDate).unix(),
-            filters: [
-                ...getUniqueYears().map((year) => ({
-                    text: year,
-                    value: year,
-                })),
-                ...getUniqueMonths().map((month) => ({
-                    text: month,
-                    value: month,
-                })),
-            ],
-            onFilter: (value, record) => {
-                if (typeof value === "number") {
-                    // Filtering by year
-                    return dayjs(record.paymentDate).year() === value;
-                }
-                if (typeof value === "string") {
-                    // Filtering by month name
-                    return dayjs(record.paymentDate).format("MMMM") === value;
-                }
-                return true;
-            },
-        },
-        {
-            title: "Cost Type",
-            dataIndex: "costType.name",
-            key: "costType.name",
-            render: (_: any, record: IAcBillPayment) =>
-                record.costType?.name ? (
-                    <span className="brfc-status brfc-status--neutral">
-                        <span className="brfc-status__dot" />
-                        {record.costType.name}
-                    </span>
-                ) : (
-                    <Text type="secondary">—</Text>
-                ),
-        },
-        Table.EXPAND_COLUMN,
-        {
-            title: "Amount",
-            dataIndex: "amount",
-            key: "amount",
-            align: "right",
-            render: (_: any, record: IAcBillPayment) => (
-                <span className="brfc-amount">
-                    <FormatCurrencyWithSymbol amount={record.amount} />
-                </span>
-            ),
-            sorter: (a, b) => a.amount - b.amount,
-        },
-        ...(canManage
-            ? [
-                  {
-                      title: "Action",
-                      key: "action",
-                      render: (_: any, record: IAcBillPayment) => (
-                          <Button
-                              size="small"
-                              icon={<EditOutlined />}
-                              className="brfc-act-btn"
-                              onClick={() => updateAction(record.id)}
-                          >
-                              Edit
-                          </Button>
-                      ),
-                  },
-              ]
-            : []),
-    ];
-
-    const modalFormSubmit = async () => {
-        try {
-            await acBillPaymentForm.validateFields();
-            setModalConfirmLoading(true);
-
-            const paymentDate = acBillPaymentForm.getFieldValue("paymentDate");
-            const formattedPaymentDate = paymentDate
-                ? dayjs(paymentDate).format("YYYY-MM-DD")
-                : null;
-
-            const requestData = {
-                costTypeId: acBillPaymentForm.getFieldValue("costTypeId"),
-                amount: acBillPaymentForm.getFieldValue("amount"),
-                description: acBillPaymentForm.getFieldValue("description"),
-                paymentDate: formattedPaymentDate,
-                isPaid: true,
-            };
-
-            if (modalState === "CREATE") {
-                axiosApi
-                    .post(`${API_URL}/ac/bill-payments`, requestData)
-                    .then((response) => {
-                        setModalOpen(false);
-                        clearModalField();
-                        setModalConfirmLoading(false);
-                        getAcBillPaymentList();
-                        console.log(response);
-                    })
-                    .catch((err) => {
-                        notifyRequestError(err, "Could not save the bill payment");
-                        setModalConfirmLoading(false);
-                    });
-            } else {
-                axiosApi
-                    .put(
-                        `${API_URL}/ac/bill-payments/${acBillPaymentId}`,
-                        requestData
-                    )
-                    .then((response) => {
-                        clearModalField();
-                        setModalOpen(false);
-                        setModalConfirmLoading(false);
-                        getAcBillPaymentList();
-                        setModalState("CREATE");
-                    })
-                    .catch((err) => {
-                        notifyRequestError(err, "Could not save the bill payment");
-                        setModalConfirmLoading(false);
-                    });
-            }
-        } catch (errorInfo) {
-            console.log("Failed:", errorInfo);
-        }
-    };
-
-    const getCostTypes = () => {
-        setCostTypeApiLoading(true);
-        axiosApi
-            .get(`${API_URL}/cost-types`)
-            .then((response) => {
-                if (response.data?.content) {
-                    response.data?.content?.forEach(
-                        (x: { [x: string]: any; id: any }) => {
-                            x["key"] = x.id;
-                        }
-                    );
-                    setCostTypes(response.data.content);
-                }
-                setCostTypeApiLoading(false);
-            })
-            .catch((err) => {
-                console.log("server error", err);
-                setCostTypeApiLoading(false);
-            });
-    };
-
-    /**
-     * Picks up a type created from inside this form. Added to the local list straight away so the
-     * select can offer it without waiting, then resynced from the server so the row matches what
-     * the list endpoint returns.
+    /*
+     * The same three layouts as the collections list (see acPages.css): one line per payment on a
+     * wide panel in ledger order (date, references, what and why, amount), stacked cells on a
+     * medium one, and what plus amount on a phone.
      */
-    const handleCostTypeCreated = (costType: ICostType) => {
-        setCostTypes((previous) =>
-            previous.some((existing) => existing.id === costType.id)
-                ? previous
-                : [...previous, costType]
+    const row = (p: IAcBillPayment) => {
+        const paid = dayjs(p.paymentDate);
+        const typeLabel = costTypeLabel(p.costType?.name ?? "");
+        return (
+            <li key={p.id} className="acp-tr acp-tr--hover acl-row">
+                <span className="acl-date acl-c-date" title={`Paid ${paid.format("dddd, D MMMM YYYY")}`}>
+                    <b>{paid.format("DD")}</b> {paid.format("MMM")}
+                    <span className="acl-date__yr"> {paid.format("YYYY")}</span>
+                </span>
+                <span className="acp-code acl-w" title="Bill ID">
+                    {p.code}
+                </span>
+                <span className="acl-voucher acl-w" title="Payment voucher">
+                    {p.voucherCode ?? "—"}
+                </span>
+                <span className="acp-stack abp-what">
+                    <span className="abp-what__line">
+                        <span
+                            className="abp-type"
+                            title={p.costType?.chartName ? `${typeLabel}: posts to ${p.costType.chartName}` : typeLabel}
+                        >
+                            <span className="abp-type__dot" />
+                            {typeLabel}
+                        </span>
+                        {p.costType && !p.costType.active && <span className="acp-tag acp-tag--off">Retired</span>}
+                    </span>
+                    {p.description && (
+                        <span className="acp-desc acl-m" title={p.description}>
+                            {p.description}
+                        </span>
+                    )}
+                    <span className="acl-mini">
+                        {paid.format("DD MMM")} · <span className="acp-code">{p.code}</span>
+                    </span>
+                </span>
+                <span className="acl-note acl-w" title={p.description || undefined}>
+                    {p.description || <span className="acl-none">—</span>}
+                </span>
+                <span className="acp-stack acl-amt">
+                    <Money value={Number(p.amount)} className="acl-amt__total" />
+                </span>
+                <span className="acp-stack acl-ref acl-m">
+                    <span className="acp-code" title="Bill ID">
+                        {p.code}
+                    </span>
+                    <span className="acl-voucher" title="Payment voucher">
+                        {p.voucherCode ?? "No voucher"}
+                    </span>
+                </span>
+                {canManage && (
+                    <span className="acp-actions">
+                        <Tooltip title="Edit bill payment">
+                            <button
+                                type="button"
+                                className="acp-icon-btn"
+                                aria-label={`Edit bill ${p.code}`}
+                                onClick={() => openEdit(p)}
+                            >
+                                <EditOutlined />
+                            </button>
+                        </Tooltip>
+                    </span>
+                )}
+            </li>
         );
-        getCostTypes();
-        acBillPaymentForm.setFieldsValue({ costTypeId: costType.id });
-        setCostTypeModalOpen(false);
     };
 
-    const onChangeCostTypeList = (selectedValues: any) => {
-        setCostTypeListSize(selectedValues.length);
-    };
-
-    const updateAction = (id: number) => {
-        setAcBillPaymentId(id);
-        setModalState("UPDATE");
-        showModal();
-        setModalSpinLoading(true);
-        axiosApi
-            .get(`${API_URL}/ac/bill-payments/${id}`)
-            .then((response) => {
-                setEditingCostTypeId(response.data.content.costType?.id ?? null);
-                acBillPaymentForm.setFieldsValue({
-                    code: response.data.content.code,
-                    costTypeId: response.data.content.costType?.id,
-                    amount: response.data.content.amount,
-                    description: response.data.content.description,
-                    paymentDate: dayjs(
-                        response.data.content.paymentDate,
-                        "YYYY-MM-DD"
-                    ),
-                });
-                setModalSpinLoading(false);
-            })
-            .catch((err) => {
-                console.log("server error", err);
-                setModalSpinLoading(false);
-            });
-    };
-
-    // Retired types stay on the payments already filed under them but must not be offered for new
-    // ones -- that is what deactivating a cost type is for. The one an existing payment already
-    // uses is kept in the list so editing that payment does not silently clear the field.
-    const costTypeOptions = costTypes
-        .filter((costType) => costType.active || costType.id === editingCostTypeId)
-        .map((costType) => ({
-            value: costType.id,
-            label: costType.active ? costType.name : `${costType.name} (inactive)`,
-        }));
+    let body: ReactNode;
+    if (isLoading) {
+        body = <SkeletonRows rows={7} />;
+    } else if (isError) {
+        body = <ErrorState what="bill payments" onRetry={refetch} />;
+    } else if (payments.length === 0) {
+        body = (
+            <EmptyState
+                action={
+                    canManage && cash?.custodian ? (
+                        <button type="button" className="acp-btn" onClick={openCreate}>
+                            Record the first bill payment
+                        </button>
+                    ) : undefined
+                }
+            >
+                No bill payments recorded yet.
+            </EmptyState>
+        );
+    } else {
+        body = (
+            <>
+                <MonthTiles
+                    title={typeName ? `${typeName} by month` : "Spent by month"}
+                    year={shownYear}
+                    months={monthTotals}
+                    unit={BILLS_UNIT}
+                    selected={month}
+                    onSelect={setMonth}
+                />
+                {groups.length === 0 ? (
+                    <EmptyState
+                        action={
+                            filtered ? (
+                                <button type="button" className="acp-btn" onClick={clearFilters}>
+                                    Show all of {shownYear}
+                                </button>
+                            ) : undefined
+                        }
+                    >
+                        {search.trim()
+                            ? `No bill payments in ${scopeName} match "${search.trim()}".`
+                            : `Nothing paid${typeName ? ` for ${typeName.toLowerCase()}` : ""} in ${scopeName}.`}
+                    </EmptyState>
+                ) : (
+                    <ul className={`acl-list acl-list--bills${canManage ? " acl-list--edit" : ""}`}>
+                        <li className="acp-tr acp-thead acl-row" aria-hidden>
+                            <span className="acl-c-date">Paid on</span>
+                            <span className="acl-w">Bill ID</span>
+                            <span className="acl-w">Voucher</span>
+                            <span>For</span>
+                            <span className="acl-w">Comment</span>
+                            <span className="acp-r">Amount</span>
+                            <span className="acl-ref acl-m">Reference</span>
+                            {canManage && <span />}
+                        </li>
+                        {groups.map(group => (
+                            <li key={group.key} className="acl-group">
+                                <div className="acp-tr acp-group acl-row">
+                                    <span className="acp-group__name acl-lead">
+                                        <span className="acp-panel__title">{group.label}</span>
+                                        <span className="acp-group__count">
+                                            {group.rows.length} bill{group.rows.length === 1 ? "" : "s"}
+                                        </span>
+                                    </span>
+                                    <span className="acl-amt">
+                                        <Money value={group.total} />
+                                    </span>
+                                </div>
+                                <ul>{group.rows.map(row)}</ul>
+                            </li>
+                        ))}
+                        <li className="acp-tr acp-total acl-row">
+                            <span className="acp-total__label acl-lead">
+                                {filtered ? "Shown" : shownYear} · {shown.length} bill{shown.length === 1 ? "" : "s"}
+                            </span>
+                            <span className="acl-amt">
+                                <Money value={shownTotal} />
+                            </span>
+                        </li>
+                    </ul>
+                )}
+            </>
+        );
+    }
 
     return (
-        <div className="brfc-page">
-            {/* Page header */}
-            <div className="brfc-page-header">
-                <Title level={2} style={{ margin: 0, lineHeight: 1.1 }}>Bill Payments</Title>
-                {canManage && (
-                    <Button type="primary" icon={<PlusOutlined />} onClick={showModal}>
-                        New Bill Payment
-                    </Button>
-                )}
-            </div>
-
-            {/* Gold divider under the header */}
-            <div className="brfc-gold-divider" />
-
-            {acBillPayments.length > 0 && (
-                <AcBillPaymentGraph acBillPayments={acBillPayments} />
-            )}
-
-            <Table
-                loading={tableLoadingSpin}
-                size="small"
-                rowKey="id"
-                className="brfc-club-table"
-                style={{ borderRadius: 10, overflow: "hidden", marginTop: 16 }}
-                dataSource={acBillPayments}
-                columns={acBillPaymentColumns}
-                scroll={{ x: "max-content" }}
-                showSorterTooltip={{ target: "sorter-icon" }}
-                pagination={{
-                    showTotal: (total) => `Total ${total} records`,
-                }}
+        <div className="acp-page">
+            <AcHead
+                icon={<CreditCardOutlined />}
+                title="Bill payments"
+                sub="Club spending, by what it was for"
+                stats={
+                    isLoading || isError
+                        ? undefined
+                        : [
+                              {
+                                  label: now.format("MMMM"),
+                                  value: <Money value={header.monthTotal} />,
+                                  tone: "gold",
+                                  title: `Paid in ${now.format("MMMM YYYY")}`,
+                              },
+                              {
+                                  label: `${now.year()} so far`,
+                                  value: <Money value={header.yearTotal} />,
+                                  title: `Paid since 1 January ${now.year()}`,
+                              },
+                              {
+                                  label: "Biggest cost",
+                                  value: header.top ? costTypeLabel(header.top[0]) : "—",
+                                  title: header.top
+                                      ? `${costTypeLabel(header.top[0])}: ৳${header.top[1].toLocaleString("en-US")} of ৳${header.yearTotal.toLocaleString("en-US")} this year`
+                                      : undefined,
+                              },
+                          ]
+                }
+                actions={
+                    <CustodianButton
+                        canManage={canManage}
+                        custodian={cash?.custodian}
+                        label="Record payment"
+                        why="Only a member who holds club cash can record a bill payment: it is paid out of their cash account."
+                        onClick={openCreate}
+                    />
+                }
             />
 
-<Modal
-  title="Bill Payment"
-  open={modalOpen}
-  onOk={modalFormSubmit}
-  confirmLoading={modalConfirmLoading}
-  onCancel={handleCancel}
-  okText={modalOkButtonText}
-  okButtonProps={{ disabled: isFormDisabled }}
-  width={700}
->
-  <Spin spinning={modalLoadingSpin}>
-    <div style={{ padding: "0 16px" }}>
-      <Form
-        name="acBillPaymentForm"
-        form={acBillPaymentForm}
-        labelCol={{ span: 6 }}
-        wrapperCol={{ span: 18 }}
-        initialValues={{
-          remember: true,
-          paymentDate: dayjs(),
-        }}
-        autoComplete="off"
-        disabled={isFormDisabled}
-      >
-        {modalState !== "CREATE" && (
-          <Form.Item
-            label="Bill ID"
-            name="code"
-            style={{ marginBottom: "16px" }}
-          >
-            <Input readOnly={true} style={{ borderRadius: "4px" }} />
-          </Form.Item>
-        )}
+            <section className="acp-panel club-rise">
+                {!isLoading && !isError && payments.length > 0 && (
+                    <div className="acp-toolbar">
+                        <YearStepper year={shownYear} min={years.min} max={years.max} onChange={pickYear} />
+                        {month !== null && (
+                            <button
+                                type="button"
+                                className="acp-chip is-on"
+                                onClick={() => setMonth(null)}
+                                aria-label={`Showing ${dayjs().month(month).format("MMMM")} only. Show the whole year.`}
+                            >
+                                {dayjs().month(month).format("MMMM")}
+                                <CloseOutlined className="acl-chip-x" />
+                            </button>
+                        )}
+                        <FilterChips label="Filter by cost type" options={typeChips} value={type} onChange={setType} />
+                        <div className="acp-toolbar__end">
+                            <span className="acp-toolbar__count">
+                                {shown.length} bill{shown.length === 1 ? "" : "s"}
+                            </span>
+                            <SearchBox value={search} onChange={setSearch} placeholder="Search bill, voucher, comment…" />
+                        </div>
+                    </div>
+                )}
+                {body}
+            </section>
 
-        <Form.Item
-          label="CostType"
-          name="costTypeId"
-          rules={[
-            {
-              required: true,
-              message: "CostType can not be null!",
-            },
-          ]}
-          style={{ marginBottom: "16px" }}
-        >
-          <Select
-            virtual={true}
-            showSearch
-            placeholder="Select a CostType"
-            filterOption={(input, option) =>
-              (option?.label ?? "").toLowerCase().includes(input.toLowerCase())
-            }
-            options={costTypeOptions}
-            loading={costTypeApiLoading}
-            onChange={(value) => onChangeCostTypeList(value)}
-            style={{ borderRadius: "4px" }}
-            // The category a payment needs may not exist yet, and leaving the form to go and add
-            // it loses whatever has been typed so far. onMouseDown is suppressed so the click
-            // does not blur the select and close the dropdown before it registers.
-            dropdownRender={(menu) => (
-              <>
-                {menu}
-                <Divider style={{ margin: "8px 0" }} />
-                <Button
-                  type="text"
-                  icon={<PlusOutlined />}
-                  block
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => setCostTypeModalOpen(true)}
-                >
-                  Add a new cost type
-                </Button>
-              </>
-            )}
-          />
-        </Form.Item>
-
-        <Form.Item
-          label="Amount"
-          name="amount"
-          initialValue={paymentAmount}
-          rules={[
-            {
-              required: true,
-              message: "amount can not be null!",
-            },
-          ]}
-          style={{ marginBottom: "16px" }}
-        >
-          <InputNumber
-            defaultValue={paymentAmount}
-            onChange={(value) => setPaymentAmount(value ?? 0)}
-            style={{ width: "100%", borderRadius: "4px" }}
-          />
-        </Form.Item>
-
-        <Form.Item
-          label="Date"
-          name="paymentDate"
-          rules={[
-            {
-              required: true,
-              message: "Payment date cannot be null!",
-            },
-          ]}
-          style={{ marginBottom: "16px" }}
-        >
-          <DatePicker
-            format="YYYY-MM-DD"
-            defaultValue={dayjs()}
-            style={{ width: "100%", borderRadius: "4px" }}
-          />
-        </Form.Item>
-
-
-        <Form.Item
-          name="description"
-          label="Comments"
-          style={{ marginBottom: "16px" }}
-        >
-          <Input.TextArea style={{ borderRadius: "4px" }} />
-        </Form.Item>
-      </Form>
-      {costTypeListSize > 0 && (
-        <Typography.Title level={5} style={{ margin: 0, marginTop: "16px" }}>
-          <Text type="success">
-            Total transaction amount is
-            <Text type="success" strong>
-              {` ${costTypeListSize * paymentAmount}`}
-            </Text>
-            BDT.
-          </Text>
-        </Typography.Title>
-      )}
-    </div>
-  </Spin>
-</Modal>
-
-{/* Sits outside the payment modal so creating a type never unmounts the half-filled payment
-    form behind it. The same component the Cost Types screen uses, so the rules match. */}
-<CostTypeFormModal
-  open={costTypeModalOpen}
-  editing={null}
-  onClose={() => setCostTypeModalOpen(false)}
-  onSaved={handleCostTypeCreated}
-/>
+            {canManage && <BillPaymentFormModal open={modalOpen} editing={editing} cash={cash} onClose={closeModal} />}
         </div>
     );
 }
