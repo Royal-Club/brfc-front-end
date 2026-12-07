@@ -275,10 +275,23 @@
     color: #9A7B3E;
 }
 
+.brfc-head .brfc-head__me-more {
+    color: rgba(245, 247, 250, 0.5);
+}
+
+.brfc-head--light .brfc-head__me-more {
+    color: rgba(20, 33, 61, 0.45);
+}
+
 .brfc-head__chev {
     flex-shrink: 0;
     font-size: 10px;
     color: rgba(245, 247, 250, 0.5);
+    transition: transform 0.2s ease;
+}
+
+.brfc-head__chev.is-open {
+    transform: rotate(180deg);
 }
 
 .brfc-head--light .brfc-head__chev {

@@ -1,11 +1,7 @@
-import { MenuOutlined, UserOutlined, SettingOutlined, LogoutOutlined, BulbOutlined, TrophyOutlined, BarChartOutlined, DashboardOutlined, DownOutlined } from "@ant-design/icons";
+import { MenuOutlined, TrophyOutlined, BarChartOutlined, DashboardOutlined } from "@ant-design/icons";
 import {
-    Avatar,
-    Dropdown,
     Layout,
-    Menu,
     Modal,
-    Switch,
     Typography,
     Drawer,
     Timeline,
@@ -24,10 +20,9 @@ import ContentOutlet from "./ContentOutlet";
 import TournamentViewerPage from "../TournamentViewer/TournamentViewerPage";
 import companyLogo from "../../assets/logo.png";
 import AppFooter from "../CommonAtoms/AppFooter";
-import type { MenuProps } from "antd";
 import { useGetMyGoalkeepingHistoryQuery } from "../../state/features/player/playerSlice";
 import { showBdLocalTime } from "../../utils/utils";
-import { initialsOf } from "../Tournaments/squadUtils";
+import AccountMenu from "./AccountMenu";
 // Not lazy, unlike the routed pages below: the dock is on every page, so a split chunk would be
 // fetched on every page anyway. The heavy part - the room and its socket - is lazily loaded inside
 // it, only once someone opens the panel.
@@ -195,112 +190,6 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
         </button>
     ) : null;
 
-    const items: MenuProps['items'] = [
-        {
-            label: (
-                <div style={{ 
-                    display: 'flex', 
-                    flexDirection: 'column', 
-                    alignItems: 'flex-start',
-                    padding: '8px 0',
-                    borderBottom: '1px solid rgba(0, 0, 0, 0.06)'
-                }}>
-                    <Typography.Text 
-                        strong 
-                        style={{ 
-                            fontSize: '14px', 
-                            lineHeight: '20px',
-                            marginBottom: '2px'
-                        }}
-                    >
-                        {user.username}
-                    </Typography.Text>
-                    <Typography.Text 
-                        type="secondary" 
-                        style={{ 
-                            fontSize: '12px', 
-                            lineHeight: '16px'
-                        }}
-                    >
-                        {loginInfo?.roles?.join(', ') || 'User'}
-                    </Typography.Text>
-                </div>
-            ),
-            key: "user-info",
-        },
-        {
-            label: (
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 0' }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <BulbOutlined />
-                        Theme
-                    </span>
-                    <Switch
-                        checked={isDarkMode}
-                        onChange={handleThemeChange}
-                        size="small"
-                        checkedChildren="🌙"
-                        unCheckedChildren="☀️"
-                        onClick={(checked, e) => {
-                            e?.stopPropagation();
-                        }}
-                    />
-                </div>
-            ),
-            key: "theme",
-        },
-        {
-            type: 'divider',
-            key: 'divider1',
-        },
-        {
-            label: (
-                <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <UserOutlined />
-                    Profile
-                </span>
-            ),
-            key: "1",
-            onClick: () => {
-                navigate("/profile");
-            },
-        },
-        {
-            label: (
-                <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <TrophyOutlined />
-                    My Goalkeeping History
-                </span>
-            ),
-            key: "goalkeeping-history",
-            onClick: () => {
-                handleGoalkeepingHistoryClick();
-            },
-        },
-        {
-            label: (
-                <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <SettingOutlined />
-                    Settings
-                </span>
-            ),
-            key: "2",
-            onClick: () => {
-                handleSettingsClick();
-            },
-        },
-        {
-            label: (
-                <span style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#ff4d4f' }}>
-                    <LogoutOutlined />
-                    Logout
-                </span>
-            ),
-            key: "3",
-            onClick: () => confirmLogout(),
-        },
-    ];
-
     useEffect(() => {
         const checkMobile = () => {
             setIsMobile(window.innerWidth < 768);
@@ -371,37 +260,20 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
                         <div className="brfc-head__actions">
                             {isMobile && statsShortcut}
                             {user.token && (
-                                <Dropdown
-                                    overlay={<Menu items={items} />}
-                                    trigger={["click"]}
-                                    placement="bottomRight"
-                                >
-                                    <button
-                                        type="button"
-                                        className={`brfc-head__me${isMobile ? "" : " brfc-head__me--chip"}`}
-                                        aria-label={`${user.username}, account menu`}
-                                    >
-                                        <Avatar
-                                            className="brfc-head__avatar"
-                                            src={user?.image || undefined}
-                                            alt=""
-                                            size={isMobile ? 36 : 34}
-                                        >
-                                            {initialsOf(user.username)}
-                                        </Avatar>
-                                        {!isMobile && (
-                                            <>
-                                                <span className="brfc-head__me-text">
-                                                    <span className="brfc-head__me-name">{user.username}</span>
-                                                    <span className="brfc-head__me-role">
-                                                        {loginInfo?.roles?.join(', ') || 'User'}
-                                                    </span>
-                                                </span>
-                                                <DownOutlined className="brfc-head__chev" />
-                                            </>
-                                        )}
-                                    </button>
-                                </Dropdown>
+                                <AccountMenu
+                                    name={user.username}
+                                    email={loginInfo?.email}
+                                    image={user?.image}
+                                    roles={loginInfo?.roles ?? []}
+                                    isDarkMode={isDarkMode}
+                                    onThemeChange={handleThemeChange}
+                                    compact={isMobile}
+                                    goalkeepingTurns={goalkeepingHistoryData?.content?.length}
+                                    onProfile={() => navigate("/profile")}
+                                    onGoalkeeping={handleGoalkeepingHistoryClick}
+                                    onSettings={handleSettingsClick}
+                                    onLogout={confirmLogout}
+                                />
                             )}
                         </div>
                     </Header>

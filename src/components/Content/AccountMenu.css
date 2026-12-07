@@ -1,0 +1,256 @@
+/* The account panel under the top bar's chip. The head band is navy in both themes, like the club
+   panels; the rest follows the app theme. */
+
+.acct {
+    --acct-bg: #FFFFFF;
+    --acct-text: #14213D;
+    --acct-muted: rgba(20, 33, 61, 0.55);
+    --acct-line: rgba(20, 33, 61, 0.08);
+    --acct-hover: rgba(198, 161, 91, 0.12);
+    --acct-well: rgba(20, 33, 61, 0.05);
+    width: 300px;
+    max-width: calc(100vw - 24px);
+    overflow: hidden;
+    color: var(--acct-text);
+    border-radius: 14px;
+    background: var(--acct-bg);
+    border: 1px solid rgba(198, 161, 91, 0.3);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.32);
+}
+
+.acct--dark {
+    --acct-bg: #141C2E;
+    --acct-text: #F5F7FA;
+    --acct-muted: rgba(245, 247, 250, 0.55);
+    --acct-line: rgba(255, 255, 255, 0.07);
+    --acct-hover: rgba(198, 161, 91, 0.12);
+    --acct-well: rgba(255, 255, 255, 0.05);
+}
+
+/* ── Who ──────────────────────────────────────────────────────────────── */
+.acct__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 16px 14px;
+    color: #F5F7FA;
+    background:
+        radial-gradient(320px 120px at 100% 0%, rgba(198, 161, 91, 0.22), transparent 70%),
+        linear-gradient(160deg, #1B2A4A 0%, #14213D 60%, #0E1830 100%);
+    border-bottom: 1px solid rgba(198, 161, 91, 0.3);
+}
+
+.acct__avatar.ant-avatar {
+    flex-shrink: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: #E2C275;
+    background: linear-gradient(160deg, #22355C 0%, #14213D 100%);
+    box-shadow: 0 0 0 2px #14213D, 0 0 0 3.5px #C6A15B;
+}
+
+.acct__avatar.ant-avatar:hover {
+    transform: none;
+}
+
+.acct__who {
+    flex: 1;
+    min-width: 0;
+}
+
+.acct__name {
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.25;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.acct__email {
+    margin-top: 2px;
+    overflow: hidden;
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.acct__roles {
+    display: flex;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+/* ── Actions ──────────────────────────────────────────────────────────── */
+.acct__items {
+    display: flex;
+    flex-direction: column;
+    padding: 6px;
+}
+
+.acct__item {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    min-height: 40px;
+    padding: 6px 10px;
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-align: left;
+    color: var(--acct-text);
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+    cursor: pointer;
+    transition: background 0.12s ease;
+}
+
+.acct__item:hover,
+.acct__item:focus-visible {
+    background: var(--acct-hover);
+}
+
+.acct__item:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: -2px;
+}
+
+.acct__icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+    color: #C6A15B;
+    border-radius: 8px;
+    background: var(--acct-well);
+}
+
+.acct__gloves {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+}
+
+.acct__label {
+    display: flex;
+    flex: 1;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+.acct__hint {
+    overflow: hidden;
+    font-size: 11.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--acct-muted);
+}
+
+.acct__count {
+    min-width: 22px;
+    padding: 0 7px;
+    font-size: 11.5px;
+    font-weight: 800;
+    line-height: 20px;
+    text-align: center;
+    color: #C6A15B;
+    border-radius: 999px;
+    background: rgba(198, 161, 91, 0.14);
+    font-variant-numeric: tabular-nums;
+}
+
+.acct__chev {
+    flex-shrink: 0;
+    font-size: 10px;
+    color: var(--acct-muted);
+    opacity: 0.7;
+}
+
+/* ── Theme ────────────────────────────────────────────────────────────── */
+.acct__theme {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 6px;
+    padding: 10px 10px 12px;
+    border-top: 1px solid var(--acct-line);
+}
+
+.acct__theme-label {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: var(--acct-muted);
+}
+
+.acct__seg {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 9px;
+    background: var(--acct-well);
+    border: 1px solid var(--acct-line);
+}
+
+.acct__seg-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--acct-muted);
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.acct__seg-btn:hover {
+    color: var(--acct-text);
+}
+
+.acct__seg-btn.is-on {
+    color: #14213D;
+    background: linear-gradient(135deg, #D8BC84 0%, #C6A15B 100%);
+    box-shadow: 0 1px 4px rgba(198, 161, 91, 0.35);
+}
+
+.acct__seg-btn:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 1px;
+}
+
+/* ── Log out ──────────────────────────────────────────────────────────── */
+.acct__foot {
+    padding: 6px;
+    border-top: 1px solid var(--acct-line);
+}
+
+.acct__item--out {
+    color: #E0736B;
+}
+
+.acct__item--out .acct__icon {
+    color: #E0736B;
+    background: rgba(224, 115, 107, 0.1);
+}
+
+.acct__item--out:hover,
+.acct__item--out:focus-visible {
+    background: rgba(224, 115, 107, 0.1);
+}
