@@ -1,28 +1,12 @@
-import { useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
+import { Alert, Button, Input, Modal, Select, Skeleton, Switch, Tooltip, Typography, message } from "antd";
 import {
-    Alert,
-    Button,
-    Card,
-    Col,
-    Empty,
-    Form,
-    Input,
-    Modal,
-    Row,
-    Select,
-    Skeleton,
-    Space,
-    Table,
-    Tag,
-    Tooltip,
-    Typography,
-    message,
-} from "antd";
-import type { ColumnsType } from "antd/es/table";
-import {
+    CloseOutlined,
+    EditOutlined,
+    LockOutlined,
     SafetyCertificateOutlined,
     SearchOutlined,
-    TeamOutlined,
+    WarningOutlined,
 } from "@ant-design/icons";
 import { useSelector } from "react-redux";
 import { selectLoginInfo } from "../../state/slices/loginInfoSlice";
@@ -35,32 +19,47 @@ import {
 import IPlayer from "../../interfaces/IPlayer";
 import PlayerAvatar from "../Util/PlayerAvatar";
 import { toAbsolutePlayerPhotoUrl } from "../../utils/playerPhotoUtils";
-import { club, kicker, scoreNum } from "../../theme/clubTheme";
-import useIsMobile from "../../hooks/useIsMobile";
+import { fmtMoney } from "../../utils/acFormat";
+import { HeroStat } from "../CommonAtoms/ClubUI";
+import "./RoleManagement.css";
 
-const { Title, Text } = Typography;
+const { Text } = Typography;
 
-/** Roles the server actually checks. Anything else is a label the club uses for its own bookkeeping. */
-const ROLE_HINTS: Record<string, string> = {
-    SUPERADMIN: "Full access, including this page and club cash accounts.",
-    ADMIN: "Club management: players, finance, tournaments, venues.",
-    COORDINATOR: "Runs tournaments and matchday: fixtures, teams, resources.",
-    ACCOUNTANT: "Holds club cash in a named account and records money in and out.",
-    PLAYER: "Baseline membership. Everyone keeps this one.",
-    TEAM_OWNER: "Bids for players in the auction.",
+interface RoleMeta {
+    label: string;
+    color: string;
+    /** What the role lets someone do. Only the roles the server checks have one. */
+    hint: string;
+    /** Display order, most access first. */
+    rank: number;
+}
+
+const ROLE_META: Record<string, RoleMeta> = {
+    SUPERADMIN: { label: "Super admin", color: "#E0736B", rank: 0, hint: "Full access, including this page and club cash accounts." },
+    ADMIN: { label: "Admin", color: "#E8955A", rank: 1, hint: "Club management: players, finance, tournaments, venues." },
+    COORDINATOR: { label: "Coordinator", color: "#6E9BFF", rank: 2, hint: "Runs tournaments and matchday: fixtures, teams, resources." },
+    ACCOUNTANT: { label: "Accountant", color: "#3DBE74", rank: 3, hint: "Holds club cash in a named account and records money in and out." },
+    TEAM_OWNER: { label: "Team owner", color: "#B48CF2", rank: 4, hint: "Bids for players in the auction." },
+    PLAYER: { label: "Player", color: "#8792A8", rank: 9, hint: "Club membership itself. Everyone keeps this one." },
 };
 
-/** Colour per role so the same role reads the same everywhere on the page. */
-const ROLE_COLOR: Record<string, string> = {
-    SUPERADMIN: "red",
-    ADMIN: "volcano",
-    COORDINATOR: "geekblue",
-    ACCOUNTANT: "green",
-    TEAM_OWNER: "purple",
-    PLAYER: "default",
-};
+/** Roles that give access beyond playing and the auction. */
+const STAFF_ROLES = ["SUPERADMIN", "ADMIN", "COORDINATOR", "ACCOUNTANT"];
 
-const roleColor = (name: string) => ROLE_COLOR[name] ?? "blue";
+/** A role the club added for its own bookkeeping: shown by name, ranked after the known ones. */
+const roleMeta = (name: string): RoleMeta =>
+    ROLE_META[name] ?? {
+        label: name.charAt(0) + name.slice(1).toLowerCase().replace(/_/g, " "),
+        color: "#5BB5C9",
+        rank: 5,
+        hint: "",
+    };
+
+const byRank = (a: { name: string }, b: { name: string }) =>
+    roleMeta(a.name).rank - roleMeta(b.name).rank || a.name.localeCompare(b.name);
+
+/** The rank of the most senior role someone holds, for sorting staff to the top. */
+const topRank = (member: IPlayer) => Math.min(9, ...(member.roles ?? []).map(role => roleMeta(role.name).rank));
 
 const initials = (name?: string) =>
     (name ?? "")
@@ -70,15 +69,30 @@ const initials = (name?: string) =>
         .toUpperCase()
         .substring(0, 2);
 
+const RolePill: React.FC<{ name: string }> = ({ name }) => {
+    const meta = roleMeta(name);
+    return (
+        <span
+            className="rm-pill"
+            style={{ color: meta.color, background: `${meta.color}1F`, borderColor: `${meta.color}59` }}
+            title={meta.hint || undefined}
+        >
+            {meta.label}
+        </span>
+    );
+};
+
 export default function RoleManagement() {
     const loginInfo = useSelector(selectLoginInfo);
     const isSuperAdmin = loginInfo.roles.includes("SUPERADMIN");
-    const isMobile = useIsMobile(768);
+    const myId = Number(loginInfo.userId);
+    const [messageApi, messageContext] = message.useMessage();
+    const [modalApi, modalContext] = Modal.useModal();
 
     // Who holds what comes from the players list rather than /roles/players/all-with-roles:
     // both carry the roles, but that one is superadmin-only and this one is readable by any
-    // signed-in member — and it brings the photos with it.
-    const { data: playersData, isLoading } = useGetPlayersQuery();
+    // signed-in member, and it brings the photos with it.
+    const { data: playersData, isLoading, isError, refetch: refetchPlayers } = useGetPlayersQuery();
     const { data: rolesData } = useGetRolesQuery();
     // The cash accounts and the assignment itself are superadmin-only on the server, so a
     // read-only viewer never fires them.
@@ -91,11 +105,13 @@ export default function RoleManagement() {
     const [roleFilter, setRoleFilter] = useState<string>("ALL");
     const [editing, setEditing] = useState<IPlayer | null>(null);
     const [selectedRoles, setSelectedRoles] = useState<number[]>([]);
-    // undefined means "open a new account", matching what the server does with an absent selection.
+    // undefined sends no selection, which the server reads as "keep the account they hold, or open
+    // one if they hold none".
     const [selectedCashAccount, setSelectedCashAccount] = useState<number | undefined>(undefined);
 
     const members = useMemo(() => playersData?.content ?? [], [playersData]);
-    const roles = useMemo(() => rolesData?.content ?? [], [rolesData]);
+    const roles = useMemo(() => [...(rolesData?.content ?? [])].sort(byRank), [rolesData]);
+    const cashAccounts = useMemo(() => cashAccountsData?.content ?? [], [cashAccountsData]);
 
     const roleByName = (name: string) => roles.find(r => r.name === name);
     const playerRoleId = roleByName("PLAYER")?.id;
@@ -115,40 +131,58 @@ export default function RoleManagement() {
         return counts;
     }, [members, roles]);
 
+    const staffCount = useMemo(
+        () => members.filter(member => member.roles?.some(role => STAFF_ROLES.includes(role.name))).length,
+        [members]
+    );
+
+    // Active members first, the most senior role at the top, then by name.
     const visibleMembers = useMemo(() => {
         const term = search.trim().toLowerCase();
-        return members.filter(member => {
-            const matchesRole =
-                roleFilter === "ALL" || member.roles?.some(role => role.name === roleFilter);
-            if (!matchesRole) return false;
-            if (!term) return true;
-            return (
-                member.name?.toLowerCase().includes(term) ||
-                member.email?.toLowerCase().includes(term) ||
-                member.employeeId?.toLowerCase().includes(term)
+        return members
+            .filter(member => roleFilter === "ALL" || member.roles?.some(role => role.name === roleFilter))
+            .filter(
+                member =>
+                    !term ||
+                    member.name?.toLowerCase().includes(term) ||
+                    member.email?.toLowerCase().includes(term) ||
+                    member.employeeId?.toLowerCase().includes(term)
+            )
+            .sort(
+                (a, b) =>
+                    Number(Boolean(b.active)) - Number(Boolean(a.active)) ||
+                    topRank(a) - topRank(b) ||
+                    (a.name ?? "").localeCompare(b.name ?? "")
             );
-        });
     }, [members, roleFilter, search]);
 
-    const isEditingSelf = editing?.id === Number(loginInfo.userId);
-    const isAccountantSelected = selectedRoles.some(
-        id => roles.find(role => role.id === id)?.name === "ACCOUNTANT"
-    );
+    // ─── Editor ───────────────────────────────────────────────────────────────
+    const isEditingSelf = editing?.id === myId;
+    const originalRoleIds = useMemo(() => editing?.roles?.map(role => role.id) ?? [], [editing]);
+    const heldAccount = editing ? cashAccounts.find(account => account.holderId === editing.id) : undefined;
+    const isAccountantSelected = selectedRoles.some(id => roles.find(role => role.id === id)?.name === "ACCOUNTANT");
+
+    const added = selectedRoles.filter(id => !originalRoleIds.includes(id));
+    const removed = originalRoleIds.filter(id => !selectedRoles.includes(id));
+    // Picking a different account is a change of its own, even with the roles left as they were.
+    const accountChanged =
+        isAccountantSelected && selectedCashAccount !== undefined && selectedCashAccount !== heldAccount?.id;
+    const hasChanges = added.length > 0 || removed.length > 0 || accountChanged;
+    const grantsSuperAdmin = superAdminRoleId !== undefined && added.includes(superAdminRoleId);
+    // The server refuses to move a custodian off an account that still holds money.
+    const strandsBalance = accountChanged && heldAccount !== undefined && Math.abs(heldAccount.balance ?? 0) > 0.005;
 
     const openEditor = (member: IPlayer) => {
         setEditing(member);
-        // Seed PLAYER when older data is missing it. The option is locked once selected, so
-        // without this a member with no PLAYER role could never be given one, and every save
-        // for them would fail the server's "must have at least PLAYER role" check.
+        // Seed PLAYER when older data is missing it. The switch is locked on, so without this a
+        // member with no PLAYER role could never be given one, and every save for them would fail
+        // the server's "must have at least PLAYER role" check.
         const current = member.roles?.map(role => role.id) ?? [];
         setSelectedRoles(
-            playerRoleId !== undefined && !current.includes(playerRoleId)
-                ? [...current, playerRoleId]
-                : current
+            playerRoleId !== undefined && !current.includes(playerRoleId) ? [...current, playerRoleId] : current
         );
         // Show the account they already hold, so re-saving does not look like a change.
-        const held = cashAccountsData?.content?.find(account => account.holderId === member.id);
-        setSelectedCashAccount(held?.id);
+        setSelectedCashAccount(cashAccounts.find(account => account.holderId === member.id)?.id);
     };
 
     const closeEditor = () => {
@@ -157,426 +191,401 @@ export default function RoleManagement() {
         setSelectedCashAccount(undefined);
     };
 
-    // The server rejects a save that drops PLAYER, so put it back instead of letting the
-    // request fail. The option is disabled too; this covers the keyboard paths into the Select.
-    const handleRoleChange = (values: number[]) => {
-        const next =
-            playerRoleId !== undefined && !values.includes(playerRoleId)
-                ? [...values, playerRoleId]
-                : values;
-        setSelectedRoles(next);
+    const toggleRole = (roleId: number, on: boolean) => {
+        // PLAYER never leaves the set: the server rejects a save without it.
+        if (!on && roleId === playerRoleId) return;
+        setSelectedRoles(current => (on ? [...current, roleId] : current.filter(id => id !== roleId)));
     };
 
-    const originalRoleIds = editing?.roles?.map(role => role.id) ?? [];
-    const added = selectedRoles.filter(id => !originalRoleIds.includes(id));
-    const removed = originalRoleIds.filter(id => !selectedRoles.includes(id));
-    const hasChanges = added.length > 0 || removed.length > 0;
-    const grantsSuperAdmin = superAdminRoleId !== undefined && added.includes(superAdminRoleId);
+    const persist = async () => {
+        if (!editing) return;
+        try {
+            await assignRoles({
+                playerRoleMappings: { [editing.id.toString()]: selectedRoles },
+                ...(isAccountantSelected && selectedCashAccount !== undefined
+                    ? { cashAccountSelections: { [editing.id.toString()]: selectedCashAccount } }
+                    : {}),
+            }).unwrap();
+            messageApi.success(`Roles updated for ${editing.name}.`);
+            // The players list carries the roles but no cache tag, so ask for it again.
+            refetchPlayers();
+            closeEditor();
+        } catch {
+            // The API layer already shows the server's message; keep the editor open to fix it.
+        }
+    };
 
     const save = () => {
-        if (!editing) return;
-        Modal.confirm({
-            title: `Update roles for ${editing.name}?`,
-            content: grantsSuperAdmin
-                ? "This grants SUPERADMIN — full access to the club, including role management."
-                : "They will see this change the next time they sign in.",
-            okText: "Update roles",
-            onOk: () =>
-                assignRoles({
-                    playerRoleMappings: { [editing.id.toString()]: selectedRoles },
-                    ...(isAccountantSelected && selectedCashAccount !== undefined
-                        ? { cashAccountSelections: { [editing.id.toString()]: selectedCashAccount } }
-                        : {}),
-                })
-                    .unwrap()
-                    .then(() => {
-                        message.success(`Roles updated for ${editing.name}`);
-                        closeEditor();
-                    })
-                    .catch(err => {
-                        message.error(err?.data?.message || "Failed to update roles");
-                    }),
+        if (!editing || !hasChanges) return;
+        if (!grantsSuperAdmin) {
+            persist();
+            return;
+        }
+        modalApi.confirm({
+            title: `Make ${editing.name} a super admin?`,
+            content: "They get full access to the club, including this page and club cash accounts.",
+            okText: "Grant super admin",
+            okButtonProps: { danger: true },
+            onOk: persist,
         });
     };
 
-    const memberCell = (member: IPlayer) => (
-        <Space size={10}>
-            <PlayerAvatar
-                src={toAbsolutePlayerPhotoUrl(member.photoUrl) || undefined}
-                name={member.name}
-                size={38}
-                style={{
-                    flexShrink: 0,
-                    backgroundColor: club.navySoft,
-                    color: club.goldSoft,
-                    border: `2px solid ${member.active ? club.gold : "rgba(128,128,128,0.35)"}`,
-                    fontWeight: 600,
-                }}
-            >
-                {initials(member.name)}
-            </PlayerAvatar>
-            <div style={{ minWidth: 0 }}>
-                <Text strong style={{ display: "block", lineHeight: 1.3 }} ellipsis>
-                    {member.name}
-                </Text>
-                <Text type="secondary" style={{ fontSize: 12 }} ellipsis>
-                    {member.email}
-                </Text>
-            </div>
-        </Space>
-    );
-
-    const roleTags = (member: IPlayer) => (
-        <Space size={[4, 4]} wrap>
-            {[...(member.roles ?? [])]
-                .sort((a, b) => a.name.localeCompare(b.name))
-                .map(role => (
-                    <Tag key={role.id} color={roleColor(role.name)} style={{ margin: 0 }}>
-                        {role.name}
-                    </Tag>
-                ))}
-        </Space>
-    );
-
-    const columns: ColumnsType<IPlayer> = [
-        {
-            title: "Member",
-            key: "member",
-            render: (_, member) => memberCell(member),
-            sorter: (a, b) => (a.name ?? "").localeCompare(b.name ?? ""),
-        },
-        {
-            title: "ID",
-            dataIndex: "employeeId",
-            key: "employeeId",
-            width: 110,
-            render: (employeeId: string) => (
-                <Text type="secondary" style={{ fontSize: 12, ...scoreNum }}>
-                    {employeeId || "—"}
-                </Text>
-            ),
-        },
-        {
-            title: "Roles",
-            key: "roles",
-            render: (_, member) => roleTags(member),
-        },
-        ...(isSuperAdmin
-            ? [
-                  {
-                      title: "",
-                      key: "action",
-                      width: 120,
-                      render: (_: unknown, member: IPlayer) => (
-                          <Button size="small" onClick={() => openEditor(member)}>
-                              Edit roles
-                          </Button>
-                      ),
-                  },
-              ]
-            : []),
+    // ─── Header ───────────────────────────────────────────────────────────────
+    const filterChips = [
+        <HeroStat
+            key="ALL"
+            label="All"
+            value={members.length}
+            active={roleFilter === "ALL"}
+            onClick={() => setRoleFilter("ALL")}
+            title="Every member"
+        />,
+        // Every member holds PLAYER, so filtering by it would show almost everyone. A member missing it is
+        // flagged on their row instead.
+        ...roles.filter(role => role.name !== "PLAYER").map(role => {
+            const meta = roleMeta(role.name);
+            return (
+                <HeroStat
+                    key={role.id}
+                    label={meta.label}
+                    value={roleCounts[role.name] ?? 0}
+                    color={meta.color}
+                    active={roleFilter === role.name}
+                    onClick={() => setRoleFilter(roleFilter === role.name ? "ALL" : role.name)}
+                    title={meta.hint || `Members with the ${meta.label} role`}
+                />
+            );
+        }),
     ];
 
-    return (
-        <Space direction="vertical" size={16} style={{ width: "100%" }}>
-            <Card
-                style={{
-                    background: club.panel,
-                    border: `1px solid ${club.panelBorder}`,
-                }}
-                styles={{ body: { padding: isMobile ? 16 : 20 } }}
-            >
-                <Space align="start" size={12}>
-                    <SafetyCertificateOutlined style={{ fontSize: 26, color: club.gold }} />
-                    <div>
-                        <Title level={4} style={{ margin: 0, color: club.textPrimary }}>
-                            Role Management
-                        </Title>
-                        <Text style={{ color: club.textMuted }}>
-                            {isSuperAdmin
-                                ? "Who holds which role across the club, and where to change it."
-                                : "Who holds which role across the club. Only a superadmin can change them."}
-                        </Text>
+    const header = (
+        // club-hero gives the strip its navy panel and the styling for the controls inside it.
+        <section className="club-hero rm-head club-rise">
+            <div className="rm-head__id">
+                <span className="rm-head__badge" aria-hidden>
+                    <SafetyCertificateOutlined />
+                </span>
+                <div className="rm-head__text">
+                    <h1 className="rm-head__title">Role Management</h1>
+                    <div className="rm-head__sub">
+                        {isSuperAdmin ? (
+                            `${members.length} members · ${staffCount} with staff roles`
+                        ) : (
+                            <>
+                                <LockOutlined /> View only. A super admin changes roles.
+                            </>
+                        )}
                     </div>
-                </Space>
-            </Card>
+                </div>
+            </div>
+            <div className="rm-head__filters" role="group" aria-label="Filter by role">
+                {!isLoading && filterChips}
+            </div>
+        </section>
+    );
 
-            {/* Role overview — each tile filters the list below to that role's holders. */}
-            <Row gutter={[12, 12]}>
-                <Col xs={12} sm={8} md={6} lg={4}>
-                    <RoleTile
-                        label="All members"
-                        count={members.length}
-                        icon
-                        selected={roleFilter === "ALL"}
-                        onClick={() => setRoleFilter("ALL")}
-                    />
-                </Col>
-                {[...roles]
-                    .sort((a, b) => (roleCounts[b.name] ?? 0) - (roleCounts[a.name] ?? 0))
-                    .map(role => (
-                        <Col xs={12} sm={8} md={6} lg={4} key={role.id}>
-                            <RoleTile
-                                label={role.name}
-                                count={roleCounts[role.name] ?? 0}
-                                hint={ROLE_HINTS[role.name]}
-                                selected={roleFilter === role.name}
-                                onClick={() => setRoleFilter(role.name)}
-                            />
-                        </Col>
-                    ))}
-            </Row>
-
-            <Card styles={{ body: { padding: isMobile ? 12 : 20 } }}>
-                <Space
-                    style={{ width: "100%", marginBottom: 14, justifyContent: "space-between" }}
-                    wrap
-                >
-                    <Input
-                        allowClear
-                        prefix={<SearchOutlined />}
-                        placeholder="Search by name, email or ID..."
-                        value={search}
-                        onChange={e => setSearch(e.target.value)}
-                        style={{ width: isMobile ? "100%" : 320 }}
-                    />
-                    <Text type="secondary">
-                        {visibleMembers.length}
-                        {roleFilter === "ALL" ? " members" : ` with ${roleFilter}`}
-                    </Text>
-                </Space>
-
-                {isLoading ? (
-                    <Skeleton active paragraph={{ rows: 6 }} />
-                ) : visibleMembers.length === 0 ? (
-                    <Empty description="No members match this filter" />
-                ) : isMobile ? (
-                    <Space direction="vertical" size={10} style={{ width: "100%" }}>
-                        {visibleMembers.map(member => (
-                            <div
-                                key={member.id}
-                                style={{
-                                    border: "1px solid rgba(128,128,128,0.22)",
-                                    borderRadius: 10,
-                                    padding: 12,
-                                }}
-                            >
-                                <div
-                                    style={{
-                                        display: "flex",
-                                        alignItems: "center",
-                                        justifyContent: "space-between",
-                                        gap: 10,
-                                    }}
-                                >
-                                    {memberCell(member)}
-                                    {isSuperAdmin && (
-                                        <Button size="small" onClick={() => openEditor(member)}>
-                                            Edit
-                                        </Button>
-                                    )}
-                                </div>
-                                <div style={{ marginTop: 10 }}>{roleTags(member)}</div>
-                            </div>
-                        ))}
-                    </Space>
-                ) : (
-                    <Table
-                        rowKey="id"
-                        columns={columns}
-                        dataSource={visibleMembers}
-                        pagination={{ pageSize: 12, showSizeChanger: false }}
-                        size="middle"
-                    />
+    // ─── List ─────────────────────────────────────────────────────────────────
+    const filterLabel = roleFilter === "ALL" ? null : roleMeta(roleFilter).label;
+    const toolbar = (
+        <div className="rm-list__bar">
+            <Input
+                className="rm-search"
+                allowClear
+                prefix={<SearchOutlined />}
+                placeholder="Search by name, email or ID…"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+            />
+            <span className="rm-list__count">
+                {isLoading ? "Loading…" : `${visibleMembers.length} of ${members.length}`}
+                {filterLabel && (
+                    <button type="button" className="rm-list__clear" onClick={() => setRoleFilter("ALL")}>
+                        {filterLabel} <CloseOutlined />
+                    </button>
                 )}
-            </Card>
+            </span>
+        </div>
+    );
 
-            <Modal
-                open={isSuperAdmin && editing !== null}
-                title={`Roles for ${editing?.name ?? ""}`}
-                onCancel={closeEditor}
-                width={520}
-                maskClosable={false}
-                destroyOnClose
-                footer={[
-                    <Button key="cancel" onClick={closeEditor}>
-                        Cancel
-                    </Button>,
-                    <Button
-                        key="save"
-                        type="primary"
-                        loading={isSaving}
-                        disabled={!hasChanges || selectedRoles.length === 0}
-                        onClick={save}
+    const memberRow = (member: IPlayer) => {
+        const isMe = member.id === myId;
+        const shownRoles = [...(member.roles ?? [])].filter(role => role.name !== "PLAYER").sort(byRank);
+        const hasPlayer = member.roles?.some(role => role.name === "PLAYER");
+        return (
+            <li key={member.id} className={`rm-row${member.active ? "" : " rm-row--inactive"}`}>
+                <div className="rm-row__member">
+                    <PlayerAvatar
+                        src={toAbsolutePlayerPhotoUrl(member.photoUrl) || undefined}
+                        name={member.name}
+                        size={36}
+                        className="rm-row__avatar"
                     >
-                        Update roles
-                    </Button>,
-                ]}
-            >
-                <Form layout="vertical">
-                    <Form.Item
-                        label="Roles"
-                        extra="PLAYER is club membership itself, so it cannot be taken away here."
-                    >
-                        <Select
-                            mode="multiple"
-                            value={selectedRoles}
-                            onChange={handleRoleChange}
-                            style={{ width: "100%" }}
-                            optionFilterProp="label"
-                            options={roles.map(role => ({
-                                value: role.id,
-                                label: role.name,
-                                // A disabled option keeps its tag non-closable, which is how these
-                                // two rules stay enforced in the UI as well as on the server.
-                                disabled:
-                                    role.id === playerRoleId ||
-                                    (isEditingSelf && role.id === superAdminRoleId),
-                            }))}
-                        />
-                    </Form.Item>
-
-                    {isEditingSelf && (
-                        <Alert
-                            type="info"
-                            showIcon
-                            style={{ marginBottom: 16 }}
-                            message="This is your own account"
-                            description="You cannot remove your own SUPERADMIN role — that would lock you out of this page. Ask another superadmin to do it."
-                        />
-                    )}
-
-                    {grantsSuperAdmin && (
-                        <Alert
-                            type="warning"
-                            showIcon
-                            style={{ marginBottom: 16 }}
-                            message="Granting SUPERADMIN"
-                            description="They get full access to the club, including role management and cash accounts."
-                        />
-                    )}
-
-                    {isAccountantSelected && (
-                        <Form.Item
-                            label="Cash account they hold"
-                            extra="Club money this member collects or pays out moves through this account. Leave it on 'Create a new account' unless they already have one."
-                        >
-                            <Select
-                                allowClear
-                                placeholder="Create a new account"
-                                value={selectedCashAccount}
-                                onChange={value => setSelectedCashAccount(value)}
-                                style={{ width: "100%" }}
-                                optionLabelProp="label"
-                            >
-                                {cashAccountsData?.content?.map(account => {
-                                    const heldByAnother =
-                                        account.holderId !== null && account.holderId !== editing?.id;
-                                    return (
-                                        <Select.Option
-                                            key={account.id}
-                                            value={account.id}
-                                            label={account.name}
-                                            disabled={heldByAnother}
-                                        >
-                                            <div
-                                                style={{
-                                                    display: "flex",
-                                                    justifyContent: "space-between",
-                                                    gap: 8,
-                                                }}
-                                            >
-                                                <span>
-                                                    {account.name}{" "}
-                                                    <Text type="secondary" style={{ fontSize: 12 }}>
-                                                        {account.code}
-                                                    </Text>
-                                                </span>
-                                                <Text type="secondary" style={{ fontSize: 12 }}>
-                                                    {heldByAnother
-                                                        ? `held by ${account.holderName}`
-                                                        : `balance ${account.balance?.toFixed(2)}`}
-                                                </Text>
-                                            </div>
-                                        </Select.Option>
-                                    );
-                                })}
-                            </Select>
-                        </Form.Item>
-                    )}
-                </Form>
-
-                {hasChanges && (
-                    <div style={{ borderTop: "1px solid rgba(128,128,128,0.2)", paddingTop: 12 }}>
-                        <Text strong style={{ fontSize: 13 }}>
-                            Pending changes
-                        </Text>
-                        <div style={{ marginTop: 8 }}>
-                            <Space size={[4, 4]} wrap>
-                                {added.map(id => (
-                                    <Tag key={`add-${id}`} color="success">
-                                        + {roles.find(r => r.id === id)?.name}
-                                    </Tag>
-                                ))}
-                                {removed.map(id => (
-                                    <Tag key={`remove-${id}`} color="error">
-                                        − {roles.find(r => r.id === id)?.name}
-                                    </Tag>
-                                ))}
-                            </Space>
+                        {initials(member.name)}
+                    </PlayerAvatar>
+                    <div className="rm-row__who">
+                        <div className="rm-row__name-line">
+                            <span className="rm-row__name" title={member.name}>
+                                {member.name}
+                            </span>
+                            {isMe && <span className="rm-tag rm-tag--me">You</span>}
+                            {!member.active && <span className="rm-tag">Inactive</span>}
+                        </div>
+                        <div className="rm-row__email" title={member.email}>
+                            {member.email}
+                            {member.employeeId && <span className="rm-row__id-inline"> · {member.employeeId}</span>}
                         </div>
                     </div>
+                </div>
+                <div className="rm-row__id">{member.employeeId || "—"}</div>
+                <div className="rm-row__roles">
+                    {shownRoles.map(role => (
+                        <RolePill key={role.id} name={role.name} />
+                    ))}
+                    {/* Everyone holds PLAYER, so it only shows when it is all they hold, or missing. */}
+                    {shownRoles.length === 0 && hasPlayer && <span className="rm-row__plain">Player only</span>}
+                    {!hasPlayer && (
+                        <Tooltip title="Older data: saving their roles adds it back.">
+                            <span className="rm-row__warn">
+                                <WarningOutlined /> No Player role
+                            </span>
+                        </Tooltip>
+                    )}
+                </div>
+                {isSuperAdmin && (
+                    <div className="rm-row__action">
+                        <Button
+                            size="small"
+                            className="rm-edit"
+                            icon={<EditOutlined />}
+                            onClick={() => openEditor(member)}
+                            aria-label={`Edit roles for ${member.name}`}
+                        >
+                            Edit
+                        </Button>
+                    </div>
                 )}
-            </Modal>
-        </Space>
-    );
-}
+            </li>
+        );
+    };
 
-interface RoleTileProps {
-    label: string;
-    count: number;
-    hint?: string;
-    icon?: boolean;
-    selected: boolean;
-    onClick: () => void;
-}
+    let list: React.ReactNode;
+    if (isLoading) {
+        list = (
+            <ul className="rm-list__rows">
+                {Array.from({ length: 6 }).map((_, i) => (
+                    <li key={i} className="rm-row rm-row--skeleton">
+                        <Skeleton active avatar={{ size: 36 }} title={{ width: "30%" }} paragraph={false} />
+                    </li>
+                ))}
+            </ul>
+        );
+    } else if (isError) {
+        list = (
+            <div className="rm-empty">
+                <span className="rm-empty__text">Couldn't load the members.</span>
+                <button type="button" className="rm-empty__btn" onClick={() => refetchPlayers()}>
+                    Try again
+                </button>
+            </div>
+        );
+    } else if (visibleMembers.length === 0) {
+        const term = search.trim();
+        // Say what was looked for, and offer to undo exactly that.
+        const [text, action] = term
+            ? [
+                  filterLabel ? `No ${filterLabel.toLowerCase()}s match "${term}".` : `No members match "${term}".`,
+                  filterLabel ? "Clear search and filter" : "Clear search",
+              ]
+            : filterLabel
+              ? [`Nobody holds the ${filterLabel} role yet.`, "Show all members"]
+              : ["No members yet.", null];
+        list = (
+            <div className="rm-empty">
+                <span className="rm-empty__text">{text}</span>
+                {action && (
+                    <button
+                        type="button"
+                        className="rm-empty__btn"
+                        onClick={() => {
+                            setSearch("");
+                            setRoleFilter("ALL");
+                        }}
+                    >
+                        {action}
+                    </button>
+                )}
+            </div>
+        );
+    } else {
+        list = <ul className="rm-list__rows">{visibleMembers.map(memberRow)}</ul>;
+    }
 
-function RoleTile({ label, count, hint, icon, selected, onClick }: RoleTileProps) {
-    const tile = (
-        <Card
-            hoverable
-            onClick={onClick}
-            styles={{ body: { padding: 14 } }}
-            style={{
-                height: "100%",
-                cursor: "pointer",
-                borderColor: selected ? club.gold : undefined,
-                borderWidth: selected ? 2 : 1,
-                background: selected ? club.panel : undefined,
-            }}
+    // ─── Editor modal ─────────────────────────────────────────────────────────
+    const roleSwitches = roles.map(role => {
+        const meta = roleMeta(role.name);
+        const on = selectedRoles.includes(role.id);
+        const changed = on !== originalRoleIds.includes(role.id);
+        const lock =
+            role.id === playerRoleId
+                ? { label: "Always on", why: "Player is club membership itself, so it can't be taken away." }
+                : isEditingSelf && role.id === superAdminRoleId && on
+                  ? {
+                        label: "Your own",
+                        why: "Removing your own super admin role would lock you out of this page. Ask another super admin.",
+                    }
+                  : null;
+        return (
+            <li key={role.id} className={`rm-switch${on ? " is-on" : ""}${changed ? " is-changed" : ""}`}>
+                <div className="rm-switch__row">
+                    <span className="rm-switch__dot" style={{ background: meta.color }} aria-hidden />
+                    <div className="rm-switch__text">
+                        <div className="rm-switch__name">
+                            {meta.label}
+                            {changed && (
+                                <span className={`rm-switch__change rm-switch__change--${on ? "add" : "remove"}`}>
+                                    {on ? "Adding" : "Removing"}
+                                </span>
+                            )}
+                        </div>
+                        {meta.hint && <div className="rm-switch__hint">{meta.hint}</div>}
+                    </div>
+                    {lock && (
+                        <Tooltip title={lock.why}>
+                            <span className="rm-switch__lock">
+                                <LockOutlined /> {lock.label}
+                            </span>
+                        </Tooltip>
+                    )}
+                    <Switch
+                        checked={on}
+                        disabled={Boolean(lock)}
+                        onChange={value => toggleRole(role.id, value)}
+                        aria-label={meta.label}
+                    />
+                </div>
+
+                {role.name === "ACCOUNTANT" && on && (
+                    <div className="rm-switch__extra">
+                        <label className="rm-switch__label" htmlFor="rm-cash-account">
+                            Cash account they hold
+                        </label>
+                        <Select
+                            id="rm-cash-account"
+                            allowClear
+                            placeholder={
+                                heldAccount ? `Keep ${heldAccount.name}` : "Open a new account for them"
+                            }
+                            value={selectedCashAccount}
+                            onChange={value => setSelectedCashAccount(value)}
+                            style={{ width: "100%" }}
+                            optionLabelProp="label"
+                        >
+                            {cashAccounts.map(account => {
+                                const heldByAnother = account.holderId !== null && account.holderId !== editing?.id;
+                                return (
+                                    <Select.Option
+                                        key={account.id}
+                                        value={account.id}
+                                        label={account.name}
+                                        disabled={heldByAnother}
+                                    >
+                                        <div className="rm-account">
+                                            <span>
+                                                {account.name}{" "}
+                                                <Text type="secondary" style={{ fontSize: 12 }}>
+                                                    {account.code}
+                                                </Text>
+                                            </span>
+                                            <Text type="secondary" style={{ fontSize: 12 }}>
+                                                {heldByAnother
+                                                    ? `held by ${account.holderName}`
+                                                    : `৳ ${fmtMoney(account.balance)}`}
+                                            </Text>
+                                        </div>
+                                    </Select.Option>
+                                );
+                            })}
+                        </Select>
+                        <div className="rm-switch__help">
+                            Money they collect or pay out moves through this account.
+                        </div>
+                        {strandsBalance && heldAccount && (
+                            <div className="rm-switch__warn">
+                                <WarningOutlined /> {heldAccount.name} still holds ৳ {fmtMoney(heldAccount.balance)}.
+                                Hand it over with a transfer voucher first, or the change will be refused.
+                            </div>
+                        )}
+                    </div>
+                )}
+            </li>
+        );
+    });
+
+    const editor = (
+        <Modal
+            open={isSuperAdmin && editing !== null}
+            onCancel={closeEditor}
+            width={540}
+            maskClosable={false}
+            destroyOnClose
+            className="rm-editor"
+            title={
+                editing && (
+                    <div className="rm-editor__head">
+                        <PlayerAvatar
+                            src={toAbsolutePlayerPhotoUrl(editing.photoUrl) || undefined}
+                            name={editing.name}
+                            size={40}
+                            className="rm-row__avatar"
+                        >
+                            {initials(editing.name)}
+                        </PlayerAvatar>
+                        <div className="rm-editor__who">
+                            <div className="rm-editor__name">{editing.name}</div>
+                            <div className="rm-editor__email">
+                                {editing.email}
+                                {editing.employeeId ? ` · ${editing.employeeId}` : ""}
+                            </div>
+                        </div>
+                    </div>
+                )
+            }
+            footer={
+                <div className="rm-editor__foot">
+                    <span className="rm-editor__note">
+                        {hasChanges ? "They'll see the change the next time they sign in." : "No changes yet."}
+                    </span>
+                    <Button onClick={closeEditor}>Cancel</Button>
+                    <Button type="primary" loading={isSaving} disabled={!hasChanges} onClick={save}>
+                        Save changes
+                    </Button>
+                </div>
+            }
         >
-            <Text
-                style={{
-                    ...kicker,
-                    display: "block",
-                    color: selected ? club.goldSoft : undefined,
-                }}
-                ellipsis
-            >
-                {icon ? <TeamOutlined /> : null} {label}
-            </Text>
-            <Text
-                strong
-                style={{
-                    ...scoreNum,
-                    fontSize: 22,
-                    color: selected ? club.textPrimary : undefined,
-                }}
-            >
-                {count}
-            </Text>
-        </Card>
+            <ul className="rm-switches" aria-label="Roles">
+                {roleSwitches}
+            </ul>
+            {grantsSuperAdmin && (
+                <Alert
+                    type="warning"
+                    showIcon
+                    className="rm-editor__alert"
+                    message="Granting super admin: full access to the club, including this page and cash accounts."
+                />
+            )}
+        </Modal>
     );
 
-    return hint ? <Tooltip title={hint}>{tile}</Tooltip> : tile;
+    return (
+        <div className="rm-page">
+            {messageContext}
+            {modalContext}
+            {header}
+            <section className={`rm-list club-rise${isSuperAdmin ? " rm-list--manage" : ""}`}>
+                {toolbar}
+                {list}
+            </section>
+            {editor}
+        </div>
+    );
 }

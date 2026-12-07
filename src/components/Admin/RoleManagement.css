@@ -1,0 +1,625 @@
+/* Role Management: a header strip with the role filters, then every member as a row in one navy list.
+   Panels stay navy in both themes; the editor is a portaled modal and follows the app theme. */
+
+.rm-page {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 8px 0 12px;
+}
+
+/* ── Header strip ──────────────────────────────────────────────────────── */
+.club-hero.rm-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+    padding: 12px 16px;
+}
+
+.rm-head__id {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 12px;
+}
+
+.rm-head__badge {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    font-size: 19px;
+    color: #0E1830;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #D8BC84 0%, #C6A15B 100%);
+    box-shadow: 0 4px 14px rgba(198, 161, 91, 0.32);
+}
+
+.rm-head .rm-head__title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.3px;
+    white-space: nowrap;
+    color: #F5F7FA;
+}
+
+.rm-head__sub {
+    margin-top: 3px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.62);
+    font-variant-numeric: tabular-nums;
+}
+
+.rm-head__sub .anticon {
+    margin-right: 3px;
+    color: #C6A15B;
+}
+
+/* The filters take the rest of the line and wrap like text when they run out of room. */
+.rm-head__filters {
+    display: flex;
+    flex: 1 1 360px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    padding-left: 24px;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Natural width, so they wrap like words instead of the shared two-up grid on phones. */
+.rm-head .club-stat {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 8px;
+}
+
+.rm-head .club-stat__value {
+    font-size: 15px;
+}
+
+.rm-head .club-stat__label {
+    font-size: 10px;
+    letter-spacing: 0.8px;
+    white-space: nowrap;
+}
+
+.rm-head button.club-stat:hover {
+    transform: none;
+}
+
+/* ── Member list ───────────────────────────────────────────────────────── */
+.rm-list {
+    --rm-columns: minmax(220px, 1.4fr) 110px minmax(180px, 2fr);
+    container: rm-list / inline-size;
+    overflow: hidden;
+    color: #F5F7FA;
+    border-radius: 14px;
+    background: linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+    border: 1px solid rgba(198, 161, 91, 0.22);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.rm-list--manage {
+    --rm-columns: minmax(220px, 1.4fr) 110px minmax(180px, 2fr) 76px;
+}
+
+/* Search and the result count, over the rows. */
+.rm-list__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 10px 16px;
+    background: rgba(0, 0, 0, 0.22);
+    border-bottom: 1px solid rgba(198, 161, 91, 0.25);
+}
+
+.rm-list .rm-search.ant-input-affix-wrapper {
+    width: 300px;
+    max-width: 100%;
+    color: #F5F7FA;
+    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.rm-list .rm-search.ant-input-affix-wrapper:hover,
+.rm-list .rm-search.ant-input-affix-wrapper-focused {
+    border-color: rgba(198, 161, 91, 0.6);
+}
+
+.rm-list .rm-search .ant-input {
+    color: #F5F7FA;
+    background: transparent;
+}
+
+.rm-list .rm-search .ant-input::placeholder {
+    color: rgba(245, 247, 250, 0.45);
+}
+
+.rm-list .rm-search .ant-input-prefix,
+.rm-list .rm-search .ant-input-clear-icon {
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.rm-list__count {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.6);
+    font-variant-numeric: tabular-nums;
+}
+
+.rm-list__clear {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #D8BC84;
+    border-radius: 999px;
+    background: rgba(198, 161, 91, 0.12);
+    border: 1px solid rgba(198, 161, 91, 0.4);
+    cursor: pointer;
+}
+
+.rm-list__clear:hover {
+    color: #F5F7FA;
+    border-color: #C6A15B;
+}
+
+.rm-list__clear .anticon {
+    font-size: 9px;
+}
+
+.rm-list__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.rm-row {
+    display: grid;
+    grid-template-columns: var(--rm-columns);
+    align-items: center;
+    gap: 14px;
+    min-height: 56px;
+    padding: 8px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    transition: background 0.15s ease;
+}
+
+.rm-row:last-child {
+    border-bottom: 0;
+}
+
+.rm-row:hover {
+    background: rgba(198, 161, 91, 0.05);
+}
+
+.rm-row--inactive {
+    opacity: 0.55;
+}
+
+.rm-row--skeleton {
+    display: block;
+    padding: 12px 16px;
+}
+
+.rm-row__member {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.rm-row__avatar.ant-avatar {
+    flex-shrink: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: #D8BC84;
+    background: linear-gradient(160deg, #22355C 0%, #14213D 100%);
+    border: 2px solid rgba(198, 161, 91, 0.7);
+}
+
+.rm-row--inactive .rm-row__avatar.ant-avatar {
+    border-color: rgba(128, 128, 128, 0.4);
+}
+
+.rm-row__who {
+    min-width: 0;
+}
+
+.rm-row__name-line {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.rm-row__name {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #F5F7FA;
+}
+
+.rm-row__email {
+    margin-top: 1px;
+    overflow: hidden;
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: rgba(245, 247, 250, 0.58);
+}
+
+/* The ID has its own column on wide lists, and joins the email line on narrow ones. */
+.rm-row__id-inline {
+    display: none;
+}
+
+.rm-row__id {
+    overflow: hidden;
+    font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+    font-size: 12px;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: rgba(216, 188, 132, 0.85);
+}
+
+.rm-row__roles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+
+.rm-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 9px;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 19px;
+    white-space: nowrap;
+    border: 1px solid;
+    border-radius: 999px;
+}
+
+.rm-row__plain {
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.42);
+}
+
+.rm-row__warn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #E6A23C;
+    cursor: help;
+}
+
+.rm-tag {
+    flex-shrink: 0;
+    padding: 0 7px;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 16px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.75);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.rm-tag--me {
+    color: #D8BC84;
+    background: rgba(198, 161, 91, 0.14);
+    border-color: rgba(198, 161, 91, 0.45);
+}
+
+.rm-row__action {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.rm-edit.ant-btn {
+    color: rgba(245, 247, 250, 0.8);
+    background: rgba(255, 255, 255, 0.05);
+    border-color: rgba(255, 255, 255, 0.12);
+    box-shadow: none;
+}
+
+.rm-edit.ant-btn:not(:disabled):hover {
+    color: #D8BC84 !important;
+    background: rgba(198, 161, 91, 0.12) !important;
+    border-color: rgba(198, 161, 91, 0.55) !important;
+}
+
+.rm-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 32px 20px;
+    text-align: center;
+}
+
+.rm-empty__text {
+    font-size: 13.5px;
+    color: rgba(245, 247, 250, 0.7);
+}
+
+/* Gold outline, like the role chip in the list bar, rather than antd's dark default button. */
+.rm-empty__btn {
+    height: 30px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #D8BC84;
+    border-radius: 8px;
+    background: rgba(198, 161, 91, 0.1);
+    border: 1px solid rgba(198, 161, 91, 0.45);
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.rm-empty__btn:hover {
+    color: #F5F7FA;
+    background: rgba(198, 161, 91, 0.2);
+    border-color: #C6A15B;
+}
+
+.rm-empty__btn:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 2px;
+}
+
+/* Narrow lists: name and Edit on the first line, the roles under them. */
+@container rm-list (max-width: 700px) {
+    .rm-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            "member action"
+            "roles roles";
+        gap: 8px 10px;
+        padding: 10px 14px;
+    }
+
+    .rm-row__member { grid-area: member; }
+    .rm-row__roles { grid-area: roles; padding-left: 48px; }
+    .rm-row__action { grid-area: action; }
+
+    .rm-row__id {
+        display: none;
+    }
+
+    .rm-row__id-inline {
+        display: inline;
+    }
+
+    .rm-list__bar {
+        padding: 10px 14px;
+    }
+
+    .rm-list .rm-search.ant-input-affix-wrapper {
+        flex: 1 1 200px;
+        width: auto;
+    }
+}
+
+/* ── Editor ────────────────────────────────────────────────────────────── */
+.rm-editor__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding-right: 24px;
+}
+
+.rm-editor__who {
+    min-width: 0;
+}
+
+.rm-editor__name {
+    overflow: hidden;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.rm-editor__email {
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 400;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    opacity: 0.6;
+}
+
+.rm-switches {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.rm-switch {
+    border-radius: 10px;
+    border: 1px solid rgba(128, 128, 128, 0.22);
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.rm-switch.is-on {
+    border-color: rgba(198, 161, 91, 0.45);
+    background: rgba(198, 161, 91, 0.06);
+}
+
+.rm-switch.is-changed {
+    box-shadow: inset 3px 0 0 #C6A15B;
+}
+
+.rm-switch__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 12px;
+}
+
+.rm-switch__dot {
+    flex-shrink: 0;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+}
+
+.rm-switch__text {
+    flex: 1;
+    min-width: 0;
+}
+
+.rm-switch__name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 700;
+}
+
+.rm-switch__hint {
+    margin-top: 1px;
+    font-size: 12px;
+    line-height: 1.4;
+    opacity: 0.62;
+}
+
+.rm-switch__change {
+    padding: 0 7px;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 16px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    border-radius: 999px;
+}
+
+.rm-switch__change--add {
+    color: #2E9E5B;
+    background: rgba(46, 158, 91, 0.14);
+    border: 1px solid rgba(46, 158, 91, 0.4);
+}
+
+.rm-switch__change--remove {
+    color: #D9534F;
+    background: rgba(217, 83, 79, 0.12);
+    border: 1px solid rgba(217, 83, 79, 0.38);
+}
+
+.rm-switch__lock {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    white-space: nowrap;
+    opacity: 0.6;
+    cursor: help;
+}
+
+/* The cash account, under Accountant. */
+.rm-switch__extra {
+    padding: 0 12px 12px 33px;
+}
+
+.rm-switch__label {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.rm-switch__help {
+    margin-top: 5px;
+    font-size: 11.5px;
+    opacity: 0.6;
+}
+
+.rm-switch__warn {
+    margin-top: 6px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #D89614;
+}
+
+.rm-account {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.rm-editor__alert.ant-alert {
+    margin-top: 12px;
+}
+
+.rm-editor__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.rm-editor__note {
+    flex: 1 1 200px;
+    font-size: 12px;
+    text-align: left;
+    opacity: 0.6;
+}
+
+/* ── Phones ────────────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+    .club-hero.rm-head {
+        gap: 12px;
+        padding: 12px 14px;
+    }
+
+    .rm-head__filters {
+        flex-basis: 100%;
+        gap: 6px;
+        padding: 10px 0 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+        border-left: 0;
+    }
+
+    /* The note takes its own line, so Cancel and Save stay together. */
+    .rm-editor__note {
+        flex-basis: 100%;
+    }
+}
