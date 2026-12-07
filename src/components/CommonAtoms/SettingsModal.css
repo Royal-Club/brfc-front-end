@@ -1,26 +1,147 @@
-.settings-collapse .ant-collapse-content {
-    border: none;
+/* Settings: your details and password. A portaled modal, so it follows the app theme; the gold
+   accents and the tab bar match the account menu that opens it. */
+
+.stg-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding-right: 24px;
 }
 
-/* Input styling */
-.settings-input {
-    border-radius: 0px;
-    border: none;
-    border-bottom: 1px solid #ccc;
-    padding: 10px;
+.stg-head__avatar.ant-avatar {
+    flex-shrink: 0;
+    font-size: 14px;
+    font-weight: 800;
+    color: #E2C275;
+    background: linear-gradient(160deg, #22355C 0%, #14213D 100%);
+    box-shadow: 0 0 0 2px rgba(20, 33, 61, 0.9), 0 0 0 3.5px #C6A15B;
 }
 
-.settings-select {
-    width: 100%; /* Full width */
-    border-radius: 0px;
-    border: none;
+.stg-head__who {
+    min-width: 0;
 }
 
-/* Button styling */
-.settings-button {
-    width: 100%;
-    border: none;
-    padding: 10px;
+.stg-head__title {
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.stg-head__sub {
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 400;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    opacity: 0.6;
+}
+
+/* ── Tabs ─────────────────────────────────────────────────────────────── */
+.stg-tabs {
+    display: flex;
+    gap: 2px;
+    margin: 12px 0 18px;
+    padding: 3px;
+    border-radius: 10px;
+    background: rgba(128, 128, 128, 0.1);
+    border: 1px solid rgba(128, 128, 128, 0.16);
+}
+
+.stg-tab {
+    display: inline-flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 32px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: inherit;
+    border: 0;
     border-radius: 8px;
-    font-weight: 500;
+    background: transparent;
+    opacity: 0.65;
+    cursor: pointer;
+    transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.stg-tab:hover {
+    opacity: 1;
+}
+
+.stg-tab.is-on {
+    color: #14213D;
+    background: linear-gradient(135deg, #D8BC84 0%, #C6A15B 100%);
+    box-shadow: 0 1px 4px rgba(198, 161, 91, 0.35);
+    opacity: 1;
+}
+
+.stg-tab:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 1px;
+}
+
+/* ── Forms ────────────────────────────────────────────────────────────── */
+.stg-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 14px;
+}
+
+.stg-form .ant-form-item {
+    margin-bottom: 14px;
+}
+
+.stg-form .ant-form-item-label {
+    padding-bottom: 4px;
+}
+
+.stg-form .ant-form-item-label > label {
+    font-size: 12.5px;
+    font-weight: 600;
+    opacity: 0.8;
+}
+
+.stg-form .ant-form-item-extra {
+    margin-top: 3px;
+    font-size: 11.5px;
+}
+
+.stg-form--narrow {
+    max-width: 340px;
+}
+
+/* ── Buttons ──────────────────────────────────────────────────────────── */
+.stg-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 6px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(128, 128, 128, 0.16);
+}
+
+.stg-foot__note {
+    flex: 1 1 200px;
+    font-size: 12px;
+    opacity: 0.6;
+}
+
+@media (max-width: 560px) {
+    .stg-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .stg-form--narrow {
+        max-width: none;
+    }
+
+    /* The note takes its own line, so Cancel and Save stay together. */
+    .stg-foot__note {
+        flex-basis: 100%;
+    }
 }
