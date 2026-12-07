@@ -5,7 +5,6 @@ import {
     useGetAcChartListQuery,
     useUpdateCostTypeMutation,
 } from "../../../state/features/account/accountSlice";
-import { normalizeErrorMessage } from "../../../utils/normalizeErrorMessage";
 
 /** Form shape. `chartId` only holds a number once an account has actually been picked. */
 interface CostTypeFormValues {
@@ -117,10 +116,9 @@ function CostTypeFormModal({
             }
             form.resetFields();
             onClose();
-        } catch (error) {
-            // Keeps the modal open with the user's input intact so they can correct it rather
-            // than retyping — a duplicate name comes back here as a conflict.
-            messageApi.error(normalizeErrorMessage(error, "Could not save the cost type"));
+        } catch {
+            // The API layer has already said why (a duplicate name comes back as a conflict). The
+            // modal stays open with the input intact so it can be corrected rather than retyped.
         }
     };
 
@@ -139,7 +137,7 @@ function CostTypeFormModal({
                 onCancel={handleCancel}
                 okText={editing ? "Save" : "Create"}
                 confirmLoading={isCreating || isUpdating}
-                destroyOnClose
+                destroyOnHidden
             >
                 <Form
                     form={form}

@@ -7,6 +7,8 @@ interface IAcNature {
     // type: string;
     type: AcNatureType;
     slNo: number;
+    /** What the nature covers, as set up with it. */
+    description?: string;
 
 }
 
