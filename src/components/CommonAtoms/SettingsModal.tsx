@@ -12,8 +12,12 @@ import { selectLoginInfo, setEmail, setUsername } from "../../state/slices/login
 import { initialsOf } from "../Tournaments/squadUtils";
 import "./SettingsModal.css";
 
+export type SettingsTab = "details" | "password";
+
 interface SettingsModalProps {
     visible: boolean;
+    /** The tab it opens on; My details unless said. */
+    initialTab?: SettingsTab;
     onClose: () => void;
     playerData: {
         id: number;
@@ -27,7 +31,6 @@ interface SettingsModalProps {
     };
 }
 
-type Tab = "details" | "password";
 
 interface DetailsValues {
     name: string;
@@ -48,6 +51,7 @@ const trimmed = (value?: string | null) => (value ?? "").trim();
 
 interface SettingsBodyProps {
     playerData: SettingsModalProps["playerData"];
+    initialTab: SettingsTab;
     onClose: () => void;
     messageApi: MessageInstance;
 }
@@ -56,12 +60,12 @@ interface SettingsBodyProps {
  * The tabs, forms and buttons. Mounted only while the dialog is open, so each opening starts from
  * what the server has rather than from whatever was typed and abandoned last time.
  */
-const SettingsBody: React.FC<SettingsBodyProps> = ({ playerData, onClose, messageApi }) => {
+const SettingsBody: React.FC<SettingsBodyProps> = ({ playerData, initialTab, onClose, messageApi }) => {
     const dispatch = useDispatch();
     const loginInfo = useSelector(selectLoginInfo);
     const [detailsForm] = Form.useForm<DetailsValues>();
     const [passwordForm] = Form.useForm<PasswordValues>();
-    const [tab, setTab] = useState<Tab>("details");
+    const [tab, setTab] = useState<SettingsTab>(initialTab);
     const [detailsChanged, setDetailsChanged] = useState(false);
 
     const [changePassword, { isLoading: isSavingPassword }] = useChangePasswordMutation();
@@ -280,7 +284,7 @@ const SettingsBody: React.FC<SettingsBodyProps> = ({ playerData, onClose, messag
 };
 
 /** Your own details and password, from the account menu. Each tab saves on its own. */
-const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose, playerData }) => {
+const SettingsModal: React.FC<SettingsModalProps> = ({ visible, initialTab = "details", onClose, playerData }) => {
     const loginInfo = useSelector(selectLoginInfo);
     // Out here, so a success message outlives the dialog that closes on it.
     const [messageApi, messageContext] = message.useMessage();
@@ -310,7 +314,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ visible, onClose, playerD
                     </div>
                 }
             >
-                <SettingsBody playerData={playerData} onClose={onClose} messageApi={messageApi} />
+                <SettingsBody playerData={playerData} initialTab={initialTab} onClose={onClose} messageApi={messageApi} />
             </Modal>
         </>
     );

@@ -1,0 +1,1038 @@
+/* Profile, laid out like a player page: a hero with who they are and their career numbers, a row of
+   cards (position, form, per-match rates, contact), then tables for the match log, competitions,
+   payments and turns in goal. Everything stays navy in both themes, like the other club pages. */
+
+.pf-page {
+    container: pf-page / inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 8px 0 12px;
+}
+
+/* Line colours, as on the team sheets and the player list. */
+.pf-pos--gk { --p: #F5B841; }
+.pf-pos--def { --p: #5B9BFF; }
+.pf-pos--mid { --p: #43C46F; }
+.pf-pos--fwd { --p: #FF6B6B; }
+
+/* Stat colours: goals green, assists blue, goals plus assists gold. */
+.pf-num--goals { --tone: #3DBE74; }
+.pf-num--assists { --tone: #6E9BFF; }
+.pf-num--ga { --tone: #D8BC84; }
+
+.pf-w { color: #3DBE74; }
+.pf-d { color: #A3ACC0; }
+.pf-l { color: #E0736B; }
+
+.pf-faint { color: rgba(245, 247, 250, 0.5); }
+.pf-strong { font-weight: 700; color: #F5F7FA; }
+
+/* ── Hero ──────────────────────────────────────────────────────────────── */
+.club-hero.pf-hero {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+        "avatar id actions"
+        "avatar id numbers";
+    grid-template-rows: auto 1fr;
+    align-items: center;
+    gap: 8px 24px;
+    padding: 14px 20px;
+}
+
+.pf-hero__avatar {
+    position: relative;
+    grid-area: avatar;
+}
+
+.pf-avatar.ant-avatar {
+    font-size: 30px;
+    font-weight: 800;
+    color: #E2C275;
+    background: linear-gradient(160deg, #22355C 0%, #14213D 100%);
+    box-shadow: 0 0 0 3px #14213D, 0 0 0 5px #C6A15B, 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+.pf-avatar.ant-avatar:hover {
+    transform: none;
+}
+
+.pf-cam {
+    position: absolute;
+    right: -2px;
+    bottom: 0;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    font-size: 14px;
+    color: #0E1830;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #D8BC84 0%, #C6A15B 100%);
+    border: 2px solid #14213D;
+    cursor: pointer;
+}
+
+.pf-cam:disabled {
+    cursor: not-allowed;
+    filter: grayscale(0.6);
+    opacity: 0.75;
+}
+
+.pf-cam:not(:disabled):hover {
+    filter: brightness(1.1);
+}
+
+.pf-cam:focus-visible {
+    outline: 2px solid #F5F7FA;
+    outline-offset: 2px;
+}
+
+.pf-hero__id {
+    grid-area: id;
+    min-width: 0;
+}
+
+.pf-kicker {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    color: var(--p, #C6A15B);
+}
+
+.pf-hero__name-line {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    margin-top: 2px;
+}
+
+.pf-hero .pf-hero__name {
+    margin: 0;
+    overflow: hidden;
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.5px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #F5F7FA;
+}
+
+.pf-tag {
+    flex-shrink: 0;
+    padding: 0 8px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 18px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: #E0736B;
+    border-radius: 999px;
+    background: rgba(224, 115, 107, 0.12);
+    border: 1px solid rgba(224, 115, 107, 0.4);
+}
+
+.pf-hero__badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.pf-hero__badges:empty {
+    display: none;
+}
+
+.pf-position {
+    --p: #43C46F;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 1px 10px 1px 3px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: #F5F7FA;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--p) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--p) 40%, transparent);
+}
+
+.pf-position b {
+    padding: 0 6px;
+    font-size: 10.5px;
+    font-weight: 800;
+    line-height: 17px;
+    letter-spacing: 0.4px;
+    color: #0E1830;
+    border-radius: 999px;
+    background: var(--p);
+}
+
+/* Re-apply the line colour, which .pf-position's own default would otherwise win over. */
+.pf-position.pf-pos--gk { --p: #F5B841; }
+.pf-position.pf-pos--def { --p: #5B9BFF; }
+.pf-position.pf-pos--mid { --p: #43C46F; }
+.pf-position.pf-pos--fwd { --p: #FF6B6B; }
+
+.pf-hero__actions {
+    display: flex;
+    grid-area: actions;
+    align-self: start;
+    justify-self: end;
+    gap: 6px;
+}
+
+/* Career numbers, big, the way player pages lead with them. */
+.pf-hero__numbers {
+    display: flex;
+    grid-area: numbers;
+    align-self: end;
+    justify-self: end;
+    margin: 0;
+}
+
+.pf-num {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    min-width: 84px;
+    padding: 2px 16px;
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.pf-num:first-child {
+    border-left: 0;
+}
+
+.pf-num__value {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1;
+    color: var(--tone, #F5F7FA);
+    font-variant-numeric: tabular-nums;
+}
+
+.pf-num__label {
+    margin-top: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+/* ── Overview strip ────────────────────────────────────────────────────── */
+/* Position, form, per-match rates and contact details: four short columns in one panel. */
+.pf-overview,
+.pf-panel {
+    color: #F5F7FA;
+    border-radius: 14px;
+    background: linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+    border: 1px solid rgba(198, 161, 91, 0.22);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.pf-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.15fr);
+}
+
+.pf-ov {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    min-width: 0;
+    padding: 12px 16px;
+}
+
+.pf-ov + .pf-ov {
+    border-left: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.pf-ov .pf-ov__title {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #D8BC84;
+}
+
+.pf-ov__hint {
+    overflow: hidden;
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    text-transform: none;
+    color: rgba(245, 247, 250, 0.42);
+}
+
+.pf-ov__empty {
+    font-size: 12.5px;
+}
+
+/* Position: a small pitch with the position beside it. */
+.pf-ov__pos {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.pf-pitch {
+    display: block;
+    flex: 0 0 auto;
+    width: 112px;
+    height: auto;
+    border-radius: 5px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.pf-ov__pos-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+}
+
+.pf-ov__code {
+    padding: 0 8px;
+    font-size: 12.5px;
+    font-weight: 800;
+    line-height: 22px;
+    letter-spacing: 0.5px;
+    color: #0E1830;
+    border-radius: 6px;
+    background: var(--p, #43C46F);
+}
+
+.pf-ov__pos-label {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: #F5F7FA;
+}
+
+/* Form: the last five results, oldest first, then the record over every logged match. */
+.pf-form {
+    display: flex;
+    gap: 5px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pf-form li {
+    flex: 1;
+    min-width: 0;
+    max-width: 56px;
+}
+
+.pf-ov .pf-form__match {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 5px 0 4px;
+    color: inherit;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.04);
+    transition: background 0.15s ease;
+}
+
+.pf-ov .pf-form__match:hover {
+    background: rgba(198, 161, 91, 0.14);
+}
+
+.pf-form__match:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 1px;
+}
+
+.pf-form__score {
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(245, 247, 250, 0.75);
+    font-variant-numeric: tabular-nums;
+}
+
+.pf-record {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.pf-record__counts {
+    white-space: nowrap;
+}
+
+.pf-record__counts b {
+    font-weight: 800;
+}
+
+.pf-record__bar {
+    display: flex;
+    flex: 1;
+    gap: 2px;
+    min-width: 30px;
+    height: 5px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.pf-record__w { background: #2E9E5B; }
+.pf-record__d { background: #8792A8; }
+.pf-record__l { background: #E0736B; }
+
+.pf-record__rate {
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+/* Per match: three numbers in a row, then cards. */
+.pf-ov__tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+}
+
+.pf-ov__tiles > div {
+    display: flex;
+    flex-direction: column-reverse;
+    min-width: 0;
+}
+
+.pf-ov__tiles > div + div {
+    padding-left: 12px;
+    border-left: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.pf-ov__tiles dd {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--tone, #F5F7FA);
+    font-variant-numeric: tabular-nums;
+}
+
+.pf-ov__tiles dt {
+    margin-top: 2px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.5);
+}
+
+.pf-ov__discipline {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.pf-ov__discipline span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.pf-ov__discipline .pf-faint {
+    font-weight: 500;
+}
+
+/* Player info: one line each, label then value. */
+.pf-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin: 0;
+}
+
+.pf-info__row {
+    display: grid;
+    grid-template-columns: 78px minmax(0, 1fr);
+    align-items: baseline;
+    gap: 8px;
+    line-height: 18px;
+}
+
+.pf-info dt {
+    font-size: 11.5px;
+    color: rgba(245, 247, 250, 0.5);
+}
+
+.pf-info dd {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #F5F7FA;
+    font-variant-numeric: tabular-nums;
+}
+
+.pf-ov .pf-link {
+    color: #F5F7FA;
+}
+
+.pf-ov .pf-link:hover {
+    color: #D8BC84;
+    text-decoration: underline;
+}
+
+/* ── Tabbed tables ─────────────────────────────────────────────────────── */
+.pf-panel {
+    container: pf-panel / inline-size;
+    overflow: hidden;
+}
+
+.pf-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 8px 12px;
+    overflow-x: auto;
+    background: rgba(0, 0, 0, 0.22);
+    border-bottom: 1px solid rgba(198, 161, 91, 0.25);
+}
+
+.pf-tab {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 13px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.6);
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease;
+}
+
+.pf-tab:hover {
+    color: #F5F7FA;
+}
+
+.pf-tab.is-on {
+    color: #D8BC84;
+    background: rgba(198, 161, 91, 0.12);
+    border-color: rgba(198, 161, 91, 0.45);
+}
+
+.pf-tab:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 1px;
+}
+
+.pf-tab__count {
+    min-width: 20px;
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    color: rgba(245, 247, 250, 0.75);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    font-variant-numeric: tabular-nums;
+}
+
+.pf-tab.is-on .pf-tab__count {
+    color: #0E1830;
+    background: #C6A15B;
+}
+
+.pf-tr {
+    position: relative;
+    display: grid;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 6px 16px;
+    font-size: 13px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.pf-tr:last-child {
+    border-bottom: 0;
+}
+
+.pf-thead {
+    min-height: 32px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.5);
+    background: rgba(0, 0, 0, 0.14);
+}
+
+.pf-tr--link {
+    transition: background 0.15s ease;
+}
+
+.pf-tr--link:hover {
+    background: rgba(198, 161, 91, 0.06);
+}
+
+.pf-tr--skeleton {
+    display: block;
+    padding: 12px 16px;
+}
+
+.pf-c { text-align: center; }
+.pf-r { text-align: right; }
+
+.pf-zero {
+    color: rgba(245, 247, 250, 0.28);
+}
+
+.pf-hit {
+    font-weight: 800;
+    color: var(--tone, #F5F7FA);
+}
+
+/* W / D / L, as on the fixtures. */
+.pf-res {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #FFFFFF;
+    border-radius: 6px;
+}
+
+.pf-res--win { background: #2E9E5B; }
+.pf-res--draw { background: #6C768C; }
+.pf-res--loss { background: #C9564E; }
+
+.pf-card-icon {
+    display: inline-block;
+    width: 9px;
+    height: 12px;
+    border-radius: 2px;
+}
+
+.pf-card-icon--yellow { background: #F5B841; }
+.pf-card-icon--red { background: #E0473E; }
+
+/* Match log: date, competition, the match, goals, assists, cards. */
+.pf-ml {
+    grid-template-columns: 96px minmax(110px, 0.8fr) minmax(0, 2fr) 32px 32px 48px;
+}
+
+.pf-panel .pf-row-link {
+    font-weight: 600;
+    color: #F5F7FA;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The date's link covers the row, so anywhere on it opens the match. */
+.pf-row-link::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+}
+
+.pf-tr--link:hover .pf-row-link {
+    color: #D8BC84;
+}
+
+.pf-row-link:focus-visible {
+    outline: none;
+}
+
+.pf-row-link:focus-visible::after {
+    outline: 2px solid #C6A15B;
+    outline-offset: -2px;
+}
+
+.pf-narrow {
+    display: none;
+}
+
+.pf-ml__comp {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.pf-tr:not(.pf-thead) .pf-ml__comp {
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.pf-ml__match {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.pf-ml__mine,
+.pf-ml__opp {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.pf-ml__mine {
+    font-weight: 700;
+    color: #D8BC84;
+}
+
+.pf-ml__opp {
+    color: rgba(245, 247, 250, 0.78);
+}
+
+.pf-score {
+    flex-shrink: 0;
+    min-width: 46px;
+    padding: 1px 8px;
+    font-size: 13.5px;
+    font-weight: 800;
+    text-align: center;
+    border-radius: 6px;
+    font-variant-numeric: tabular-nums;
+}
+
+.pf-score--win { color: #3DBE74; background: rgba(46, 158, 91, 0.14); }
+.pf-score--draw { color: #A3ACC0; background: rgba(135, 146, 168, 0.14); }
+.pf-score--loss { color: #E0736B; background: rgba(224, 115, 107, 0.14); }
+
+.pf-ml__cards {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+}
+
+/* Competitions: name, then apps and the record. */
+.pf-comp {
+    grid-template-columns: minmax(0, 1fr) repeat(6, 44px);
+}
+
+.pf-comp__name {
+    overflow: hidden;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.pf-comp .pf-w,
+.pf-comp .pf-d,
+.pf-comp .pf-l {
+    font-weight: 700;
+}
+
+/* Payments: month, paid on, reference, amount. */
+.pf-pay {
+    grid-template-columns: minmax(0, 1fr) 120px 150px 110px;
+}
+
+.pf-pay__month {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.pf-pay__desc {
+    overflow: hidden;
+    font-size: 11.5px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: rgba(245, 247, 250, 0.5);
+}
+
+.pf-tr:not(.pf-thead) .pf-pay__when {
+    color: rgba(245, 247, 250, 0.7);
+    font-variant-numeric: tabular-nums;
+}
+
+.pf-tr:not(.pf-thead) .pf-pay__ref {
+    font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+    font-size: 11.5px;
+    color: rgba(216, 188, 132, 0.85);
+}
+
+.pf-pay__amount {
+    font-weight: 800;
+    color: #3DBE74;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Goalkeeping: number, round, date. */
+.pf-gk {
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+}
+
+.pf-gk .pf-r {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Under a table: a note on the left, a total or "Show all" on the right. */
+.pf-tfoot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 10px 16px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.55);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pf-tfoot__note {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.pf-tfoot__total {
+    font-size: 15px;
+    font-weight: 800;
+    color: #3DBE74;
+    font-variant-numeric: tabular-nums;
+}
+
+.pf-tfoot__total small {
+    margin-right: 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.5);
+}
+
+.pf-gloves {
+    width: 16px;
+    height: 16px;
+    object-fit: contain;
+}
+
+/* Gold outline, like the empty-state buttons on the other club pages. */
+.pf-more__btn {
+    height: 30px;
+    margin-left: auto;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #D8BC84;
+    border-radius: 8px;
+    background: rgba(198, 161, 91, 0.1);
+    border: 1px solid rgba(198, 161, 91, 0.45);
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.pf-more__btn:hover {
+    color: #F5F7FA;
+    background: rgba(198, 161, 91, 0.2);
+    border-color: #C6A15B;
+}
+
+.pf-more__btn:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 2px;
+}
+
+.pf-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 32px 20px;
+    font-size: 13.5px;
+    text-align: center;
+    color: rgba(245, 247, 250, 0.7);
+}
+
+.pf-empty__actions {
+    display: flex;
+    gap: 8px;
+}
+
+.pf-empty__actions .pf-more__btn {
+    margin-left: 0;
+}
+
+/* ── Narrower pages ────────────────────────────────────────────────────── */
+/* The numbers drop under the name, spread across the hero. */
+@container pf-page (max-width: 900px) {
+    .club-hero.pf-hero {
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-rows: none;
+        grid-template-areas:
+            "avatar id"
+            "numbers numbers"
+            "actions actions";
+        gap: 14px 18px;
+    }
+
+    .pf-hero__numbers {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        justify-self: stretch;
+        padding-top: 12px;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .pf-num {
+        min-width: 0;
+        padding: 2px 6px;
+    }
+
+    .pf-hero__actions {
+        justify-self: stretch;
+    }
+
+    .pf-hero__actions .ant-btn {
+        flex: 1;
+    }
+
+    /* Overview: two columns, so the third block starts a new row. */
+    .pf-overview {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pf-ov:nth-child(3) {
+        border-left: 0;
+    }
+
+    .pf-ov:nth-child(n + 3) {
+        border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+}
+
+@container pf-page (max-width: 520px) {
+    .club-hero.pf-hero {
+        padding: 14px;
+    }
+
+    .pf-avatar.ant-avatar {
+        width: 72px !important;
+        height: 72px !important;
+        font-size: 24px !important;
+        line-height: 72px !important;
+    }
+
+    .pf-hero .pf-hero__name {
+        font-size: 22px;
+        white-space: normal;
+    }
+
+    .pf-num__value {
+        font-size: 24px;
+    }
+
+    .pf-num__label {
+        font-size: 9.5px;
+        letter-spacing: 0.6px;
+    }
+
+    .pf-overview {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pf-ov + .pf-ov {
+        border-top: 1px solid rgba(255, 255, 255, 0.07);
+        border-left: 0;
+    }
+}
+
+/* Narrow tables: the competition column goes and the match stacks over their team. */
+@container pf-panel (max-width: 640px) {
+    .pf-tr {
+        gap: 8px;
+        padding: 6px 12px;
+    }
+
+    .pf-ml {
+        grid-template-columns: 50px minmax(0, 1fr) 22px 22px 30px;
+    }
+
+    .pf-ml .pf-ml__comp {
+        display: none;
+    }
+
+    .pf-wide {
+        display: none;
+    }
+
+    .pf-narrow {
+        display: inline;
+    }
+
+    .pf-tr .pf-ml__match {
+        display: grid;
+        grid-template-columns: 22px auto minmax(0, 1fr);
+        grid-template-areas:
+            "res score opp"
+            "res mine mine";
+        gap: 1px 8px;
+    }
+
+    .pf-ml__match .pf-res { grid-area: res; }
+    .pf-ml__match .pf-score { grid-area: score; min-width: 40px; padding: 0 6px; }
+    .pf-ml__match .pf-ml__opp { grid-area: opp; }
+
+    .pf-ml__match .pf-ml__mine {
+        grid-area: mine;
+        font-size: 11px;
+        font-weight: 600;
+    }
+
+    .pf-ml__mine::before {
+        content: "for ";
+        font-weight: 500;
+        color: rgba(245, 247, 250, 0.45);
+    }
+
+    .pf-comp {
+        grid-template-columns: minmax(0, 1fr) repeat(6, 26px);
+    }
+
+    .pf-pay {
+        grid-template-columns: minmax(0, 1fr) 92px 84px;
+    }
+
+    .pf-pay .pf-pay__ref {
+        display: none;
+    }
+}
