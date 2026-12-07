@@ -19,7 +19,8 @@ const SPOT: Record<string, [number, number]> = {
     STRIKER: [88, 50],
 };
 
-const GROUP_COLOR = { GK: "#F5B841", DEF: "#5B9BFF", MID: "#43C46F", FWD: "#FF6B6B" };
+/** Marker colour for each line, shared with anything that labels a position beside the pitch. */
+export const GROUP_COLOR = { GK: "#F5B841", DEF: "#5B9BFF", MID: "#43C46F", FWD: "#FF6B6B" };
 
 // The pitch is drawn 100 wide and 64 deep, about a real pitch's proportions.
 const W = 100;

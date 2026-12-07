@@ -69,6 +69,10 @@ export const tournamentsApi = apiWithTags.injectEndpoints({
                     employeeId: string;
                     playingPosition?: string;
                     profilePhoto?: string;
+                    /** A newly uploaded photo. Left out, the current photo stays. */
+                    photoKey?: string;
+                    /** Admins only. Left out, the player's goalkeeper-rotation setting stays. */
+                    gkEligible?: boolean;
                 };
             }
         >({

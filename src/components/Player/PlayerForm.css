@@ -1,0 +1,472 @@
+/* Add / edit player: the header strip with the save button, then one navy panel with a live card
+   of the player beside the form. The panel stays navy in both themes, like the other club pages. */
+
+.plf-page {
+    /* Sized by its own width, which the sidebar changes, rather than the window's. */
+    container: plf-page / inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 8px 0 12px;
+}
+
+/* ── Header strip ──────────────────────────────────────────────────────── */
+.club-hero.plf-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+    padding: 12px 16px;
+}
+
+.plf-head__id {
+    display: flex;
+    flex: 1 1 280px;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.plf-head__badge {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    font-size: 19px;
+    color: #0E1830;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #D8BC84 0%, #C6A15B 100%);
+    box-shadow: 0 4px 14px rgba(198, 161, 91, 0.32);
+}
+
+.plf-head__titles {
+    min-width: 0;
+}
+
+.plf-head .plf-head__title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.3px;
+    white-space: nowrap;
+    color: #F5F7FA;
+}
+
+.plf-head .plf-head__sub {
+    margin: 3px 0 0;
+    overflow: hidden;
+    font-size: 13px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: rgba(245, 247, 250, 0.65);
+}
+
+.plf-head__actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.club-hero.plf-head .ant-btn-primary:disabled {
+    opacity: 0.45;
+    box-shadow: none;
+}
+
+/* ── Panel ─────────────────────────────────────────────────────────────── */
+.plf-panel {
+    display: grid;
+    grid-template-columns: 250px minmax(0, 1fr);
+    overflow: hidden;
+    color: #F5F7FA;
+    border-radius: 14px;
+    background: linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+    border: 1px solid rgba(198, 161, 91, 0.22);
+}
+
+.plf-panel--note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 16px 18px;
+    font-size: 14px;
+}
+
+.plf-panel--note a {
+    font-weight: 600;
+    color: #D8BC84;
+}
+
+/* ── Player card ───────────────────────────────────────────────────────── */
+.plf-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 16px 14px;
+    text-align: center;
+    background: rgba(0, 0, 0, 0.18);
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.plf-photo {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.plf-photo .plf-photo__img.ant-avatar {
+    font-size: 32px;
+    font-weight: 700;
+    color: #D8BC84;
+    background: #1B2A4A;
+    border: 2px solid #C6A15B;
+}
+
+/* The Upload wrapper is a span; the button inside sits on the avatar's lower right. */
+.plf-photo .ant-upload-wrapper {
+    position: absolute;
+    right: -4px;
+    bottom: -2px;
+}
+
+.plf-photo__cam {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    font-size: 15px;
+    color: #0E1830;
+    cursor: pointer;
+    border: 3px solid #172440;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #D8BC84 0%, #C6A15B 100%);
+    transition: transform 0.15s ease;
+}
+
+.plf-photo__cam:not(:disabled):hover {
+    transform: scale(1.08);
+}
+
+.plf-photo__cam:disabled {
+    cursor: default;
+    opacity: 0.7;
+}
+
+.plf-photo__cam:focus-visible {
+    outline: 2px solid #D8BC84;
+    outline-offset: 2px;
+}
+
+.plf-card__who {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.plf-card__name {
+    max-width: 100%;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+.plf-card__name.is-empty {
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.4);
+}
+
+.plf-card__pos {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13.5px;
+    color: rgba(245, 247, 250, 0.75);
+}
+
+.plf-card__pos::before {
+    width: 8px;
+    height: 8px;
+    content: "";
+    border-radius: 50%;
+    background: var(--g, rgba(255, 255, 255, 0.28));
+}
+
+.plf-chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 3px;
+}
+
+.plf-chip {
+    padding: 2px 9px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.8);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.plf-chip--on {
+    color: #4FD18A;
+    background: rgba(61, 190, 116, 0.12);
+    border-color: rgba(61, 190, 116, 0.35);
+}
+
+.plf-chip--off {
+    color: #F0B35B;
+    background: rgba(240, 179, 91, 0.1);
+    border-color: rgba(240, 179, 91, 0.32);
+}
+
+.plf-card .pf-pitch {
+    display: block;
+    width: 100%;
+    max-width: 216px;
+    height: auto;
+    border-radius: 7px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.plf-card .plf-photo__note {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.plf-link {
+    padding: 0;
+    font: inherit;
+    font-weight: 600;
+    color: #D8BC84;
+    cursor: pointer;
+    background: none;
+    border: 0;
+}
+
+.plf-link:hover {
+    color: #E4CC9B;
+    text-decoration: underline;
+}
+
+/* ── Form ──────────────────────────────────────────────────────────────── */
+.plf-form {
+    min-width: 0;
+    padding: 16px 20px 6px;
+}
+
+.plf-sec + .plf-sec {
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.plf-form .plf-sec__title {
+    margin: 0 0 10px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.1px;
+    text-transform: uppercase;
+    color: #D8BC84;
+}
+
+.plf-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 16px;
+}
+
+.plf-form .ant-form-item {
+    margin-bottom: 16px;
+}
+
+.plf-form .ant-form-item-label {
+    padding-bottom: 4px;
+}
+
+.plf-form .ant-form-item-label > label {
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.85);
+}
+
+.plf-form .ant-form-item-label > label .ant-form-item-optional {
+    font-weight: 400;
+    color: rgba(245, 247, 250, 0.5);
+}
+
+.plf-form .ant-input,
+.plf-form .ant-select-single .ant-select-selector {
+    font-size: 14px;
+}
+
+.plf-form .ant-form-item-extra {
+    margin-top: 3px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.58);
+}
+
+.plf-toggles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 16px;
+    margin-bottom: 16px;
+}
+
+.plf-toggle {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 11px 14px;
+    cursor: pointer;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    transition: border-color 0.15s ease;
+}
+
+.plf-toggle:hover {
+    border-color: rgba(198, 161, 91, 0.4);
+}
+
+.plf-toggle .ant-switch {
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.plf-toggle__text {
+    min-width: 0;
+}
+
+.plf-toggle__text strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.plf-toggle__text > span {
+    display: block;
+    margin-top: 2px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.plf-toggle.is-warn {
+    border-color: rgba(240, 179, 91, 0.45);
+    background: rgba(240, 179, 91, 0.07);
+}
+
+.plf-toggle.is-warn .plf-toggle__text > span {
+    color: #F0C27E;
+}
+
+.plf-form .plf-after {
+    margin: 0 0 14px;
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.58);
+}
+
+.plf-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Wide panels: the six details on two rows. */
+@container plf-page (min-width: 1080px) {
+    .plf-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* Phones: the card becomes a row above the form, without the pitch. */
+@container plf-page (max-width: 640px) {
+    .plf-panel {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .plf-card {
+        flex-direction: row;
+        align-items: center;
+        gap: 14px;
+        padding: 14px;
+        text-align: left;
+        border-right: 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .plf-photo .plf-photo__img.ant-avatar {
+        width: 72px !important;
+        height: 72px !important;
+        font-size: 24px;
+        line-height: 68px !important;
+    }
+
+    .plf-photo__cam {
+        width: 30px;
+        height: 30px;
+        font-size: 13px;
+    }
+
+    .plf-card__who {
+        align-items: flex-start;
+    }
+
+    .plf-chips {
+        justify-content: flex-start;
+    }
+
+    .plf-card .pf-pitch,
+    .plf-card .plf-photo__note {
+        display: none;
+    }
+
+    .plf-card {
+        flex-wrap: wrap;
+    }
+
+    .plf-card .plf-photo__note:has(.plf-link) {
+        display: block;
+        flex-basis: 100%;
+    }
+
+    .plf-form {
+        padding: 14px 14px 4px;
+    }
+
+    .plf-grid,
+    .plf-toggles {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .plf-head__actions {
+        width: 100%;
+    }
+
+    .plf-head__actions .ant-btn {
+        flex: 1;
+    }
+
+    .club-hero.plf-head .plf-head__sub {
+        white-space: normal;
+    }
+}

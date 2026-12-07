@@ -81,8 +81,8 @@ function Players() {
   const canManage = isSuperAdmin || loginInfo.roles.includes("ADMIN");
   const myId = Number(loginInfo.userId);
 
-  // Always refetch on arrival: player edits go through plain axios calls that don't
-  // invalidate this cache, so a cached list could be stale.
+  // Always refetch on arrival: adding or editing a player doesn't invalidate this cache,
+  // so a cached list could be stale.
   const { data: playersData, isLoading, isError, refetch } = useGetPlayersQuery(undefined, {
     refetchOnMountOrArgChange: true,
   });

@@ -1,624 +1,546 @@
-import { authorizedFetch } from "../../state/api/authorizedFetch";
+import React, { useEffect, useMemo, useState } from "react";
+import { Avatar, Button, ConfigProvider, Form, Input, Select, Skeleton, Switch, Upload, message, theme } from "antd";
+import type { ThemeConfig } from "antd";
 import {
-    Button,
-    Card,
-    Col,
-    Form,
-    Input,
-    InputNumber,
-    Row,
-    Select,
-    Space,
-    Spin,
-    message,
-    Breadcrumb,
-    Divider,
-    Typography,
-    Upload,
-    Avatar
-} from "antd";
-
-import React, { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-
-import {
-    MailOutlined,
-    UserOutlined,
-    IdcardOutlined,
-    SkypeOutlined,
-    PhoneOutlined,
-    EnvironmentOutlined,
-    HomeFilled,
-    TeamOutlined,
-    CheckCircleOutlined,
-    CloseCircleOutlined,
     CameraOutlined,
+    CheckOutlined,
+    EditOutlined,
     LoadingOutlined,
-    TrophyOutlined,
-    StopOutlined
+    ReloadOutlined,
+    UndoOutlined,
+    UserAddOutlined,
+    UserOutlined,
 } from "@ant-design/icons";
-import IFootballPosition from "../../interfaces/IFootballPosition";
-import { API_URL, COMMON_PLAYER_PASSWORD } from "../../settings";
-import { hasRecoverableSession } from "../../state/api/sessionManager";
-import { checkTockenValidity } from "../../utils/utils";
-import { useSelector } from "react-redux";
-import { selectLoginInfo } from "../../state/slices/loginInfoSlice";
-import axiosApi from "../../state/api/axiosBase";
-import { usePresignPlayerPhotoUploadMutation } from "../../state/features/player/playerSlice";
-import { validatePlayerPhoto, compressPlayerPhoto, toAbsolutePlayerPhotoUrl, photoChangeHint } from "../../utils/playerPhotoUtils";
-import { normalizeErrorMessage } from "../../utils/normalizeErrorMessage";
+import { useDispatch, useSelector } from "react-redux";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { toast } from "react-toastify";
+
+import IPlayer from "../../interfaces/IPlayer";
+import { authorizedFetch } from "../../state/api/authorizedFetch";
+import { useGetUserProfileQuery, useUpdatePlayerDataMutation } from "../../state/features/auth/authSlice";
+import {
+    useGetPlayerPositionsQuery,
+    usePresignPlayerPhotoUploadMutation,
+    useRegisterPlayerMutation,
+    useSetPlayerActiveMutation,
+} from "../../state/features/player/playerSlice";
+import { selectLoginInfo, setEmail, setUsername } from "../../state/slices/loginInfoSlice";
 import { club } from "../../theme/clubTheme";
+import { compressPlayerPhoto, toAbsolutePlayerPhotoUrl, validatePlayerPhoto } from "../../utils/playerPhotoUtils";
+import { GROUP_LABEL, PositionGroup, positionGroup, positionLabel } from "../../utils/playerStatsUtils";
+import PositionPitch, { GROUP_COLOR } from "../authPages/PositionPitch";
+import "./PlayerForm.css";
 
-const { Title, Text } = Typography;
-
-const goldIcon = { color: club.gold };
-
-function Player() {
-    const loginInfo = useSelector(selectLoginInfo);
-    const navigate = useNavigate();
-    const [notificationApi, contextHolder] = message.useMessage();
-
-    const [footballPositions, setFootballPositions] = useState<
-        IFootballPosition[]
-    >([]);
-    var [formState, setFormState] = useState("CREATE");
-    const [formSubmitButtonText, setFormSubmitButtonText] = useState("Create");
-    const [playerLoading, setPlayerLoading] = React.useState<boolean>(false);
-    const [playerForm] = Form.useForm();
-    const [presignPlayerPhoto] = usePresignPlayerPhotoUploadMutation();
-    const [photoKey, setPhotoKey] = useState<string | null>(null);
-    const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
-    const [photoUploading, setPhotoUploading] = useState(false);
-    // Set when the backend says this player is inside the 30-day window. Null means they can change
-    // now. Knowing it up front lets us refuse before compressing and uploading, rather than after.
-    const [photoChangeAvailableAt, setPhotoChangeAvailableAt] = useState<string | null>(null);
-
-    const tokenContent = localStorage.getItem("tokenContent");
-
-    // A lapsed access token is renewed by the interceptor, so it is no longer grounds for bouncing
-    // anyone; only a session with nothing left to renew from is.
-    if (!tokenContent || (!checkTockenValidity(tokenContent) && !hasRecoverableSession())) {
-        navigate("/login");
-    }
-
-    const onResetPlayerForm = () => {
-        playerForm.resetFields();
-    };
-
-    let { id } = useParams();
-
-    const onFinishPlayerForm = (values: any) => {
-        const playerData = {
-            name: playerForm.getFieldValue("name"),
-            email: playerForm.getFieldValue("email"),
-            employeeId: playerForm.getFieldValue("employeeId"),
-            skypeId: playerForm.getFieldValue("skypeId"),
-            mobileNo: playerForm.getFieldValue("mobileNo"),
-            password: COMMON_PLAYER_PASSWORD,
-            playingPosition:
-                playerForm.getFieldValue("playingPosition") || "UNASSIGNED",
-            photoKey: photoKey || undefined,
-            // Only sent when editing. New players are in the rotation by default, and the update
-            // endpoint treats an absent value as "leave the current setting alone" - so a form that
-            // never rendered the field cannot silently opt someone back into keeping goal.
-            gkEligible: id ? playerForm.getFieldValue("gkEligible") : undefined,
-        };
-
-        if (!id) {
-            axiosApi
-                .post(`${API_URL}/players`, playerData)
-                .then((response) => {
-                    message.success(response.data.message);
-                    navigate("/players");
-                })
-                .catch((err: any) => {
-                    message.error(
-                        normalizeErrorMessage(
-                            err?.response?.data || err,
-                            "Error creating player"
-                        )
-                    );
-                });
-                // .catch((err) => {
-                //     console.error("Server error:", err);
-                //     notificationApi.error({
-                //         message: "Error creating player",
-                //         description: err.message,
-                //     });
-                // });
-        } else {
-            axiosApi
-                .put(`${API_URL}/players/${id}`, playerData)
-                .then((response) => {
-                    // Call to update the player's active status
-                    axiosApi
-                        .put(
-                            `${API_URL}/players/${id}/status?active=${values.active}`,
-                            {}
-                        )
-                        .then((statusResponse) => {
-                            console.log(
-                                "Player status updated successfully:",
-                                statusResponse.data
-                            );
-                            message.success(response.data.message);
-                            navigate("/players");
-                        })
-                        .catch((statusError: any) => {
-                            message.error(
-                                normalizeErrorMessage(
-                                    statusError?.response?.data || statusError,
-                                    "Error updating player status"
-                                )
-                            );
-                        });
-                        // .catch((statusError) => {
-                        //     console.error(
-                        //         "Error updating player status:",
-                        //         statusError
-                        //     );
-                        //     notificationApi.error({
-                        //         message: "Error updating player status",
-                        //         description: statusError.message,
-                        //     });
-                        // });
-                })
-                .catch((err: any) => {
-                    message.error(
-                        normalizeErrorMessage(
-                            err?.response?.data || err,
-                            "Error updating player"
-                        )
-                    );
-                });
-                // .catch((err) => {
-                //     console.error("Server error:", err);
-                //     notificationApi.error({
-                //         message: "Error updating player",
-                //         description: err.message,
-                //     });
-                // });
-        }
-    };
-
-    const getPlayer = () => {
-        setPlayerLoading(true);
-        axiosApi
-            // No Authorization header: the request interceptor attaches the store's token, which is
-            // the one a renewal updates. A header built from this render's snapshot would be stale.
-            .get(`${API_URL}/players/${id}`)
-            .then((response) => {
-                playerForm.setFieldsValue({
-                    name: response.data.content.name,
-                    email: response.data.content.email,
-                    skypeId: response.data.content.skypeId,
-                    mobileNo: response.data.content.mobileNo,
-                    employeeId: response.data.content.employeeId,
-                    active: response.data.content.active,
-                    playingPosition: response.data.content.playingPosition,
-                    gkEligible: response.data.content.gkEligible,
-                });
-                if (response.data.content.photoKey) {
-                    setPhotoKey(response.data.content.photoKey);
-                    setPhotoPreviewUrl(toAbsolutePlayerPhotoUrl(response.data.content.photoUrl) || null);
-                }
-                setPhotoChangeAvailableAt(response.data.content.photoChangeAvailableAt || null);
-                setPlayerLoading(false);
-                setFormSubmitButtonText("Change");
-            })
-            .catch((err) => {
-                console.log("server error");
-                setPlayerLoading(false);
-            });
-    };
-
-    const getFootballPositions = () => {
-        // setPlayerLoading(true);
-        axiosApi
-            .get(`${API_URL}/football-positions`)
-            .then((response) => {
-                setFootballPositions(response.data.content);
-            })
-            .catch((err) => {
-                console.log("server error");
-            });
-    };
-
-    const onResetProjectForm = () => {
-        playerForm.resetFields();
-    };
-
-    useEffect(() => {
-        onResetProjectForm();
-        getFootballPositions();
-        if (id) {
-            getPlayer();
-            setFormState("UPDATE");
-        }
-        return () => {};
-    }, [id]);
-
-    const requiredFieldRule = (label: String) => ({
-        required: true,
-        message: `Please input your ${label}!`,
-    });
-
-    return (
-        <>
-            {contextHolder}
-            <div className="page-container" style={{ maxWidth: '100%', overflow: 'hidden' }}>
-                <Breadcrumb 
-                    style={{ marginBottom: 16 }}
-                    items={[
-                        { 
-                            title: <Link to="/"><HomeFilled /></Link> 
-                        },
-                        { 
-                            title: <Link to="/players"><TeamOutlined /> Players</Link> 
-                        },
-                        { 
-                            title: id ? 'Edit Player' : 'New Player' 
-                        }
-                    ]}
-                />
-                
-                <div style={{ marginBottom: 8 }}>
-                    <Title level={2} style={{ margin: 0, lineHeight: 1.1 }}>
-                        {id ? 'Edit Player Information' : 'Create New Player'}
-                    </Title>
-                </div>
-
-                {/* Gold divider under the header */}
-                <div
-                    style={{
-                        height: 2,
-                        borderRadius: 2,
-                        marginBottom: 20,
-                        background: `linear-gradient(90deg, ${club.gold} 0%, rgba(198,161,91,0) 60%)`,
-                    }}
-                />
-
-                <Form
-                    layout="vertical"
-                    name="realEstateConfigForm"
-                    form={playerForm}
-                    initialValues={{ remember: 1 }}
-                    autoComplete="off"
-                    onFinish={onFinishPlayerForm}
-                    style={{ width: '100%' }}
-                >
-                    <Row gutter={[16, 16]} style={{ margin: 0 }}>
-                        <Col xs={24}>
-                            <Card
-                                title={<div style={{ display: 'flex', alignItems: 'center' }}>
-                                    <TeamOutlined style={{ marginRight: 8, fontSize: '18px', color: club.gold }} />
-                                    <span>Player Information</span>
-                                </div>}
-                                bordered={true}
-                                styles={{ header: { borderBottom: `1px solid ${club.panelBorder}` } }}
-                                style={{ borderRadius: 14, overflow: 'hidden', borderTop: `3px solid ${club.gold}`, boxShadow: '0 2px 12px rgba(0,0,0,0.18)' }}
-                            >
-                                <Spin spinning={playerLoading}>
-                                    <Row gutter={[16, 16]}>
-                                        {/* Photo upload section */}
-                                        <Col xs={24} style={{ marginBottom: 8 }}>
-                                            <div style={{
-                                                display: "flex",
-                                                alignItems: "center",
-                                                gap: 16,
-                                                padding: "14px 16px",
-                                                borderRadius: 12,
-                                                border: `1px solid ${club.panelBorder}`,
-                                                background: "rgba(198, 161, 91, 0.05)",
-                                                flexWrap: "wrap",
-                                            }}>
-                                                <Avatar
-                                                    size={80}
-                                                    src={photoPreviewUrl || undefined}
-                                                    icon={!photoPreviewUrl ? <UserOutlined /> : undefined}
-                                                    style={{
-                                                        border: `2px solid ${club.gold}`,
-                                                        color: club.goldSoft,
-                                                        backgroundColor: club.navySoft,
-                                                        flexShrink: 0,
-                                                    }}
-                                                />
-                                                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                                                <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                                                <Upload
-                                                    accept="image/jpeg,image/png,image/webp"
-                                                    showUploadList={false}
-                                                    beforeUpload={async (file) => {
-                                                        if (photoChangeAvailableAt) {
-                                                            message.error(photoChangeHint(photoChangeAvailableAt));
-                                                            return false;
-                                                        }
-                                                        const error = validatePlayerPhoto(file);
-                                                        if (error) { message.error(error); return false; }
-                                                        setPhotoUploading(true);
-                                                        try {
-                                                            const compressed = await compressPlayerPhoto(file);
-                                                            const contentType = file.type === "image/png" ? "image/png" : "image/jpeg";
-                                                            const ext = contentType === "image/png" ? ".png" : ".jpg";
-                                                            const fileName = file.name.replace(/\.[^.]+$/, ext);
-                                                            const res = await presignPlayerPhoto({ fileName, contentType }).unwrap();
-                                                            const { key, uploadUrl } = res.content;
-                                                            const uploadResp = await authorizedFetch(uploadUrl, {
-                                                                method: "PUT",
-                                                                headers: { "Content-Type": contentType },
-                                                                body: compressed,
-                                                            });
-                                                            if (!uploadResp.ok) throw new Error("Upload failed");
-                                                            setPhotoKey(key);
-                                                            setPhotoPreviewUrl(URL.createObjectURL(compressed));
-                                                            message.success("Photo uploaded");
-                                                        } catch (err: any) {
-                                                            // RTK Query rejects with {status, data}, not an Error, so err.message is
-                                                            // always undefined here and this used to show a bare "Photo upload failed"
-                                                            // next to the real reason. normalizeErrorMessage reads err.data.message,
-                                                            // which is where the backend's rate-limit explanation actually lives.
-                                                            message.error(normalizeErrorMessage(err, "Photo upload failed"));
-                                                        } finally {
-                                                            setPhotoUploading(false);
-                                                        }
-                                                        return false;
-                                                    }}
-                                                >
-                                                    <Button
-                                                        icon={photoUploading ? <LoadingOutlined /> : <CameraOutlined />}
-                                                        disabled={photoUploading || !!photoChangeAvailableAt}
-                                                    >
-                                                        {photoPreviewUrl ? "Change Photo" : "Upload Photo"}
-                                                    </Button>
-                                                </Upload>
-                                                {photoPreviewUrl && (
-                                                    <Button
-                                                        size="small"
-                                                        danger
-                                                        onClick={() => { setPhotoKey(null); setPhotoPreviewUrl(null); }}
-                                                    >
-                                                        Remove
-                                                    </Button>
-                                                )}
-                                                </div>
-                                                <Text type="secondary" style={{ fontSize: 12 }}>
-                                                    {photoChangeAvailableAt
-                                                        ? photoChangeHint(photoChangeAvailableAt)
-                                                        : "JPG, PNG or WebP · square image recommended"}
-                                                </Text>
-                                                </div>
-                                            </div>
-                                        </Col>
-                                        <Col md={12} lg={8}>
-                                            <Form.Item
-                                                name="name"
-                                                label="Name"
-                                                rules={[requiredFieldRule("Name")]}
-                                            >
-                                                <Input
-                                                    prefix={<UserOutlined style={goldIcon} />}
-                                                    placeholder="Player's full name"
-                                                    size="large"
-                                                />
-                                            </Form.Item>
-                                        </Col>
-                                        <Col md={12} lg={8}>
-                                            <Form.Item
-                                                name="email"
-                                                label="Email"
-                                                rules={[
-                                                    {
-                                                        type: "email",
-                                                        message: "The input is not a valid email!",
-                                                    },
-                                                    requiredFieldRule("Email"),
-                                                ]}
-                                            >
-                                                <Input
-                                                    prefix={<MailOutlined style={goldIcon} />}
-                                                    placeholder="Email address"
-                                                    size="large"
-                                                />
-                                            </Form.Item>
-                                        </Col>
-                                        <Col md={12} lg={8}>
-                                            <Form.Item
-                                                name="employeeId"
-                                                label="Employee ID"
-                                                rules={[requiredFieldRule("Employee Id")]}
-                                            >
-                                                <InputNumber
-                                                    style={{ width: "100%" }}
-                                                    placeholder="Employee ID number"
-                                                    size="large"
-                                                    prefix={<IdcardOutlined style={goldIcon} />}
-                                                />
-                                            </Form.Item>
-                                        </Col>
-                                        <Col md={12} lg={8}>
-                                            <Form.Item
-                                                name="skypeId"
-                                                label="Skype ID"
-                                                rules={[requiredFieldRule("Skype Id")]}
-                                            >
-                                                <Input 
-                                                    prefix={<SkypeOutlined style={goldIcon} />} 
-                                                    placeholder="Skype username" 
-                                                    size="large"
-                                                />
-                                            </Form.Item>
-                                        </Col>
-                                        <Col md={12} lg={8}>
-                                            <Form.Item
-                                                name="mobileNo"
-                                                label="Mobile Number"
-                                            >
-                                                <Input 
-                                                    prefix={<PhoneOutlined style={goldIcon} />} 
-                                                    placeholder="Contact phone number" 
-                                                    size="large"
-                                                />
-                                            </Form.Item>
-                                        </Col>
-                                        <Col md={12} lg={8}>
-                                            <Form.Item
-                                                name="playingPosition"
-                                                label="Playing Position"
-                                                rules={[requiredFieldRule("Playing Position")]}
-                                                initialValue={"UNASSIGNED"}
-                                            >
-                                                <Select
-                                                    placeholder="Select a position"
-                                                    size="large"
-                                                    suffixIcon={<EnvironmentOutlined style={goldIcon} />}
-                                                >
-                                                    {footballPositions.map(
-                                                        (position) => (
-                                                            <Select.Option
-                                                                key={position.name}
-                                                                value={position.name}
-                                                            >
-                                                                {position.description}
-                                                            </Select.Option>
-                                                        )
-                                                    )}
-                                                </Select>
-                                            </Form.Item>
-                                        </Col>
-                                        {(loginInfo.roles.includes("ADMIN") || loginInfo.roles.includes("SUPERADMIN")) &&
-                                            formState === "UPDATE" && (
-                                                <Col md={12} lg={8}>
-                                                    <Form.Item
-                                                        name="active"
-                                                        label="Status"
-                                                        rules={[requiredFieldRule("Active Status")]}
-                                                        initialValue={false}
-                                                    >
-                                                        <Select
-                                                            size="large"
-                                                            options={[
-                                                                {
-                                                                    value: true,
-                                                                    label: (
-                                                                        <span>
-                                                                            <CheckCircleOutlined style={{ color: '#52c41a', marginRight: 8 }} /> 
-                                                                            Active
-                                                                        </span>
-                                                                    ),
-                                                                },
-                                                                {
-                                                                    value: false,
-                                                                    label: (
-                                                                        <span>
-                                                                            <CloseCircleOutlined style={{ color: '#ff4d4f', marginRight: 8 }} /> 
-                                                                            Inactive
-                                                                        </span>
-                                                                    ),
-                                                                },
-                                                            ]}
-                                                        />
-                                                    </Form.Item>
-                                                </Col>
-                                            )}
-                                        {/* Kept apart from Playing Position on purpose: position is the
-                                            outfield role someone is listed under, not a statement about
-                                            whether they are willing or able to go in goal. */}
-                                        {(loginInfo.roles.includes("ADMIN") || loginInfo.roles.includes("SUPERADMIN")) &&
-                                            formState === "UPDATE" && (
-                                                <Col md={12} lg={8}>
-                                                    <Form.Item
-                                                        name="gkEligible"
-                                                        label="Goalkeeper Rotation"
-                                                        initialValue={true}
-                                                        extra="Turn off only when a player cannot or should not keep goal. They still appear in the priority queue, marked 'Not in rotation', but are never ranked for a turn."
-                                                    >
-                                                        <Select
-                                                            size="large"
-                                                            options={[
-                                                                {
-                                                                    value: true,
-                                                                    label: (
-                                                                        <span>
-                                                                            <TrophyOutlined style={{ color: club.gold, marginRight: 8 }} />
-                                                                            In rotation
-                                                                        </span>
-                                                                    ),
-                                                                },
-                                                                {
-                                                                    value: false,
-                                                                    label: (
-                                                                        <span>
-                                                                            <StopOutlined style={{ color: '#8c8c8c', marginRight: 8 }} />
-                                                                            Not in rotation
-                                                                        </span>
-                                                                    ),
-                                                                },
-                                                            ]}
-                                                        />
-                                                    </Form.Item>
-                                                </Col>
-                                            )}
-                                    </Row>
-                                    
-                                    {(loginInfo.roles.includes("ADMIN") || loginInfo.roles.includes("SUPERADMIN")) && (
-                                        <>
-                                            <Divider />
-                                            <Row>
-                                                <Col>
-                                                    <Form.Item style={{ marginBottom: 0 }}>
-                                                        <Space size="middle" wrap>
-                                                            <Button
-                                                                type="primary"
-                                                                htmlType="submit"
-                                                                size="large"
-                                                                style={{
-                                                                    minWidth: 120,
-                                                                    fontWeight: 700,
-                                                                    letterSpacing: 0.3,
-                                                                    background: `linear-gradient(135deg, ${club.goldSoft} 0%, ${club.gold} 100%)`,
-                                                                    border: "none",
-                                                                    color: club.navyDeep,
-                                                                    boxShadow: "0 2px 10px rgba(198, 161, 91, 0.35)",
-                                                                }}
-                                                            >
-                                                                {formSubmitButtonText}
-                                                            </Button>
-                                                            {!id && (
-                                                                <Button
-                                                                    htmlType="button"
-                                                                    onClick={onResetPlayerForm}
-                                                                    size="large"
-                                                                    style={{ minWidth: 100 }}
-                                                                >
-                                                                    Reset
-                                                                </Button>
-                                                            )}
-
-                                                            <Link
-                                                                to={"/players"}
-                                                            >
-                                                                <Button 
-                                                                    type="default"
-                                                                    size="large"
-                                                                    style={{ minWidth: 100 }}
-                                                                >
-                                                                    Cancel
-                                                                </Button>
-                                                            </Link>
-                                                        </Space>
-                                                    </Form.Item>
-                                                </Col>
-                                            </Row>
-                                        </>
-                                    )}
-                                </Spin>
-                            </Card>
-                        </Col>
-                    </Row>
-                </Form>
-            </div>
-        </>
-    );
+interface PlayerValues {
+    name: string;
+    email: string;
+    employeeId: string;
+    mobileNo: string;
+    skypeId: string;
+    /** Undefined while no position is chosen; sent as UNASSIGNED. */
+    playingPosition?: string;
+    active: boolean;
+    gkEligible: boolean;
 }
 
-export default Player;
+/** The server's "no position" value. The picker shows its placeholder instead. */
+const NO_POSITION = "UNASSIGNED";
+const LINES: PositionGroup[] = ["GK", "DEF", "MID", "FWD"];
+
+const trimmed = (value?: string | null) => (value ?? "").trim();
+
+const initials = (name?: string) =>
+    trimmed(name)
+        .split(/\s+/)
+        .map((part) => part[0] ?? "")
+        .join("")
+        .toUpperCase()
+        .substring(0, 2);
+
+/** New players start off the roster and in the goalkeeper rotation, as the server registers them. */
+const NEW_PLAYER: PlayerValues = {
+    name: "",
+    email: "",
+    employeeId: "",
+    mobileNo: "",
+    skypeId: "",
+    playingPosition: undefined,
+    active: false,
+    gkEligible: true,
+};
+
+const valuesOf = (player: IPlayer): PlayerValues => ({
+    name: player.name ?? "",
+    email: player.email ?? "",
+    employeeId: player.employeeId != null ? String(player.employeeId) : "",
+    mobileNo: player.mobileNo ?? "",
+    skypeId: player.skypeId ?? "",
+    playingPosition:
+        player.playingPosition && player.playingPosition !== NO_POSITION ? player.playingPosition : undefined,
+    active: Boolean(player.active),
+    gkEligible: player.gkEligible !== false,
+});
+
+/** Whether the form still says what the server has, ignoring spaces typed around a value. */
+const sameValues = (a: Partial<PlayerValues>, b: PlayerValues) =>
+    trimmed(a.name) === trimmed(b.name) &&
+    trimmed(a.email).toLowerCase() === trimmed(b.email).toLowerCase() &&
+    trimmed(a.employeeId) === trimmed(b.employeeId) &&
+    trimmed(a.mobileNo) === trimmed(b.mobileNo) &&
+    trimmed(a.skypeId) === trimmed(b.skypeId) &&
+    (a.playingPosition ?? undefined) === b.playingPosition &&
+    Boolean(a.active) === b.active &&
+    (a.gkEligible ?? true) === b.gkEligible;
+
+/**
+ * The panel is navy in both app themes, so its fields use the dark palette whatever the app is set
+ * to. Component tokens are restated because the app's own ConfigProvider sets Input's for light mode.
+ */
+const PANEL_THEME: ThemeConfig = {
+    algorithm: theme.darkAlgorithm,
+    token: {
+        colorPrimary: club.gold,
+        colorTextLightSolid: club.navyDeep,
+        colorLink: club.goldSoft,
+        colorLinkHover: club.gold,
+        colorBgContainer: "#111C35",
+        colorBgElevated: club.navySoft,
+        colorBorder: "rgba(255, 255, 255, 0.16)",
+        colorBorderSecondary: "rgba(255, 255, 255, 0.08)",
+        colorText: club.textPrimary,
+        colorTextSecondary: "rgba(245, 247, 250, 0.65)",
+        colorTextDescription: "rgba(245, 247, 250, 0.62)",
+        colorTextPlaceholder: "rgba(245, 247, 250, 0.38)",
+        colorFillSecondary: "rgba(255, 255, 255, 0.08)",
+        colorFillTertiary: "rgba(255, 255, 255, 0.06)",
+        colorFillQuaternary: "rgba(255, 255, 255, 0.04)",
+    },
+    components: {
+        Input: { colorBgContainer: "#111C35", colorBorder: "rgba(255, 255, 255, 0.16)", colorText: club.textPrimary },
+        Select: { optionSelectedBg: "rgba(198, 161, 91, 0.2)" },
+    },
+};
+
+/**
+ * Adds a player (/player) or edits one (/players/:id/edit). Admins only: the sidebar link and the
+ * Players page button are already hidden from everyone else, and so is the edit route.
+ */
+export default function Player() {
+    const { id } = useParams();
+    // Keyed so moving from one player's edit page to another's starts clean.
+    return <PlayerPage key={id ?? "new"} id={id} />;
+}
+
+function PlayerPage({ id }: { id?: string }) {
+    const isEdit = id !== undefined;
+    const navigate = useNavigate();
+    const location = useLocation();
+    const dispatch = useDispatch();
+    const loginInfo = useSelector(selectLoginInfo);
+    const canManage = loginInfo.roles.includes("ADMIN") || loginInfo.roles.includes("SUPERADMIN");
+    const [messageApi, contextHolder] = message.useMessage();
+    const [form] = Form.useForm<PlayerValues>();
+
+    const {
+        data: playerData,
+        isFetching,
+        isError,
+        refetch,
+    } = useGetUserProfileQuery({ id: id ?? "" }, { skip: !isEdit || !canManage, refetchOnMountOrArgChange: true });
+    const { data: positionsData } = useGetPlayerPositionsQuery(undefined, { skip: !canManage });
+    const [registerPlayer, { isLoading: registering }] = useRegisterPlayerMutation();
+    const [updatePlayer, { isLoading: updating }] = useUpdatePlayerDataMutation();
+    const [setPlayerActive, { isLoading: switching }] = useSetPlayerActiveMutation();
+    const [presignPhoto] = usePresignPlayerPhotoUploadMutation();
+
+    const saved = isEdit ? playerData?.content : undefined;
+
+    // What the form starts from, frozen once the fresh copy arrives so a later refetch can't
+    // overwrite what is being typed.
+    const [initial, setInitial] = useState<PlayerValues | null>(isEdit ? null : NEW_PLAYER);
+    useEffect(() => {
+        if (!initial && saved && !isFetching) setInitial(valuesOf(saved));
+    }, [initial, saved, isFetching]);
+
+    const [changed, setChanged] = useState(false);
+    const [newPhoto, setNewPhoto] = useState<{ key: string; url: string } | null>(null);
+    const [uploading, setUploading] = useState(false);
+    // Frees the preview's object URL once it is replaced, undone or the page closes.
+    useEffect(() => () => {
+        if (newPhoto) URL.revokeObjectURL(newPhoto.url);
+    }, [newPhoto]);
+
+    const name = Form.useWatch("name", form);
+    const email = Form.useWatch("email", form);
+    const position = Form.useWatch("playingPosition", form);
+    const active = Form.useWatch("active", form) ?? initial?.active ?? false;
+    const gkEligible = Form.useWatch("gkEligible", form) ?? initial?.gkEligible ?? true;
+
+    const currentPosition = initial?.playingPosition;
+    const positionOptions = useMemo(() => {
+        const positions = (positionsData?.content ?? []).filter((option) => option.name !== NO_POSITION);
+        // The server lists Center Back twice (CENTER_BACK_1 and _2, the same spot on the pitch), so
+        // each label is offered once: the player's own if they have one of them, else the first.
+        const keep = new Map<string, string>();
+        for (const option of positions) {
+            if (!keep.has(option.description) || option.name === currentPosition) {
+                keep.set(option.description, option.name);
+            }
+        }
+        const byLine = new Map<PositionGroup, { value: string; label: string }[]>(LINES.map((line) => [line, []]));
+        for (const option of positions) {
+            if (keep.get(option.description) !== option.name) continue;
+            byLine.get(positionGroup(option.name))?.push({ value: option.name, label: option.description });
+        }
+        return LINES.filter((line) => byLine.get(line)?.length).map((line) => ({
+            label: GROUP_LABEL[line],
+            title: GROUP_LABEL[line],
+            options: byLine.get(line) ?? [],
+        }));
+    }, [positionsData, currentPosition]);
+
+    const saving = registering || updating || switching;
+    const hasChanges = !isEdit || changed || newPhoto !== null;
+    const canSave = Boolean(initial) && hasChanges && !uploading && !saving;
+
+    // Back to wherever they came from (the list or a profile); to the list when opened directly.
+    const goBack = () => (location.key !== "default" ? navigate(-1) : navigate("/players"));
+
+    const save = async (values: PlayerValues) => {
+        if (!initial || !hasChanges) return;
+        const details = {
+            name: trimmed(values.name),
+            email: trimmed(values.email),
+            employeeId: trimmed(values.employeeId),
+            skypeId: trimmed(values.skypeId),
+            playingPosition: values.playingPosition ?? NO_POSITION,
+            photoKey: newPhoto?.key,
+        };
+        try {
+            if (!isEdit) {
+                await registerPlayer({ ...details, mobileNo: trimmed(values.mobileNo) || undefined }).unwrap();
+                // The page closes, so the app-wide toast (where the API errors also show) rather than
+                // this page's message.
+                toast.success(`${details.name} is added. Switch them on when they join the squad.`);
+                navigate("/players");
+                return;
+            }
+            await updatePlayer({
+                id: Number(id),
+                data: { ...details, mobileNo: trimmed(values.mobileNo), gkEligible: values.gkEligible },
+            }).unwrap();
+            if (values.active !== initial.active) {
+                await setPlayerActive({ id: Number(id), active: values.active }).unwrap();
+            }
+            // Editing yourself: the top bar and sidebar card show the change straight away.
+            if (String(id) === String(loginInfo.userId)) {
+                if (details.name !== loginInfo.username) dispatch(setUsername(details.name));
+                if (details.email !== loginInfo.email) dispatch(setEmail(details.email));
+            }
+            toast.success(`${details.name}'s details are saved.`);
+            goBack();
+        } catch {
+            // The API layer already shows the server's reason; leave the form as it is.
+        }
+    };
+
+    const pickPhoto = async (file: File) => {
+        const problem = validatePlayerPhoto(file);
+        if (problem) {
+            messageApi.error(problem);
+            return false;
+        }
+        setUploading(true);
+        try {
+            const compressed = await compressPlayerPhoto(file);
+            const contentType = file.type === "image/png" ? "image/png" : "image/jpeg";
+            const fileName = file.name.replace(/\.[^.]+$/, contentType === "image/png" ? ".png" : ".jpg");
+            // The API layer shows why a presign is refused, so that case just stops here.
+            const presigned = await presignPhoto({ fileName, contentType }).unwrap().catch(() => null);
+            if (!presigned) return false;
+            const { key, uploadUrl } = presigned.content;
+            const response = await authorizedFetch(uploadUrl, {
+                method: "PUT",
+                headers: { "Content-Type": contentType },
+                body: compressed,
+            });
+            if (!response.ok) throw new Error("Upload failed");
+            setNewPhoto({ key, url: URL.createObjectURL(compressed) });
+        } catch {
+            messageApi.error("The photo didn't upload. Try again, or pick another picture.");
+        } finally {
+            setUploading(false);
+        }
+        return false;
+    };
+
+    const header = (
+        <header className="club-hero plf-head club-rise">
+            <div className="plf-head__id">
+                <span className="plf-head__badge" aria-hidden>
+                    {isEdit ? <EditOutlined /> : <UserAddOutlined />}
+                </span>
+                <div className="plf-head__titles">
+                    <h1 className="plf-head__title">{isEdit ? "Edit player" : "New player"}</h1>
+                    {canManage && (
+                        <p className="plf-head__sub">
+                            {!isEdit
+                                ? "Starts off the roster, and can't sign in until you switch them on."
+                                : saved
+                                  ? `${saved.name} · ${saved.active ? "on the roster" : "off the roster"}`
+                                  : "Loading their details…"}
+                        </p>
+                    )}
+                </div>
+            </div>
+            {canManage && (
+                <div className="plf-head__actions">
+                    <Button onClick={goBack}>Cancel</Button>
+                    <Button
+                        type="primary"
+                        icon={<CheckOutlined />}
+                        loading={saving}
+                        disabled={!canSave}
+                        onClick={() => form.submit()}
+                    >
+                        {isEdit ? "Save changes" : "Add player"}
+                    </Button>
+                </div>
+            )}
+        </header>
+    );
+
+    if (!canManage) {
+        return (
+            <div className="plf-page">
+                {header}
+                <div className="plf-panel plf-panel--note">
+                    Only admins can add or edit players. <Link to="/players">Back to players</Link>
+                </div>
+            </div>
+        );
+    }
+
+    if (!initial) {
+        return (
+            <div className="plf-page">
+                {header}
+                <ConfigProvider theme={PANEL_THEME}>
+                    {isError && !isFetching ? (
+                        <div className="plf-panel plf-panel--note" role="alert">
+                            We couldn't load this player.
+                            <Button size="small" icon={<ReloadOutlined />} onClick={() => refetch()}>
+                                Try again
+                            </Button>
+                        </div>
+                    ) : (
+                        <div className="plf-panel" aria-busy>
+                            <div className="plf-card">
+                                <Skeleton.Avatar active size={96} />
+                                <Skeleton active title={false} paragraph={{ rows: 2, width: ["70%", "50%"] }} />
+                            </div>
+                            <div className="plf-form">
+                                <Skeleton active paragraph={{ rows: 5 }} />
+                            </div>
+                        </div>
+                    )}
+                </ConfigProvider>
+            </div>
+        );
+    }
+
+    const photoUrl = newPhoto?.url ?? toAbsolutePlayerPhotoUrl(saved?.photoUrl);
+    const shownName = trimmed(name);
+    const line = position ? positionGroup(position) : undefined;
+    const emailChanged = isEdit && trimmed(email).toLowerCase() !== trimmed(initial.email).toLowerCase();
+
+    let rosterNote = "Plays, pays dues and can be picked for squads.";
+    if (initial.active && !active) {
+        rosterNote = "Saving takes them off: they can't sign in, and their dues go on hold from this month.";
+    } else if (!initial.active && active) {
+        rosterNote = "Saving lets them sign in. A hold on their dues stays until you end it from Players.";
+    } else if (!active) {
+        rosterNote = "Off the roster, so they can't sign in.";
+    }
+
+    return (
+        <div className="plf-page">
+            {contextHolder}
+            {header}
+            <ConfigProvider theme={PANEL_THEME}>
+                <div className="plf-panel">
+                    <aside className="plf-card" aria-label="How they appear in the club">
+                        <div className="plf-photo">
+                            <Avatar size={96} src={photoUrl} className="plf-photo__img">
+                                {initials(shownName) || <UserOutlined />}
+                            </Avatar>
+                            <Upload
+                                accept="image/jpeg,image/png,image/webp"
+                                showUploadList={false}
+                                beforeUpload={pickPhoto}
+                                disabled={uploading || saving}
+                            >
+                                <button
+                                    type="button"
+                                    className="plf-photo__cam"
+                                    aria-label={photoUrl ? "Change photo" : "Add a photo"}
+                                    title={photoUrl ? "Change photo" : "Add a photo"}
+                                    disabled={uploading || saving}
+                                >
+                                    {uploading ? <LoadingOutlined /> : <CameraOutlined />}
+                                </button>
+                            </Upload>
+                        </div>
+
+                        <div className="plf-card__who">
+                            <strong className={`plf-card__name${shownName ? "" : " is-empty"}`}>
+                                {shownName || "Their name"}
+                            </strong>
+                            <span
+                                className="plf-card__pos"
+                                style={{ "--g": line ? GROUP_COLOR[line] : undefined } as React.CSSProperties}
+                            >
+                                {position ? positionLabel(position) : "No position yet"}
+                            </span>
+                            <div className="plf-chips">
+                                <span className={`plf-chip ${active ? "plf-chip--on" : "plf-chip--off"}`}>
+                                    {active ? "On the roster" : "Off the roster"}
+                                </span>
+                                {!gkEligible && <span className="plf-chip">Not in GK rotation</span>}
+                            </div>
+                        </div>
+
+                        <PositionPitch position={position} />
+
+                        <p className="plf-photo__note">
+                            {newPhoto ? (
+                                <>
+                                    New photo, saved with the player.{" "}
+                                    <button type="button" className="plf-link" onClick={() => setNewPhoto(null)}>
+                                        <UndoOutlined /> Undo
+                                    </button>
+                                </>
+                            ) : (
+                                "Photo: JPG, PNG or WebP, up to 5 MB."
+                            )}
+                        </p>
+                    </aside>
+
+                    <Form<PlayerValues>
+                        form={form}
+                        name="player-form"
+                        layout="vertical"
+                        requiredMark="optional"
+                        initialValues={initial}
+                        onFinish={save}
+                        onValuesChange={(_, all) => setChanged(!sameValues(all, initial))}
+                        disabled={saving}
+                        className="plf-form"
+                    >
+                        <section className="plf-sec" aria-labelledby="plf-details">
+                            <h2 className="plf-sec__title" id="plf-details">
+                                Details
+                            </h2>
+                            <div className="plf-grid">
+                                <Form.Item
+                                    label="Full name"
+                                    name="name"
+                                    rules={[{ required: true, whitespace: true, message: "Enter their name." }]}
+                                >
+                                    <Input maxLength={255} autoComplete="off" />
+                                </Form.Item>
+                                <Form.Item
+                                    label="Email"
+                                    name="email"
+                                    rules={[
+                                        { required: true, message: "Enter their email." },
+                                        { type: "email", message: "That doesn't look like an email address." },
+                                    ]}
+                                    extra={
+                                        emailChanged
+                                            ? "They'll sign in with this email from now on."
+                                            : !isEdit
+                                              ? "They sign in with this."
+                                              : undefined
+                                    }
+                                >
+                                    <Input type="email" maxLength={255} autoComplete="off" />
+                                </Form.Item>
+                                <Form.Item
+                                    label="Employee ID"
+                                    name="employeeId"
+                                    rules={[{ required: true, whitespace: true, message: "Enter their employee ID." }]}
+                                >
+                                    <Input maxLength={255} autoComplete="off" />
+                                </Form.Item>
+                                <Form.Item label="Mobile" name="mobileNo">
+                                    <Input type="tel" inputMode="tel" maxLength={255} placeholder="01XXX-XXXXXX" />
+                                </Form.Item>
+                                <Form.Item
+                                    label="Skype ID"
+                                    name="skypeId"
+                                    rules={[{ required: true, whitespace: true, message: "Enter their Skype ID." }]}
+                                >
+                                    <Input maxLength={255} autoComplete="off" />
+                                </Form.Item>
+                                <Form.Item label="Position" name="playingPosition">
+                                    <Select
+                                        options={positionOptions}
+                                        placeholder="Not decided yet"
+                                        showSearch
+                                        optionFilterProp="label"
+                                        allowClear
+                                        loading={!positionsData}
+                                    />
+                                </Form.Item>
+                            </div>
+                        </section>
+
+                        {isEdit && (
+                            <section className="plf-sec" aria-labelledby="plf-squad">
+                                <h2 className="plf-sec__title" id="plf-squad">
+                                    Squad
+                                </h2>
+                                <div className="plf-toggles">
+                                    <label className={`plf-toggle${initial.active && !active ? " is-warn" : ""}`}>
+                                        <span className="plf-toggle__text">
+                                            <strong>On the roster</strong>
+                                            <span>{rosterNote}</span>
+                                        </span>
+                                        <Form.Item name="active" valuePropName="checked" noStyle>
+                                            <Switch />
+                                        </Form.Item>
+                                    </label>
+                                    {/* Kept apart from position on purpose: position is the outfield role
+                                        someone is listed under, not whether they can go in goal. */}
+                                    <label className="plf-toggle">
+                                        <span className="plf-toggle__text">
+                                            <strong>Goalkeeper rotation</strong>
+                                            <span>
+                                                {gkEligible
+                                                    ? "Can be ranked for a turn in goal."
+                                                    : "Listed as 'Not in rotation' in the goalkeeper queue, never ranked for a turn."}
+                                            </span>
+                                        </span>
+                                        <Form.Item name="gkEligible" valuePropName="checked" noStyle>
+                                            <Switch />
+                                        </Form.Item>
+                                    </label>
+                                </div>
+                            </section>
+                        )}
+
+                        {!isEdit && (
+                            <p className="plf-after">
+                                They get the club's starting password and choose their own the first time they sign in.
+                            </p>
+                        )}
+
+                        {/* Lets Enter in a field save, as the header button does. */}
+                        <button type="submit" className="plf-sr" tabIndex={-1} aria-hidden />
+                    </Form>
+                </div>
+            </ConfigProvider>
+        </div>
+    );
+}
