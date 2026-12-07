@@ -3,7 +3,7 @@ interface IVenue {
     name: string;
     address: string;
     mapUrl?: string;
-    active: Boolean;
+    active: boolean;
     createdDate: Date;
     updatedDate: Date;
 }
