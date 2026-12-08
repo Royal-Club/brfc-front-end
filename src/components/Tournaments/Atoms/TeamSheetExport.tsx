@@ -1,13 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button, Modal, Spin, message } from "antd";
-import {
-    CopyOutlined,
-    DownloadOutlined,
-    PictureOutlined,
-    ReloadOutlined,
-    ShareAltOutlined,
-} from "@ant-design/icons";
+import { Button } from "antd";
+import { PictureOutlined } from "@ant-design/icons";
+import { CLUB_NAME, PngPreviewModal, blobToDataUrl, captureCard, fileSafe, nextPaint } from "./pngExport";
 import type { Player, Team } from "../tournamentTypes";
 import { initialsOf, lineRank, matchPosition, teamColor } from "../squadUtils";
 import { positionCode, positionGroup, positionLabel } from "../../../utils/playerStatsUtils";
@@ -25,8 +20,6 @@ import glovesImg from "../../../assets/red-gloves.png";
  * itself, so what you see is exactly what gets downloaded, copied or shared.
  */
 
-const CLUB_NAME = "BJIT Royal Football Club";
-
 const teamLogoUrl = (logoUrl?: string) =>
     !logoUrl ? undefined : logoUrl.startsWith("http") ? logoUrl : `${API_URL}${logoUrl}`;
 
@@ -42,15 +35,7 @@ const sheetOrder = (players: Player[]) =>
             (a.playerName || "").localeCompare(b.playerName || "")
     );
 
-const baseNameFor = (title: string) =>
-    `${title.trim().replace(/[^\w.-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "") || "tournament"}-team-sheet`;
-
-const blobToDataUrl = (blob: Blob) =>
-    new Promise<string | undefined>((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(typeof reader.result === "string" ? reader.result : undefined);
-        reader.readAsDataURL(blob);
-    });
+const baseNameFor = (title: string) => `${fileSafe(title)}-team-sheet`;
 
 /**
  * Reads an image into a data URL so the canvas never makes a cross-origin request of its own. Any
@@ -73,9 +58,6 @@ const loadImages = async (urls: string[]): Promise<ImageMap> => {
     const entries = await Promise.all(unique.map(async (u) => [u, await toDataUrl(u)] as const));
     return Object.fromEntries(entries);
 };
-
-const nextPaint = () =>
-    new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
 // ─── The card ───────────────────────────────────────────────────────────────
 
@@ -280,29 +262,6 @@ TeamSheetCard.displayName = "TeamSheetCard";
 
 // ─── Drawing ────────────────────────────────────────────────────────────────
 
-const captureCard = async (node: HTMLElement): Promise<Blob> => {
-    const { default: html2canvas } = await import("html2canvas");
-    const canvas = await html2canvas(node, {
-        backgroundColor: "#0E1830",
-        // 2x keeps names crisp after chat apps recompress the image.
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        scrollX: 0,
-        scrollY: 0,
-        windowWidth: node.offsetWidth,
-        windowHeight: node.offsetHeight,
-        onclone: (_doc, cloned) => {
-            // The live card waits off-screen; in the clone it moves into view to be drawn.
-            const host = cloned.parentElement;
-            if (host) host.style.left = "0px";
-        },
-    });
-    const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-    if (!png) throw new Error("The browser could not turn the team sheet into an image.");
-    return png;
-};
-
 interface DrawJob {
     sheet: SheetData;
     images: ImageMap;
@@ -335,7 +294,9 @@ const useTeamSheetDrawer = () => {
                 await nextPaint();
                 await document.fonts?.ready;
                 if (!cardRef.current) throw new Error("The team sheet did not render.");
-                job.resolve(await captureCard(cardRef.current));
+                job.resolve(
+                    await captureCard(cardRef.current, "The browser could not turn the team sheet into an image.")
+                );
             } catch (e: any) {
                 job.reject(e instanceof Error ? e : new Error("Could not build the team sheet image."));
             } finally {
@@ -354,143 +315,6 @@ const useTeamSheetDrawer = () => {
         : null;
 
     return { draw, portal };
-};
-
-// ─── PNG preview dialog ─────────────────────────────────────────────────────
-
-interface PreviewProps {
-    open: boolean;
-    onClose: () => void;
-    tournamentName: string;
-    /** Draws a fresh sheet from the squads as they are now. */
-    draw: () => Promise<Blob>;
-}
-
-const TeamSheetPreview: React.FC<PreviewProps> = ({ open, onClose, tournamentName, draw }) => {
-    const [blob, setBlob] = useState<Blob | null>(null);
-    const [previewUrl, setPreviewUrl] = useState<string>();
-    const [error, setError] = useState<string>();
-    const [attempt, setAttempt] = useState(0);
-
-    // Through a ref so the sheet is drawn on open (or retry) only: a squad refetch while the
-    // dialog is up must not swap the image under the person sharing it.
-    const drawRef = useRef(draw);
-    drawRef.current = draw;
-
-    useEffect(() => {
-        setBlob(null);
-        setError(undefined);
-        if (!open) return;
-        let cancelled = false;
-        drawRef
-            .current()
-            .then((png) => {
-                if (!cancelled) setBlob(png);
-            })
-            .catch((e: Error) => {
-                if (!cancelled) setError(e.message || "Could not build the team sheet image.");
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [open, attempt]);
-
-    useEffect(() => {
-        setPreviewUrl(undefined);
-        if (!blob) return;
-        let cancelled = false;
-        // A data URL rather than an object URL: there is nothing to revoke, so the dialog's closing
-        // animation never asks for an image that has already been freed.
-        blobToDataUrl(blob).then((url) => {
-            if (!cancelled) setPreviewUrl(url);
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [blob]);
-
-    const fileName = `${baseNameFor(tournamentName)}.png`;
-    const shareFile = useMemo(
-        () => (blob ? new File([blob], fileName, { type: "image/png" }) : null),
-        [blob, fileName]
-    );
-    const canShare =
-        !!shareFile && typeof navigator.canShare === "function" && navigator.canShare({ files: [shareFile] });
-    const canCopy = typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function";
-
-    const handleDownload = async () => {
-        if (!blob) return;
-        const fileSaver = await import("file-saver");
-        fileSaver.saveAs(blob, fileName);
-    };
-
-    const handleCopy = async () => {
-        if (!blob) return;
-        try {
-            await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-            message.success("Copied. Paste it straight into the group chat.");
-        } catch {
-            message.error("This browser would not copy the image. Download it instead.");
-        }
-    };
-
-    const handleShare = async () => {
-        if (!shareFile) return;
-        try {
-            await navigator.share({ files: [shareFile], title: `${tournamentName} team sheet` });
-        } catch (e: any) {
-            if (e?.name !== "AbortError") message.error("Sharing failed. Download the image instead.");
-        }
-    };
-
-    return (
-        <Modal
-            open={open}
-            onCancel={onClose}
-            aria-label={`${tournamentName} team sheet`}
-            width={640}
-            centered
-            footer={[
-                canCopy && (
-                    <Button key="copy" icon={<CopyOutlined />} disabled={!blob} onClick={handleCopy}>
-                        Copy image
-                    </Button>
-                ),
-                canShare && (
-                    <Button key="share" icon={<ShareAltOutlined />} onClick={handleShare}>
-                        Share
-                    </Button>
-                ),
-                <Button key="download" type="primary" icon={<DownloadOutlined />} disabled={!blob} onClick={handleDownload}>
-                    Download PNG
-                </Button>,
-            ]}
-        >
-            <div className="tsheet-preview">
-                {previewUrl ? (
-                    <img src={previewUrl} alt={`${tournamentName} team sheet`} />
-                ) : error ? (
-                    <div className="tsheet-preview__wait">
-                        <span>{error}</span>
-                        <Button icon={<ReloadOutlined />} onClick={() => setAttempt((n) => n + 1)}>
-                            Try again
-                        </Button>
-                    </div>
-                ) : (
-                    <div className="tsheet-preview__wait">
-                        <Spin />
-                        <span>Drawing the team sheet…</span>
-                    </div>
-                )}
-            </div>
-            {previewUrl && (
-                <div className="tsheet-preview__hint">
-                    Players can spot their name and team at a glance. Changed a squad? Close this and export
-                    again.
-                </div>
-            )}
-        </Modal>
-    );
 };
 
 // ─── Board tile ─────────────────────────────────────────────────────────────
@@ -583,10 +407,14 @@ const TeamSheetExport: React.FC<TeamSheetSource> = (props) => {
                 Export PNG
             </Button>
 
-            <TeamSheetPreview
+            <PngPreviewModal
                 open={previewOpen}
                 onClose={() => setPreviewOpen(false)}
-                tournamentName={props.tournamentName}
+                title={`${props.tournamentName} team sheet`}
+                fileName={`${baseNameFor(props.tournamentName)}.png`}
+                drawingText="Drawing the team sheet…"
+                failureText="Could not build the team sheet image."
+                hint="Players can spot their name and team at a glance. Changed a squad? Close this and export again."
                 draw={drawNow}
             />
             {portal}

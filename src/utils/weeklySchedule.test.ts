@@ -1,6 +1,8 @@
 import {
   assignKits,
   fillMatchMinutes,
+  inPlayOrder,
+  kitsByMatch,
   longRuns,
   matchCountOptions,
   moveItem,
@@ -215,5 +217,30 @@ describe("kit colours", () => {
     const before = assignKits(matches.map((m) => ({ home: m.homeIndex, away: m.awayIndex })));
     const after = assignKits([...matches, matches[0]].map((m) => ({ home: m.homeIndex, away: m.awayIndex })));
     expect(after.slice(0, before.length)).toEqual(before);
+  });
+});
+
+describe("saved session matches", () => {
+  // Saved matches as the API lists them: not necessarily in order of play.
+  const saved = (id: number, order: number, home: number, away: number, status = "SCHEDULED") => ({
+    id,
+    matchOrder: order,
+    homeTeamId: home,
+    awayTeamId: away,
+    matchStatus: status,
+  });
+
+  it("puts them in order of play and leaves out cancelled ones", () => {
+    const matches = [saved(30, 3, 1, 3), saved(10, 1, 1, 2), saved(40, 4, 2, 3, "CANCELLED"), saved(20, 2, 2, 3)];
+    expect(inPlayOrder(matches).map((m) => m.id)).toEqual([10, 20, 30]);
+  });
+
+  it("gives bibs by match id as if the cancelled match were never there", () => {
+    const matches = [saved(20, 2, 2, 3), saved(15, 1, 2, 9, "CANCELLED"), saved(10, 1, 1, 2)];
+    const kits = kitsByMatch(matches);
+    expect(kits.has(15)).toBe(false);
+    // Team 2 plays both matches back to back, so it keeps its red bibs.
+    expect(kits.get(10)).toEqual({ home: "YELLOW", away: "RED" });
+    expect(kits.get(20)).toEqual({ home: "RED", away: "YELLOW" });
   });
 });

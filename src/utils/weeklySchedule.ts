@@ -247,3 +247,26 @@ export function assignKits<T>(matches: Array<{ home: T; away: T }>): Array<{ hom
     return kits;
   });
 }
+
+/** What the session helpers below need of a saved match. */
+interface SessionMatch {
+  id: number;
+  homeTeamId: number;
+  awayTeamId: number;
+  matchOrder: number;
+  matchStatus: string;
+}
+
+/** A session's matches in the order they are played. Cancelled ones are never played, so they are left out. */
+export const inPlayOrder = <M extends SessionMatch>(matches: M[]): M[] =>
+  matches.filter((m) => m.matchStatus !== "CANCELLED").sort((a, b) => a.matchOrder - b.matchOrder);
+
+/**
+ * Bib colours for a weekly session's saved matches, by match id, worked out from the order of play
+ * each time (they are not saved). The match list and the schedule image both use this, so they agree.
+ */
+export function kitsByMatch(matches: SessionMatch[]): Map<number, { home: Kit; away: Kit }> {
+  const played = inPlayOrder(matches);
+  const kits = assignKits(played.map((m) => ({ home: m.homeTeamId, away: m.awayTeamId })));
+  return new Map(played.map((m, i) => [m.id, kits[i]]));
+}

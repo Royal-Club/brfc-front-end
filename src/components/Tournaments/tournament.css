@@ -2338,6 +2338,108 @@
     text-align: right;
 }
 
+/* ── Match schedule image (export) ─────────────────────────────────
+   The team sheet's card, header, info strip and footer, with one row per match in order of play:
+   number, time, then home and away facing each other across a gold VS, each with its bib. */
+.ssheet-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ssheet-row {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 12px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.055);
+}
+
+.ssheet-row:nth-child(even) {
+    background: rgba(255, 255, 255, 0.025);
+}
+
+.ssheet-num {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    font-size: 15px;
+    font-weight: 800;
+    color: #0E1830;
+    background: #C6A15B;
+}
+
+.ssheet-time {
+    flex-shrink: 0;
+    width: 112px;
+    font-variant-numeric: tabular-nums;
+}
+
+.ssheet-time__start {
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: #FFFFFF;
+}
+
+.ssheet-time__end {
+    margin-top: 3px;
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.ssheet-match {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+.ssheet-side {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.ssheet-side--home {
+    justify-content: flex-end;
+    text-align: right;
+}
+
+.ssheet-team {
+    min-width: 0;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #FFFFFF;
+    word-break: break-word;
+}
+
+.ssheet-vs {
+    padding: 4px 8px;
+    border: 1px solid rgba(198, 161, 91, 0.55);
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 1.6px;
+    line-height: 1;
+    color: #C6A15B;
+}
+
+.ssheet-shirt {
+    display: block;
+    flex-shrink: 0;
+}
+
 /* Preview in the export dialog: the generated PNG itself, scaled to fit whole (no scrolling). The
    top margin keeps it clear of the dialog's close button, as the dialog has no title row. */
 .tsheet-preview {

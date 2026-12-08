@@ -21,25 +21,12 @@ import { useGetFixturesQuery } from "../../../../../state/features/fixtures/fixt
 import { setEditingFixture, setIsEditModalVisible } from "../../../../../state/features/manualFixtures/manualFixturesUISlice";
 import FixturesTable from "../../FixturesTable";
 import EditFixtureModal from "../../EditFixtureModal";
-import { IFixture, MatchStatus } from "../../../../../state/features/fixtures/fixtureTypes";
+import { IFixture } from "../../../../../state/features/fixtures/fixtureTypes";
 import {
-  Kit,
   WEEKLY_GROUP_NAME,
   WEEKLY_ROUND_NAME,
-  assignKits,
+  kitsByMatch,
 } from "../../../../../utils/weeklySchedule";
-
-/**
- * Bib colours for a weekly session's matches, by match id, worked out from the order of play each
- * time (they are not saved). Cancelled matches are never played, so they take no part.
- */
-function weeklyKits(fixtures: IFixture[]): Map<number, { home: Kit; away: Kit }> {
-  const played = fixtures
-    .filter((f) => f.matchStatus !== MatchStatus.CANCELLED)
-    .sort((a, b) => a.matchOrder - b.matchOrder);
-  const kits = assignKits(played.map((f) => ({ home: f.homeTeamId, away: f.awayTeamId })));
-  return new Map(played.map((f, i) => [f.id, kits[i]]));
-}
 
 const { Text, Title } = Typography;
 
@@ -435,7 +422,7 @@ export default function MatchesTab({
                               sortedRounds.length === 1 &&
                               round.roundName === WEEKLY_ROUND_NAME &&
                               group.groupName === WEEKLY_GROUP_NAME
-                                ? weeklyKits(groupMatches)
+                                ? kitsByMatch(groupMatches)
                                 : undefined
                             }
                           />

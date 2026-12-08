@@ -33,6 +33,7 @@ import InteractiveTournamentTab from "./Tabs/InteractiveTournamentTab";
 import MatchesTab from "./Tabs/MatchesTab";
 import WeeklySetupCard, { WeeklySetupExisting } from "./WeeklySetupCard";
 import AddWeeklyMatchModal from "./AddWeeklyMatchModal";
+import ScheduleExport from "./ScheduleExport";
 
 interface ManualFixturePanelProps {
   tournamentId: number;
@@ -126,8 +127,9 @@ export default function ManualFixturePanel({
     rounds.length === 0 &&
     !tournamentStructure.totalMatches;
   const offerWeeklySetup = weeklySetupPossible && !buildingManually;
-  const weeklySession = canManage && tournamentStructure ? findWeeklySession(rounds) : null;
-  const weeklySetup = weeklySession?.replaceable ?? null;
+  // Everyone sees the session and can download its schedule; changing it is for managers.
+  const weeklySession = tournamentStructure ? findWeeklySession(rounds) : null;
+  const weeklySetup = canManage ? weeklySession?.replaceable ?? null : null;
 
   // Once the new round shows up, the setup is ordinary state again: if it is ever all deleted, the
   // card is offered afresh.
@@ -290,7 +292,8 @@ export default function ManualFixturePanel({
             {weeklySession.matchCount === 1 ? "match" : "matches"} ·{" "}
             {weeklySession.completedCount > 0 ? `${weeklySession.completedCount} played` : "none played yet"}
           </Typography.Text>
-          {!concluded && (
+          <ScheduleExport tournamentId={tournamentId} />
+          {canManage && !concluded && (
             <Button
               type="link"
               size="small"
@@ -308,7 +311,7 @@ export default function ManualFixturePanel({
           )}
         </div>
       )}
-      {weeklySession && (
+      {weeklySession && canManage && (
         <AddWeeklyMatchModal
           tournamentId={tournamentId}
           teams={weeklySession.teams}
