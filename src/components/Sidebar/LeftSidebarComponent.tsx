@@ -16,13 +16,22 @@ import {
 } from "@ant-design/icons";
 import type { MenuProps } from "antd";
 import { Avatar, Button, Layout, Menu, Modal, Tooltip } from "antd";
-import React, { useEffect, useMemo, useState } from "react";
-import { useSelector } from "react-redux";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuthHook } from "../../hooks/useAuthHook";
+import { setActiveMainTab } from "../../state/features/tournaments/tournamentUISlice";
 import { selectLoginInfo, selectUserImage } from "../../state/slices/loginInfoSlice";
+import { canConductMatches } from "../../utils/roleUtils";
 import { initialsOf } from "../Tournaments/squadUtils";
 import companyLogo from "./../../assets/logo.png";
+import {
+  buildTournamentFixtureItems,
+  fixtureRouteKey,
+  parseTournamentPageKey,
+  tournamentSubmenuKey,
+} from "./tournamentFixtureMenu";
+import { useManagedTournamentFixtures } from "./useManagedTournamentFixtures";
 // Styles: theme/sidebar.css, loaded once in index.tsx.
 
 const { Sider } = Layout;
@@ -104,6 +113,7 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
   isDarkMode,
 }) => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const location = useLocation();
   const loginInfo = useSelector(selectLoginInfo);
   const userImage = useSelector(selectUserImage);
@@ -130,6 +140,11 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
   // the admins. Mirrored by @PreAuthorize on CostTypeController.
   const canManageCostTypes = isUserAdmin || loginInfo.roles.includes("ACCOUNTANT");
 
+  // The people who start, score and complete matches (admins, super admins, coordinators) get the
+  // upcoming and ongoing tournaments' matches right here, one click from each match's page.
+  const canRunMatches = canConductMatches(loginInfo.roles);
+  const managedTournaments = useManagedTournamentFixtures(canRunMatches);
+
   const items: MenuProps["items"] = [
     group("grp-matchday", "Matchday", [
       getItem("Dashboard", "/dashboard", <DashboardOutlined />),
@@ -138,6 +153,9 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
       getItem("Tournaments", "/tournaments", <TrophyOutlined />),
       getItem("Venues", "/venues", <EnvironmentOutlined />),
     ]),
+    ...(canRunMatches && managedTournaments.length > 0
+      ? [group("grp-run-matches", "Manage Matches", buildTournamentFixtureItems(managedTournaments))]
+      : []),
     group("grp-squad", "Squad", [
       getItem("Players", "setupSubMenu", <TeamOutlined />, [
         getItem(
@@ -210,8 +228,42 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
     );
   }, [selectedKey]);
 
+  // A tournament being played starts out open, once each; after that it is the user's call.
+  const autoOpenedTournaments = useRef(new Set<string>());
+  useEffect(() => {
+    const fresh = managedTournaments
+      .filter((m) => m.inPlay)
+      .map((m) => tournamentSubmenuKey(m.tournament.id))
+      .filter((key) => !autoOpenedTournaments.current.has(key));
+    if (fresh.length === 0) return;
+    fresh.forEach((key) => autoOpenedTournaments.current.add(key));
+    setOpenKeys((prev) => Array.from(new Set([...prev, ...fresh])));
+  }, [managedTournaments]);
+
+  // On a match's page, its tournament opens so the match shows as selected.
+  const currentMatchTournamentKey = useMemo(() => {
+    const owner = managedTournaments.find((m) =>
+      m.fixtures?.some((f) => fixtureRouteKey(f.id) === selectedKey)
+    );
+    return owner ? tournamentSubmenuKey(owner.tournament.id) : null;
+  }, [managedTournaments, selectedKey]);
+
+  useEffect(() => {
+    if (!currentMatchTournamentKey) return;
+    setOpenKeys((prev) =>
+      prev.includes(currentMatchTournamentKey) ? prev : [...prev, currentMatchTournamentKey]
+    );
+  }, [currentMatchTournamentKey]);
+
   const onClick: MenuProps["onClick"] = (e) => {
-    navigate(e.key);
+    const tournamentPage = parseTournamentPageKey(e.key);
+    if (tournamentPage) {
+      // The tournament page keeps its tab in the store; choose it before going there.
+      dispatch(setActiveMainTab(tournamentPage.tab));
+      navigate(`/tournaments/team-building/${tournamentPage.tournamentId}`);
+    } else {
+      navigate(e.key);
+    }
     // Close sidebar on mobile after navigation
     if (isMobile) {
       onToggleCollapse(true);

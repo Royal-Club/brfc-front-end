@@ -412,6 +412,135 @@
     flex: 0 0 auto;
 }
 
+/* ── Manage Matches: each upcoming or ongoing tournament's matches ──────── */
+/* Not scoped to .brfc-side: with the menu collapsed these rows open in a popup outside it, so the
+   tones follow the menu's own theme class instead of the panel's. */
+.brfc-fx {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+}
+
+.ant-menu-submenu-popup .brfc-fx {
+    min-width: 230px;
+}
+
+.brfc-fx__teams {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.brfc-fx__team,
+.brfc-fx__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.brfc-fx__team {
+    flex: 0 1 auto;
+}
+
+.brfc-fx__name {
+    flex: 1 1 auto;
+}
+
+.brfc-fx__score {
+    flex: none;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.brfc-fx__vs {
+    flex: none;
+    font-size: 12px;
+    opacity: 0.5;
+}
+
+.brfc-fx__tag {
+    flex: none;
+    padding: 0 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 18px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.brfc-fx__tag--live {
+    color: #FFFFFF;
+    background: #E5484D;
+}
+
+/* A beating dot, so a live match is found at a glance. */
+.brfc-fx__tag--live::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 4px;
+    border-radius: 50%;
+    background: currentColor;
+    vertical-align: 1px;
+    animation: brfc-fx-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes brfc-fx-pulse {
+    50% {
+        opacity: 0.3;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .brfc-fx__tag--live::before {
+        animation: none;
+    }
+}
+
+.brfc-fx__tag--paused {
+    color: #8A5A00;
+    background: rgba(245, 166, 35, 0.22);
+}
+
+.ant-menu-dark .brfc-fx__tag--paused {
+    color: #F5C26B;
+}
+
+.brfc-fx__tag--next {
+    color: rgba(20, 33, 61, 0.72);
+    background: rgba(20, 33, 61, 0.07);
+}
+
+.ant-menu-dark .brfc-fx__tag--next {
+    color: rgba(245, 247, 250, 0.72);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.brfc-fx__tag--done {
+    color: #1E7B45;
+    background: rgba(46, 160, 90, 0.14);
+}
+
+.ant-menu-dark .brfc-fx__tag--done {
+    color: #7FD6A0;
+    background: rgba(46, 160, 90, 0.18);
+}
+
+/* The way into the tournament's own fixtures tab, under its matches. */
+.ant-menu-item.brfc-fx-more {
+    font-size: 12.5px;
+    font-weight: 600;
+    opacity: 0.75;
+}
+
 /* ── Touch screens ─────────────────────────────────────────────────────── */
 /* Thumb-sized targets for the icon buttons, and full-strength colours since there is no hover. */
 @media (hover: none) and (pointer: coarse) {
