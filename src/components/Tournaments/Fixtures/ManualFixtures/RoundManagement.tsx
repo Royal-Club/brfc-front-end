@@ -58,6 +58,9 @@ interface RoundManagementProps {
   existingRounds: TournamentRoundResponse[];
 }
 
+/** The field is booked for 1.5 hours, so a round ends this long after it starts unless set otherwise. */
+const FIELD_BOOKING_MINUTES = 90;
+
 const ROUND_TYPE_OPTIONS = [
   { value: RoundType.GROUP_BASED, label: "Group Based", description: "Rounds with multiple groups (e.g., Group Stage)" },
   { value: RoundType.DIRECT_KNOCKOUT, label: "Direct Knockout", description: "Teams directly in round (e.g., Semi Finals)" },
@@ -115,16 +118,26 @@ export default function RoundManagement({
         endTime: endDateTime,
       });
     } else if (isModalVisible && !isEditing) {
-      // Set default values for new round (roundNumber and sequenceOrder will be auto-calculated)
-      // Set startDate to tournament date if available
-      const tournamentDateTime = tournamentDate ? dayjs.utc(tournamentDate).local() : null;
+      // A new round starts when the tournament kicks off and ends when the field booking does.
+      // (roundNumber and sequenceOrder are worked out on save.) Only fields nobody has touched are
+      // filled, so the tournament date arriving late or a parent re-render never overwrites input.
+      const untouched = (name: string) => !form.isFieldTouched(name);
+      const start = tournamentDate ? dayjs.utc(tournamentDate).local().second(0).millisecond(0) : null;
+      const defaults: Record<string, unknown> = {};
 
-      form.setFieldsValue({
-        roundName: createContext?.suggestedRoundName || undefined,
-        roundType: createContext?.suggestedRoundType || RoundType.GROUP_BASED,
-        startDate: tournamentDateTime,
-        startTime: tournamentDateTime,
-      });
+      if (untouched("roundName")) defaults.roundName = createContext?.suggestedRoundName || undefined;
+      if (untouched("roundType")) defaults.roundType = createContext?.suggestedRoundType || RoundType.GROUP_BASED;
+      if (start && untouched("startDate") && untouched("startTime")) {
+        defaults.startDate = start;
+        defaults.startTime = start;
+      }
+      if (start && untouched("endDate") && untouched("endTime")) {
+        const end = start.add(FIELD_BOOKING_MINUTES, "minute");
+        defaults.endDate = end;
+        defaults.endTime = end;
+      }
+
+      form.setFieldsValue(defaults);
     }
 
     // Reset form when modal closes
@@ -135,11 +148,30 @@ export default function RoundManagement({
     isModalVisible,
     existingRound,
     form,
-    existingRounds,
     isEditing,
     tournamentDate,
     createContext,
   ]);
+
+  // While creating, the end follows the start by the booking length until it is set by hand.
+  const handleValuesChange = (changed: Record<string, unknown>) => {
+    if (isEditing || !("startDate" in changed || "startTime" in changed)) return;
+    if (form.isFieldTouched("endDate") || form.isFieldTouched("endTime")) return;
+
+    const { startDate, startTime } = form.getFieldsValue(["startDate", "startTime"]) as {
+      startDate?: Dayjs | null;
+      startTime?: Dayjs | null;
+    };
+    if (!startDate || !startTime) return;
+
+    const end = startDate
+      .hour(startTime.hour())
+      .minute(startTime.minute())
+      .second(0)
+      .millisecond(0)
+      .add(FIELD_BOOKING_MINUTES, "minute");
+    form.setFieldsValue({ endDate: end, endTime: end });
+  };
 
   const handleSubmit = async () => {
     try {
@@ -283,7 +315,7 @@ export default function RoundManagement({
         </Button>,
       ]}
     >
-      <Form form={form} layout="vertical" style={{ marginTop: 16 }}>
+      <Form form={form} layout="vertical" style={{ marginTop: 16 }} onValuesChange={handleValuesChange}>
         <Alert
           message="Round Configuration"
           description="Rounds organize your tournament into stages. Each round can contain groups (Group Stage) or teams directly (Knockout rounds). Round number and sequence will be set automatically."
@@ -444,6 +476,7 @@ export default function RoundManagement({
                   End Time
                 </Space>
               }
+              tooltip="Defaults to 1.5 hours after the start, the length of the field booking."
             >
               <TimePicker
                 format="h:mm A"
