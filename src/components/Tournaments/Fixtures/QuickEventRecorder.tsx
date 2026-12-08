@@ -19,7 +19,7 @@ import {
 } from "@ant-design/icons";
 import { IFixture } from "../../../state/features/fixtures/fixtureTypes";
 import { useRecordMatchEventMutation } from "../../../state/features/fixtures/fixturesSlice";
-import moment from "moment";
+import { calculateElapsedMinutes } from "../../../utils/matchTimeUtils";
 
 const { Text } = Typography;
 const { useToken } = theme;
@@ -30,10 +30,13 @@ interface QuickEventRecorderProps {
   homeTeamPlayers?: Array<{ id: number; name: string }>;
   awayTeamPlayers?: Array<{ id: number; name: string }>;
   onSuccess?: () => void;
+  /** SUPERADMIN: may still add events once the match is completed, as the server allows. */
+  canEditCompleted?: boolean;
 }
 
 const EVENT_TYPES = [
   { value: "GOAL", label: "Goal", icon: "⚽", color: "#52c41a" },
+  { value: "OWN_GOAL", label: "Own Goal", icon: "🥅", color: "#13c2c2" },
   { value: "YELLOW_CARD", label: "Yellow Card", icon: "🟨", color: "#faad14" },
   { value: "RED_CARD", label: "Red Card", icon: "🟥", color: "#f5222d" },
   { value: "SUBSTITUTION", label: "Substitution", icon: "🔄", color: "#722ed1" },
@@ -46,6 +49,7 @@ export default function QuickEventRecorder({
   homeTeamPlayers = [],
   awayTeamPlayers = [],
   onSuccess,
+  canEditCompleted = false,
 }: QuickEventRecorderProps) {
   const { token } = useToken();
   const [recordEvent, { isLoading }] = useRecordMatchEventMutation();
@@ -56,24 +60,10 @@ export default function QuickEventRecorder({
   const [manualEventMinute, setManualEventMinute] = useState<number | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
 
-  // Calculate current elapsed time (capped at 120 minutes)
+  // The current match minute, read the way the server reads the clock (paused time excluded).
   const calculateElapsedTime = (): number => {
     if (!fixture) return 0;
-
-    let elapsedSeconds = 0;
-    
-    if (fixture.matchStatus === "ONGOING" && fixture.startedAt) {
-      const startTime = moment.utc(fixture.startedAt).local().valueOf();
-      const now = Date.now();
-      const timeSinceStart = Math.floor((now - startTime) / 1000);
-      elapsedSeconds = (fixture.elapsedTimeSeconds || 0) + timeSinceStart;
-    } else if (fixture.matchStatus === "PAUSED" || fixture.matchStatus === "COMPLETED") {
-      elapsedSeconds = fixture.elapsedTimeSeconds || 0;
-    }
-
-    // Cap at 120 minutes (7200 seconds)
-    const cappedSeconds = Math.min(elapsedSeconds, 7200);
-    return Math.floor(cappedSeconds / 60);
+    return Math.min(calculateElapsedMinutes(fixture), 150);
   };
 
   const handleEventTypeClick = (eventType: string) => {
@@ -156,7 +146,19 @@ export default function QuickEventRecorder({
     );
   }
 
-  const isScheduled = fixture.matchStatus === "SCHEDULED";
+  // The same rule the server applies: events belong to a match being played; a completed
+  // match's events are SUPERADMIN's to change.
+  const recordingClosedReason =
+    fixture.matchStatus === "SCHEDULED"
+      ? "Start the match to record its events."
+      : fixture.matchStatus === "CANCELLED"
+      ? "This match was cancelled, so it has no events."
+      : fixture.matchStatus === "COMPLETED" && !canEditCompleted
+      ? "The match is completed. Only a superadmin can add events to a completed match."
+      : null;
+  const isScheduled = recordingClosedReason !== null;
+  const correctingCompletedMatch = fixture.matchStatus === "COMPLETED" && canEditCompleted;
+  const isOwnGoal = selectedEventType === "OWN_GOAL";
 
   return (
     <>
@@ -190,7 +192,23 @@ export default function QuickEventRecorder({
             }}
           >
             <Text style={{ fontSize: 13, color: token.colorWarningText }}>
-              Event recording is disabled. Events can only be recorded during or after the match.
+              {recordingClosedReason}
+            </Text>
+          </div>
+        )}
+
+        {correctingCompletedMatch && (
+          <div
+            style={{
+              padding: "12px 16px",
+              marginBottom: 16,
+              background: token.colorInfoBg,
+              border: `1px solid ${token.colorInfoBorder}`,
+              borderRadius: 8,
+            }}
+          >
+            <Text style={{ fontSize: 13 }}>
+              This match is completed. An event added here corrects its result, statistics and standings.
             </Text>
           </div>
         )}
@@ -289,7 +307,7 @@ export default function QuickEventRecorder({
           {/* Team Selection */}
           <div>
             <Text strong style={{ display: "block", marginBottom: 8 }}>
-              Select Team *
+              {isOwnGoal ? "Team of the Player Who Scored It *" : "Select Team *"}
             </Text>
             <Row gutter={12}>
               <Col span={12}>
@@ -343,7 +361,11 @@ export default function QuickEventRecorder({
           <div>
             <Text strong style={{ display: "block", marginBottom: 8 }}>
               <UserOutlined style={{ marginRight: 6 }} />
-              {selectedEventType === "GOAL" ? "Select Goal Scorer *" : "Select Player *"}
+              {selectedEventType === "GOAL"
+                ? "Select Goal Scorer *"
+                : isOwnGoal
+                ? "Select the Player Who Scored It *"
+                : "Select Player *"}
             </Text>
             <Select
               size="large"
@@ -373,6 +395,12 @@ export default function QuickEventRecorder({
                 </Select.Option>
               ))}
             </Select>
+            {isOwnGoal && selectedTeamId && (
+              <Text type="secondary" style={{ fontSize: 12, display: "block", marginTop: 4 }}>
+                The goal counts for{" "}
+                {selectedTeamId === fixture.homeTeamId ? fixture.awayTeamName : fixture.homeTeamName}.
+              </Text>
+            )}
           </div>
 
           {/* Assist Player Selection (only for GOAL events) */}

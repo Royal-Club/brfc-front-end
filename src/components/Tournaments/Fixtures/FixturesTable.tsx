@@ -23,6 +23,7 @@ import { DragDropContext, Droppable, Draggable, DropResult } from "react-beautif
 import { useSelector } from "react-redux";
 import { selectLoginInfo } from "../../../state/slices/loginInfoSlice";
 import { canManageFixtures } from "../../../utils/roleUtils";
+import { formatPenalties } from "../../../utils/matchResult";
 
 interface FixturesTableProps {
   fixtures: IFixture[];
@@ -209,6 +210,11 @@ export default function FixturesTable({
       render: (_, record) => (
         <span style={{ fontWeight: "bold" }}>
           {record.homeTeamScore} - {record.awayTeamScore}
+          {formatPenalties(record) && (
+            <div style={{ fontSize: 11, fontWeight: 400, whiteSpace: "nowrap" }}>
+              {formatPenalties(record)}
+            </div>
+          )}
         </span>
       ),
       align: "center",
@@ -244,12 +250,7 @@ export default function FixturesTable({
       render: (status: string, record: IFixture) => {
         const color = getStatusColor(status);
         const isOngoing = isMatchOngoing(status);
-        const matchTime = formatMatchTime(
-          record.matchStatus,
-          record.startedAt,
-          record.elapsedTimeSeconds,
-          record.completedAt
-        );
+        const matchTime = formatMatchTime(record);
         
         return (
           <Space direction="vertical" size={2}>

@@ -14,7 +14,7 @@ import { useSelector } from "react-redux";
 import { useGetMatchQuery } from "../../../state/features/fixtures/fixturesSlice";
 import { useGetTournamentSummaryQuery } from "../../../state/features/tournaments/tournamentsSlice";
 import { selectLoginInfo } from "../../../state/slices/loginInfoSlice";
-import { canConductMatches } from "../../../utils/roleUtils";
+import { canConductMatches, isSuperAdmin } from "../../../utils/roleUtils";
 import MatchEventTimeline from "./MatchEventTimeline";
 import QuickEventRecorder from "./QuickEventRecorder";
 import ElectricTeamBanner from "./ElectricTeamBanner";
@@ -27,6 +27,7 @@ export default function MatchDetailsPage() {
   const [refetchKey, setRefetchKey] = useState(0);
   const loginInfo = useSelector(selectLoginInfo);
   const canConduct = canConductMatches(loginInfo.roles);
+  const superAdmin = isSuperAdmin(loginInfo.roles || []);
   const { token } = useToken();
 
   const { data: matchResponse, isLoading, refetch } = useGetMatchQuery(
@@ -73,6 +74,7 @@ export default function MatchDetailsPage() {
         match={match}
         colorBgContainer={token.colorBgContainer}
         isAdmin={canConduct}
+        isSuperAdmin={superAdmin}
         onRefresh={handleRefresh}
       />
 
@@ -96,6 +98,7 @@ export default function MatchDetailsPage() {
                   elapsedTimeSeconds={match.elapsedTimeSeconds}
                   startedAt={match.startedAt}
                   completedAt={match.completedAt}
+                  matchStatus={match.matchStatus}
                 />
               ),
             },
@@ -126,6 +129,7 @@ export default function MatchDetailsPage() {
                         homeTeamPlayers={teamPlayersMap[match.homeTeamId] || []}
                         awayTeamPlayers={teamPlayersMap[match.awayTeamId] || []}
                         onSuccess={handleRefresh}
+                        canEditCompleted={superAdmin}
                       />
                     ),
                   },

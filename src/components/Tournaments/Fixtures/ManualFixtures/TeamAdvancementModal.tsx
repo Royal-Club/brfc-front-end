@@ -23,6 +23,7 @@ import {
 } from "@ant-design/icons";
 import { TournamentRoundResponse, RoundGroupResponse, GroupStandingResponse } from "../../../../state/features/manualFixtures/manualFixtureTypes";
 import { IFixture } from "../../../../state/features/fixtures/fixtureTypes";
+import { getMatchOutcome } from "../../../../utils/matchResult";
 
 const { Title, Text } = Typography;
 
@@ -150,6 +151,8 @@ export default function TeamAdvancementModal({
         const awayTeamId = match.awayTeamId;
         const homeScore = match.homeTeamScore || 0;
         const awayScore = match.awayTeamScore || 0;
+        // A level knockout match settled on penalties goes to the shootout winner.
+        const outcome = getMatchOutcome(match);
 
         // Initialize teams from matches if not already in stats
         if (!teamStats[homeTeamId]) {
@@ -193,11 +196,11 @@ export default function TeamAdvancementModal({
         teamStats[awayTeamId].goalsAgainst += homeScore;
         teamStats[awayTeamId].goalDifference = teamStats[awayTeamId].goalsFor - teamStats[awayTeamId].goalsAgainst;
 
-        if (homeScore > awayScore) {
+        if (outcome === "HOME") {
           teamStats[homeTeamId].wins++;
           teamStats[homeTeamId].points += 3;
           teamStats[awayTeamId].losses++;
-        } else if (awayScore > homeScore) {
+        } else if (outcome === "AWAY") {
           teamStats[awayTeamId].wins++;
           teamStats[awayTeamId].points += 3;
           teamStats[homeTeamId].losses++;

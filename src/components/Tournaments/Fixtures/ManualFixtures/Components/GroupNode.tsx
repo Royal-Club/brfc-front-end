@@ -242,12 +242,7 @@ function GroupNode({ data, selected }: GroupNodeProps) {
                       // Use currentTime to force re-render when time updates
                       // The formatMatchTime uses Date.now() internally, but referencing currentTime ensures re-render
                       const _ = currentTime; // Reference currentTime to trigger re-render
-                      const matchTime = formatMatchTime(
-                        match.matchStatus,
-                        match.startedAt,
-                        match.elapsedTimeSeconds,
-                        match.completedAt
-                      );
+                      const matchTime = formatMatchTime(match);
                       return (
                         <div
                           key={match.id}

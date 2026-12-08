@@ -13,6 +13,8 @@ export function getStatusColor(status: string): string {
       return "purple";
     case MatchStatus.COMPLETED:
       return "green";
+    case MatchStatus.CANCELLED:
+      return "default";
     default:
       return "default";
   }
@@ -30,6 +32,7 @@ export function canTransitionStatus(
     [MatchStatus.ONGOING]: [MatchStatus.PAUSED, MatchStatus.COMPLETED],
     [MatchStatus.PAUSED]: [MatchStatus.ONGOING, MatchStatus.COMPLETED],
     [MatchStatus.COMPLETED]: [],
+    [MatchStatus.CANCELLED]: [],
   };
 
   return validTransitions[currentStatus]?.includes(targetStatus) ?? false;
@@ -69,6 +72,8 @@ export function getStatusText(status: string): string {
       return "Paused";
     case MatchStatus.COMPLETED:
       return "Completed";
+    case MatchStatus.CANCELLED:
+      return "Cancelled";
     default:
       return status;
   }

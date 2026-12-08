@@ -35,6 +35,9 @@ const matchStatusTag = (status: string) => {
       return <Tag className={styles.statusTag} color="purple">PAUSED</Tag>;
     case "COMPLETED":
       return <Tag className={styles.statusTag} color="default">FT</Tag>;
+    case "CANCELLED":
+      // Never played: the tournament ended before kick-off.
+      return <Tag className={styles.statusTag} color="default">CANCELLED</Tag>;
     default:
       return <Tag className={styles.statusTag} color="blue">UPCOMING</Tag>;
   }
@@ -98,7 +101,11 @@ function MatchCard({ fixture, tournamentSummary, isMobile, roundNameMap }: { fix
         <Space size={8} wrap>
           {matchStatusTag(fixture.matchStatus)}
           <Text className={styles.cardTopMeta}>
-            {isAnnounced ? "MATCH SCHEDULED" : "TO BE ANNOUNCED"}
+            {fixture.matchStatus === "CANCELLED"
+              ? "NOT PLAYED"
+              : isAnnounced
+              ? "MATCH SCHEDULED"
+              : "TO BE ANNOUNCED"}
           </Text>
         </Space>
       </div>

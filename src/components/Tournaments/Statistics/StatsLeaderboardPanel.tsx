@@ -21,6 +21,7 @@ import { useNavigate } from "react-router-dom";
 import { selectLoginInfo } from "../../../state/slices/loginInfoSlice";
 import type { IPlayerStatisticsData } from "../../../state/features/statistics/statisticsTypes";
 import { toAbsolutePlayerPhotoUrl } from "../../../utils/playerPhotoUtils";
+import { formatPenalties } from "../../../utils/matchResult";
 import BestXiPitch from "./BestXiPitch";
 
 const { Text, Title } = Typography;
@@ -120,6 +121,8 @@ interface CompletedMatch {
   awayTeamName: string;
   homeTeamScore: number;
   awayTeamScore: number;
+  /** e.g. "4–3 pens"; empty when there was no shootout. */
+  penalties: string;
 }
 
 function LeaderboardSection({
@@ -310,6 +313,7 @@ function LeaderboardSection({
                           {match.homeTeamName}{" "}
                           <Tag color="blue">
                             {match.homeTeamScore} – {match.awayTeamScore}
+                            {match.penalties && ` (${match.penalties})`}
                           </Tag>{" "}
                           {match.awayTeamName}
                         </Text>
@@ -361,6 +365,7 @@ export default function StatsLeaderboardPanel({
         awayTeamName: f.awayTeamName || `Team ${f.awayTeamId}`,
         homeTeamScore: f.homeTeamScore ?? 0,
         awayTeamScore: f.awayTeamScore ?? 0,
+        penalties: formatPenalties(f),
       }));
   }, [fixturesQuery.data]);
 

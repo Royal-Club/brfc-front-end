@@ -11,6 +11,7 @@ import {
   IResumeMatchResponse,
   ICompleteMatchRequest,
   ICompleteMatchResponse,
+  IUpdatePenaltyShootoutRequest,
   IUpdateMatchResponse,
   IUpdateScoreResponse,
   IUpdateFixtureResponse,
@@ -124,7 +125,11 @@ export const fixturesApi = apiWithTags.injectEndpoints({
         url: `matches/${matchId}`,
         method: "GET",
       }),
-      providesTags: ["matches"],
+      // The id tag is what start, pause, complete and every event mutation invalidate.
+      providesTags: (result, error, { matchId }) => [
+        "matches",
+        { type: "matches", id: matchId },
+      ],
     }),
 
     /**
@@ -174,14 +179,38 @@ export const fixturesApi = apiWithTags.injectEndpoints({
     }),
 
     /**
-     * Complete a match (ONGOING -> COMPLETED)
+     * Complete a match (ONGOING or PAUSED -> COMPLETED). The score is the recorded goals; a
+     * knockout match that ended level may carry its penalty shootout.
      */
     completeMatch: builder.mutation<ICompleteMatchResponse, ICompleteMatchRequest>({
-      query: ({ matchId, matchDurationMinutes }) => ({
+      query: ({ matchId, homePenaltyScore, awayPenaltyScore }) => ({
         url: `/matches/${matchId}/complete`,
         method: "POST",
         body: {
-          matchDurationMinutes,
+          homePenaltyScore,
+          awayPenaltyScore,
+        },
+      }),
+      invalidatesTags: (result, error, { matchId }) => [
+        "fixtures",
+        { type: "matches", id: matchId },
+        "statistics",
+      ],
+    }),
+
+    /**
+     * Enter, correct or remove the penalty shootout of a completed knockout match (SUPERADMIN).
+     */
+    updatePenaltyShootout: builder.mutation<
+      ICompleteMatchResponse,
+      IUpdatePenaltyShootoutRequest
+    >({
+      query: ({ matchId, homePenaltyScore, awayPenaltyScore }) => ({
+        url: `/matches/${matchId}/penalty-shootout`,
+        method: "PUT",
+        body: {
+          homePenaltyScore,
+          awayPenaltyScore,
         },
       }),
       invalidatesTags: (result, error, { matchId }) => [
@@ -191,16 +220,16 @@ export const fixturesApi = apiWithTags.injectEndpoints({
     }),
 
     /**
-     * Update match score
+     * Set one team's score. It must equal that team's recorded goals.
      */
     updateScore: builder.mutation<
       IUpdateScoreResponse,
-      { matchId: number; homeTeamScore: number; awayTeamScore: number }
+      { matchId: number; teamId: number; newScore: number }
     >({
-      query: ({ matchId, ...body }) => ({
+      query: ({ matchId, teamId, newScore }) => ({
         url: `/matches/${matchId}/score`,
         method: "PUT",
-        body,
+        params: { teamId, newScore },
       }),
       invalidatesTags: (result, error, { matchId }) => [
         "fixtures",
@@ -249,10 +278,10 @@ export const fixturesApi = apiWithTags.injectEndpoints({
       IUpdateElapsedTimeResponse,
       { matchId: number; elapsedTimeSeconds: number }
     >({
-      query: ({ matchId, ...body }) => ({
+      query: ({ matchId, elapsedTimeSeconds }) => ({
         url: `/matches/${matchId}/elapsed-time`,
         method: "PUT",
-        body,
+        params: { elapsedSeconds: elapsedTimeSeconds },
       }),
       invalidatesTags: (result, error, { matchId }) => [
         { type: "matches", id: matchId },
@@ -368,6 +397,7 @@ export const {
   usePauseMatchMutation,
   useResumeMatchMutation,
   useCompleteMatchMutation,
+  useUpdatePenaltyShootoutMutation,
   useUpdateScoreMutation,
   useRecordMatchEventMutation,
   useGetMatchEventsQuery,

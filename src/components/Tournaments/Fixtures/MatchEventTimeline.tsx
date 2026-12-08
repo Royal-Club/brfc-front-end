@@ -5,6 +5,8 @@ import { useSelector } from "react-redux";
 import { IMatchEvent } from "../../../state/features/fixtures/fixtureTypes";
 import { useGetMatchEventsQuery, useDeleteMatchEventMutation, useUpdateMatchEventMutation } from "../../../state/features/fixtures/fixturesSlice";
 import { selectLoginInfo } from "../../../state/slices/loginInfoSlice";
+import { canConductMatches, isSuperAdmin } from "../../../utils/roleUtils";
+import { goalCreditedTeamId } from "../../../utils/matchResult";
 
 // Import event images
 import goalIcon from "../../../assets/matchDetails/goal.png";
@@ -25,6 +27,8 @@ interface MatchEventTimelineProps {
   elapsedTimeSeconds?: number;
   startedAt?: string | null;
   completedAt?: string | null;
+  /** Decides who may edit or delete events, as on the server. */
+  matchStatus?: string;
 }
 
 export default function MatchEventTimeline({
@@ -35,6 +39,7 @@ export default function MatchEventTimeline({
   elapsedTimeSeconds,
   startedAt,
   completedAt,
+  matchStatus,
 }: MatchEventTimelineProps) {
   const { token } = useToken();
   const [form] = Form.useForm();
@@ -44,7 +49,15 @@ export default function MatchEventTimeline({
   const [editingEvent, setEditingEvent] = useState<IMatchEvent | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const loginInfo = useSelector(selectLoginInfo);
-  const isAdmin = loginInfo.roles?.includes("ADMIN") || loginInfo.roles?.includes("SUPERADMIN");
+  const roles = loginInfo.roles || [];
+  // The server's rule: whoever runs the match changes its events while it is played; once it is
+  // completed, only SUPERADMIN. A cancelled match has none.
+  const canChangeEvents =
+    matchStatus === "COMPLETED"
+      ? isSuperAdmin(roles)
+      : matchStatus === "CANCELLED"
+      ? false
+      : canConductMatches(roles);
 
   const events = eventsData?.content || [];
 
@@ -55,8 +68,14 @@ export default function MatchEventTimeline({
       return "0:00";
     }
     
-    // For MATCH_COMPLETED, calculate duration from completedAt - startedAt (like in match details)
+    // For MATCH_COMPLETED, the final clock time: the time played, pauses excluded. Matches completed
+    // before the clock kept it fall back to kick-off to final whistle.
     if (event.eventType === "MATCH_COMPLETED") {
+      if (elapsedTimeSeconds) {
+        const minutes = Math.floor(elapsedTimeSeconds / 60);
+        const seconds = elapsedTimeSeconds % 60;
+        return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+      }
       if (startedAt && completedAt) {
         try {
           const startTime = new Date(startedAt).getTime();
@@ -216,6 +235,7 @@ export default function MatchEventTimeline({
   const getEventIcon = (eventType: string): string => {
     switch (eventType) {
       case "GOAL":
+      case "OWN_GOAL":
         return goalIcon;
       case "ASSIST":
         return assistIcon;
@@ -241,6 +261,8 @@ export default function MatchEventTimeline({
     switch (eventType) {
       case "GOAL":
         return "#52c41a";
+      case "OWN_GOAL":
+        return "#13c2c2";
       case "ASSIST":
         return "#1890ff";
       case "YELLOW_CARD":
@@ -325,7 +347,12 @@ export default function MatchEventTimeline({
           {events.map((event: IMatchEvent, index: number) => {
           // System events (MATCH_STARTED, MATCH_COMPLETED) are centered
           const isSystemEvent = event.eventType === "MATCH_STARTED" || event.eventType === "MATCH_COMPLETED";
-          const isHomeTeam = event.teamId != null && event.teamId === homeTeamId;
+          // An own goal sits with the side it counts for; every other event with the player's team.
+          const sideTeamId =
+            event.eventType === "OWN_GOAL"
+              ? goalCreditedTeamId(event, homeTeamId, awayTeamId)
+              : event.teamId;
+          const isHomeTeam = sideTeamId != null && sideTeamId === homeTeamId;
           const eventColor = getEventColor(event.eventType);
 
           // Render system events centered
@@ -403,7 +430,7 @@ export default function MatchEventTimeline({
                   }}
                   bodyStyle={{ padding: "16px 20px" }}
                 >
-                  {isAdmin && (
+                  {canChangeEvents && (
                     <Space size={4} style={{ position: "absolute", top: 4, right: 4, zIndex: 100 }}>
                       <Tooltip title="Edit Event">
                         <Button
@@ -536,7 +563,7 @@ export default function MatchEventTimeline({
                         e.currentTarget.style.boxShadow = `0 4px 12px ${eventColor}20`;
                       }}
                     >
-                      {isAdmin && (
+                      {canChangeEvents && (
                         <Space size={4} style={{ position: "absolute", top: 4, left: 4, zIndex: 100 }}>
                           <Tooltip title="Edit Event">
                             <Button
@@ -790,7 +817,7 @@ export default function MatchEventTimeline({
                         e.currentTarget.style.boxShadow = `0 4px 12px ${eventColor}20`;
                       }}
                     >
-                      {isAdmin && (
+                      {canChangeEvents && (
                         <Space size={4} style={{ position: "absolute", top: 4, right: 4, zIndex: 100 }}>
                           <Tooltip title="Edit Event">
                             <Button

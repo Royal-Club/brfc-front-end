@@ -6,10 +6,14 @@ export enum MatchStatus {
   ONGOING = "ONGOING",
   PAUSED = "PAUSED",
   COMPLETED = "COMPLETED",
+  /** Never played: the tournament ended before kick-off. Counts toward nothing. */
+  CANCELLED = "CANCELLED",
 }
 
 export enum MatchEventType {
   GOAL = "GOAL",
+  /** Recorded against the player who scored it and his own team; the goal counts for the opponent. */
+  OWN_GOAL = "OWN_GOAL",
   ASSIST = "ASSIST",
   RED_CARD = "RED_CARD",
   YELLOW_CARD = "YELLOW_CARD",
@@ -41,6 +45,9 @@ export interface IFixture {
   matchStatus: MatchStatus | string;
   homeTeamScore: number;
   awayTeamScore: number;
+  /** Set only when a level knockout match was settled on penalties. */
+  homePenaltyScore?: number | null;
+  awayPenaltyScore?: number | null;
   homeYellowCards?: number;
   homeRedCards?: number;
   awayYellowCards?: number;
@@ -52,6 +59,8 @@ export interface IFixture {
   matchDurationMinutes?: number;
   elapsedTimeSeconds?: number;
   startedAt: string | null;
+  /** When the clock last started running (kick-off or resume); null while it stands still. */
+  resumedAt?: string | null;
   completedAt: string | null;
   createdDate?: string;
   updatedDate?: string;
@@ -191,7 +200,16 @@ export interface IResumeMatchResponse extends BasicResType {
 
 export interface ICompleteMatchRequest {
   matchId: number;
-  matchDurationMinutes?: number;
+  /** Only for a knockout match that ended level; leave both out otherwise. */
+  homePenaltyScore?: number;
+  awayPenaltyScore?: number;
+}
+
+export interface IUpdatePenaltyShootoutRequest {
+  matchId: number;
+  /** Both null removes the shootout. */
+  homePenaltyScore: number | null;
+  awayPenaltyScore: number | null;
 }
 
 export interface ICompleteMatchResponse extends BasicResType {

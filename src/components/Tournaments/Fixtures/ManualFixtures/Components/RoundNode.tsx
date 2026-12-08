@@ -4,6 +4,7 @@ import { Card, Tag, Space, Typography, Button, theme, Table } from "antd";
 import { TrophyOutlined, CheckCircleOutlined, ClockCircleOutlined, PlusOutlined, ThunderboltOutlined, PlayCircleOutlined, BarChartOutlined } from "@ant-design/icons";
 import { RoundStatus, RoundType } from "../../../../../state/features/manualFixtures/manualFixtureTypes";
 import { IFixture } from "../../../../../state/features/fixtures/fixtureTypes";
+import { getMatchOutcome } from "../../../../../utils/matchResult";
 import { formatMatchTime, isMatchOngoing, calculateElapsedTime } from "../../../../../utils/matchTimeUtils";
 import { useNavigate } from "react-router-dom";
 
@@ -125,6 +126,8 @@ function RoundNode({ data, selected }: RoundNodeProps) {
       const awayTeamId = match.awayTeamId;
       const homeScore = match.homeTeamScore || 0;
       const awayScore = match.awayTeamScore || 0;
+      // A level knockout match settled on penalties goes to the shootout winner.
+      const outcome = getMatchOutcome(match);
 
       // Initialize teams from matches if not already in stats
       if (!teamStats[homeTeamId]) {
@@ -163,10 +166,10 @@ function RoundNode({ data, selected }: RoundNodeProps) {
       teamStats[homeTeamId].goalsAgainst += awayScore;
       teamStats[homeTeamId].goalDifference = teamStats[homeTeamId].goalsFor - teamStats[homeTeamId].goalsAgainst;
 
-      if (homeScore > awayScore) {
+      if (outcome === "HOME") {
         teamStats[homeTeamId].wins++;
         teamStats[homeTeamId].points += 3;
-      } else if (homeScore === awayScore) {
+      } else if (outcome === "DRAW") {
         teamStats[homeTeamId].draws++;
         teamStats[homeTeamId].points += 1;
       } else {
@@ -179,10 +182,10 @@ function RoundNode({ data, selected }: RoundNodeProps) {
       teamStats[awayTeamId].goalsAgainst += homeScore;
       teamStats[awayTeamId].goalDifference = teamStats[awayTeamId].goalsFor - teamStats[awayTeamId].goalsAgainst;
 
-      if (awayScore > homeScore) {
+      if (outcome === "AWAY") {
         teamStats[awayTeamId].wins++;
         teamStats[awayTeamId].points += 3;
-      } else if (awayScore === homeScore) {
+      } else if (outcome === "DRAW") {
         teamStats[awayTeamId].draws++;
         teamStats[awayTeamId].points += 1;
       } else {
@@ -295,12 +298,7 @@ function RoundNode({ data, selected }: RoundNodeProps) {
                     // Use currentTime to force re-render when time updates
                     // The formatMatchTime uses Date.now() internally, but referencing currentTime ensures re-render
                     const _ = currentTime; // Reference currentTime to trigger re-render
-                    const matchTime = formatMatchTime(
-                      match.matchStatus,
-                      match.startedAt,
-                      match.elapsedTimeSeconds,
-                      match.completedAt
-                    );
+                    const matchTime = formatMatchTime(match);
                     return (
                       <div
                         key={match.id}

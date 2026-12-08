@@ -13,36 +13,49 @@ import {
 } from "antd";
 import {
   PlayCircleOutlined,
+  PauseCircleOutlined,
   CheckCircleOutlined,
+  EditOutlined,
   SettingOutlined,
 } from "@ant-design/icons";
 import {
   useStartMatchMutation,
+  usePauseMatchMutation,
+  useResumeMatchMutation,
   useCompleteMatchMutation,
-  useRecordMatchEventMutation,
+  useUpdatePenaltyShootoutMutation,
 } from "../../../state/features/fixtures/fixturesSlice";
 import { IFixture } from "../../../state/features/fixtures/fixtureTypes";
+import { getStatusColor } from "../../../utils/matchStatusUtils";
+import { canHavePenaltyShootout } from "../../../utils/matchResult";
 import StartMatchModal from "./StartMatchModal";
-import CompleteMatchModal from "./CompleteMatchModal";
+import CompleteMatchModal, { PenaltyShootoutScores } from "./CompleteMatchModal";
 
 interface MatchLivePanelProps {
   fixture: IFixture;
   onSuccess?: () => void;
   compact?: boolean;
+  /** May enter or correct a completed match's penalty shootout. */
+  isSuperAdmin?: boolean;
 }
 
 export default function MatchLivePanel({
   fixture,
   onSuccess,
   compact = false,
+  isSuperAdmin = false,
 }: MatchLivePanelProps) {
   const [startMatch, { isLoading: startLoading }] = useStartMatchMutation();
+  const [pauseMatch] = usePauseMatchMutation();
+  const [resumeMatch] = useResumeMatchMutation();
   const [completeMatch, { isLoading: completeLoading }] =
     useCompleteMatchMutation();
-  const [recordEvent] = useRecordMatchEventMutation();
+  const [updatePenaltyShootout, { isLoading: penaltiesLoading }] =
+    useUpdatePenaltyShootoutMutation();
   const [menuVisible, setMenuVisible] = useState(false);
   const [startModalVisible, setStartModalVisible] = useState(false);
   const [completeModalVisible, setCompleteModalVisible] = useState(false);
+  const [penaltiesModalVisible, setPenaltiesModalVisible] = useState(false);
   const { token } = theme.useToken();
 
   const handleStartMatch = () => {
@@ -57,27 +70,7 @@ export default function MatchLivePanel({
         venueId,
         matchDurationMinutes,
       }).unwrap();
-      
-      // TODO: Uncomment when backend MatchEventType enum includes MATCH_STARTED
-      // Backend enum needs to be updated to include: MATCH_STARTED, MATCH_COMPLETED
-      // Current backend enum: [GOAL, INJURY, ASSIST, YELLOW_CARD, SUBSTITUTION, RED_CARD]
-      // Required: Add MATCH_STARTED and MATCH_COMPLETED to the enum
-      // 
-      // Record MATCH_STARTED event automatically
-      // try {
-      //   await recordEvent({
-      //     matchId: fixture.id,
-      //     eventType: "MATCH_STARTED",
-      //     playerId: 0, // System event, no player
-      //     teamId: fixture.homeTeamId, // Use home team as placeholder
-      //     eventTime: 0, // Match just started
-      //     description: `Match started at ${new Date().toLocaleTimeString()}`,
-      //   }).unwrap();
-      // } catch (eventError) {
-      //   // Don't fail the start match if event recording fails
-      //   console.warn("Failed to record match started event:", eventError);
-      // }
-      
+
       message.success("Match started successfully");
       setStartModalVisible(false);
       onSuccess?.();
@@ -91,40 +84,31 @@ export default function MatchLivePanel({
     setCompleteModalVisible(true);
   };
 
-  const handleCompleteConfirm = async (matchDurationMinutes?: number) => {
+  const handlePauseResume = async () => {
+    setMenuVisible(false);
+    const pausing = fixture.matchStatus === "ONGOING";
     try {
-      // Calculate duration automatically if not provided
-      // Priority: provided value > elapsed time > fixture duration > 90 default
-      const calculatedDuration = matchDurationMinutes || 
-        (fixture.elapsedTimeSeconds 
-          ? Math.min(Math.ceil(fixture.elapsedTimeSeconds / 60), 120)
-          : Math.min(fixture.matchDurationMinutes || 90, 120));
-      
-      await completeMatch({ 
+      if (pausing) {
+        await pauseMatch({ matchId: fixture.id }).unwrap();
+      } else {
+        await resumeMatch({ matchId: fixture.id }).unwrap();
+      }
+      message.success(pausing ? "Match paused" : "Match resumed");
+      onSuccess?.();
+    } catch (error: any) {
+      message.error(error?.data?.message || (pausing ? "Failed to pause match" : "Failed to resume match"));
+    }
+  };
+
+  const handleCompleteConfirm = async (shootout: PenaltyShootoutScores) => {
+    try {
+      // The server stops the clock and takes the score from the recorded goals.
+      await completeMatch({
         matchId: fixture.id,
-        matchDurationMinutes: calculatedDuration,
+        homePenaltyScore: shootout.homePenaltyScore ?? undefined,
+        awayPenaltyScore: shootout.awayPenaltyScore ?? undefined,
       }).unwrap();
-      
-      // TODO: Uncomment when backend MatchEventType enum includes MATCH_COMPLETED
-      // Backend enum needs to be updated to include: MATCH_STARTED, MATCH_COMPLETED
-      // Current backend enum: [GOAL, INJURY, ASSIST, YELLOW_CARD, SUBSTITUTION, RED_CARD]
-      // Required: Add MATCH_STARTED and MATCH_COMPLETED to the enum
-      //
-      // Record MATCH_COMPLETED event automatically
-      // try {
-      //   await recordEvent({
-      //     matchId: fixture.id,
-      //     eventType: "MATCH_COMPLETED",
-      //     playerId: 0, // System event, no player
-      //     teamId: fixture.homeTeamId, // Use home team as placeholder
-      //     eventTime: finalElapsedMinutes,
-      //     description: `Match completed. Final score: ${fixture.homeTeamName} ${fixture.homeTeamScore} - ${fixture.awayTeamScore} ${fixture.awayTeamName}`,
-      //   }).unwrap();
-      // } catch (eventError) {
-      //   // Don't fail the complete match if event recording fails
-      //   console.warn("Failed to record match completed event:", eventError);
-      // }
-      
+
       message.success("Match completed successfully");
       setCompleteModalVisible(false);
       onSuccess?.();
@@ -133,20 +117,27 @@ export default function MatchLivePanel({
     }
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "SCHEDULED":
-        return "blue";
-      case "ONGOING":
-        return "orange";
-      case "PAUSED":
-        return "purple";
-      case "COMPLETED":
-        return "green";
-      default:
-        return "default";
+  const handleEditPenalties = () => {
+    setMenuVisible(false);
+    setPenaltiesModalVisible(true);
+  };
+
+  const handlePenaltiesConfirm = async (shootout: PenaltyShootoutScores) => {
+    try {
+      await updatePenaltyShootout({ matchId: fixture.id, ...shootout }).unwrap();
+      message.success(
+        shootout.homePenaltyScore == null ? "Penalty shootout removed" : "Penalty shootout saved"
+      );
+      setPenaltiesModalVisible(false);
+      onSuccess?.();
+    } catch (error: any) {
+      message.error(error?.data?.message || "Failed to save the penalty shootout");
     }
   };
+
+  const inProgress = fixture.matchStatus === "ONGOING" || fixture.matchStatus === "PAUSED";
+  const canEditPenalties =
+    fixture.matchStatus === "COMPLETED" && isSuperAdmin && canHavePenaltyShootout(fixture);
 
   const matchControlMenu = (
     <Menu>
@@ -159,7 +150,16 @@ export default function MatchLivePanel({
           Start Match
         </Menu.Item>
       )}
-      {fixture.matchStatus === "ONGOING" && (
+      {inProgress && (
+        <Menu.Item
+          key="pause-resume"
+          icon={fixture.matchStatus === "ONGOING" ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
+          onClick={handlePauseResume}
+        >
+          {fixture.matchStatus === "ONGOING" ? "Pause Match" : "Resume Match"}
+        </Menu.Item>
+      )}
+      {inProgress && (
         <Menu.Item
           key="complete"
           icon={<CheckCircleOutlined />}
@@ -169,9 +169,23 @@ export default function MatchLivePanel({
           Complete Match
         </Menu.Item>
       )}
-      {fixture.matchStatus === "COMPLETED" && (
+      {canEditPenalties && (
+        <Menu.Item
+          key="penalties"
+          icon={<EditOutlined />}
+          onClick={handleEditPenalties}
+        >
+          Edit Penalty Shootout
+        </Menu.Item>
+      )}
+      {fixture.matchStatus === "COMPLETED" && !canEditPenalties && (
         <Menu.Item key="info" disabled>
           Match is already completed
+        </Menu.Item>
+      )}
+      {fixture.matchStatus === "CANCELLED" && (
+        <Menu.Item key="cancelled" disabled>
+          Match was cancelled
         </Menu.Item>
       )}
     </Menu>
@@ -241,6 +255,16 @@ export default function MatchLivePanel({
           onConfirm={handleCompleteConfirm}
           isLoading={completeLoading}
         />
+
+        {/* Penalty Shootout Modal (SUPERADMIN, completed knockout match) */}
+        <CompleteMatchModal
+          open={penaltiesModalVisible}
+          fixture={fixture}
+          mode="penalties"
+          onCancel={() => setPenaltiesModalVisible(false)}
+          onConfirm={handlePenaltiesConfirm}
+          isLoading={penaltiesLoading}
+        />
       </>
     );
   }
@@ -305,6 +329,16 @@ export default function MatchLivePanel({
         onCancel={() => setCompleteModalVisible(false)}
         onConfirm={handleCompleteConfirm}
         isLoading={completeLoading}
+      />
+
+      {/* Penalty Shootout Modal (SUPERADMIN, completed knockout match) */}
+      <CompleteMatchModal
+        open={penaltiesModalVisible}
+        fixture={fixture}
+        mode="penalties"
+        onCancel={() => setPenaltiesModalVisible(false)}
+        onConfirm={handlePenaltiesConfirm}
+        isLoading={penaltiesLoading}
       />
     </>
   );

@@ -25,7 +25,13 @@ import type {
   IFixture,
   IMatchEvent,
 } from "../../state/features/fixtures/fixtureTypes";
-import { calculateElapsedTime, formatElapsedTime } from "../../utils/matchTimeUtils";
+import { formatMatchTime } from "../../utils/matchTimeUtils";
+import {
+  formatPenalties,
+  getMatchOutcome,
+  goalsForTeam,
+  OWN_GOAL_LABEL,
+} from "../../utils/matchResult";
 import { getTeamInitials, getTeamLogoUrlFromSummary } from "./teamLogoUtils";
 import styles from "./ViewerFixturesTab.module.css";
 import yellowCardIcon from "../../assets/matchDetails/yolo_card.png";
@@ -76,24 +82,26 @@ const formatGoalMinute = (
   return `${Math.floor(minutes)}'`;
 };
 
+/** The goals that count for a team, own goals by the other side included. */
 const buildGoalEvents = (
   events: IMatchEvent[] = [],
   teamId: number,
-  matchStartedAt?: string | null,
+  fixture: IFixture,
 ): Array<{ key: string; playerName: string; minute: string }> => {
-  const goalEvents = events
-    .filter(
-      (event) =>
-        event.eventType === MatchEventType.GOAL &&
-        event.teamId === teamId &&
-        event.playerId,
-    )
-    .sort((left, right) => (left.eventTime || 0) - (right.eventTime || 0));
+  const goalEvents = goalsForTeam(
+    events.filter((event) => event.playerId),
+    teamId,
+    fixture.homeTeamId,
+    fixture.awayTeamId,
+  ).sort((left, right) => (left.eventTime || 0) - (right.eventTime || 0));
 
   return goalEvents.map((event, index) => ({
-    key: `${teamId}-${event.playerId}-${event.eventTime}-${index}`,
-    playerName: event.playerName || "Unknown",
-    minute: formatGoalMinute(event, matchStartedAt),
+    key: `${teamId}-${event.eventType}-${event.playerId}-${event.eventTime}-${index}`,
+    playerName:
+      event.eventType === MatchEventType.OWN_GOAL
+        ? `${event.playerName || "Unknown"} ${OWN_GOAL_LABEL}`
+        : event.playerName || "Unknown",
+    minute: formatGoalMinute(event, fixture.startedAt),
   }));
 };
 
@@ -150,8 +158,11 @@ function ResultCard({
   streamTick: number;
   roundNameMap: Map<number, string>;
 }) {
-  const homeWin = fixture.homeTeamScore > fixture.awayTeamScore;
-  const awayWin = fixture.awayTeamScore > fixture.homeTeamScore;
+  // A level knockout match settled on penalties goes to the shootout winner.
+  const outcome = getMatchOutcome(fixture);
+  const homeWin = outcome === "HOME";
+  const awayWin = outcome === "AWAY";
+  const penalties = formatPenalties(fixture);
   const isLive =
     fixture.matchStatus === "ONGOING" || fixture.matchStatus === "PAUSED";
   const { data: eventsResponse, refetch: refetchEvents } = useGetMatchEventsQuery(
@@ -173,22 +184,12 @@ function ResultCard({
   }, [fixture.matchStatus, refetchEvents, streamTick]);
 
   const homeScorers = useMemo(
-    () =>
-      buildGoalEvents(
-        eventsResponse?.content,
-        fixture.homeTeamId,
-        fixture.startedAt,
-      ),
-    [eventsResponse?.content, fixture.homeTeamId, fixture.startedAt],
+    () => buildGoalEvents(eventsResponse?.content, fixture.homeTeamId, fixture),
+    [eventsResponse?.content, fixture],
   );
   const awayScorers = useMemo(
-    () =>
-      buildGoalEvents(
-        eventsResponse?.content,
-        fixture.awayTeamId,
-        fixture.startedAt,
-      ),
-    [eventsResponse?.content, fixture.awayTeamId, fixture.startedAt],
+    () => buildGoalEvents(eventsResponse?.content, fixture.awayTeamId, fixture),
+    [eventsResponse?.content, fixture],
   );
   const homeYellowCards = useMemo(
     () =>
@@ -236,33 +237,16 @@ function ResultCard({
     homeRedCards.length > 0 ||
     awayRedCards.length > 0;
 
-  const [liveTime, setLiveTime] = useState(() =>
-    formatElapsedTime(
-      calculateElapsedTime(
-        fixture.matchStatus,
-        fixture.startedAt,
-        fixture.elapsedTimeSeconds,
-        fixture.completedAt,
-      ),
-    ),
-  );
+  const [liveTime, setLiveTime] = useState(() => formatMatchTime(fixture));
 
   useEffect(() => {
+    // Re-read on every refetch, so a pause or resume shows at once; tick only while it runs.
+    const tick = () => setLiveTime(formatMatchTime(fixture));
+    tick();
     if (fixture.matchStatus !== "ONGOING") return;
-    const tick = () =>
-      setLiveTime(
-        formatElapsedTime(
-          calculateElapsedTime(
-            fixture.matchStatus,
-            fixture.startedAt,
-            fixture.elapsedTimeSeconds,
-            fixture.completedAt,
-          ),
-        ),
-      );
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [fixture.matchStatus, fixture.startedAt, fixture.elapsedTimeSeconds, fixture.completedAt]);
+  }, [fixture]);
 
   const homeRecordedGoals = useMemo(() => homeScorers.length, [homeScorers]);
   const awayRecordedGoals = useMemo(() => awayScorers.length, [awayScorers]);
@@ -405,6 +389,11 @@ function ResultCard({
               >
                 {fixture.awayTeamScore}
               </Text>
+              {penalties && (
+                <div style={{ fontSize: 10, lineHeight: 1.2, marginTop: 2, opacity: 0.7 }}>
+                  {penalties}
+                </div>
+              )}
             </div>
 
             <div
@@ -514,6 +503,11 @@ function ResultCard({
                 >
                   {fixture.awayTeamScore}
                 </Text>
+                {penalties && (
+                  <div style={{ fontSize: 13, lineHeight: 1.3, marginTop: 4, opacity: 0.7 }}>
+                    {penalties}
+                  </div>
+                )}
               </div>
             </Col>
 

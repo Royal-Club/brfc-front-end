@@ -7,6 +7,8 @@ import moment from "moment";
 import MatchLivePanel from "./MatchLivePanel";
 import { useNavigate } from "react-router-dom";
 import { useGetMatchEventsQuery } from "../../../state/features/fixtures/fixturesSlice";
+import { calculateElapsedTime } from "../../../utils/matchTimeUtils";
+import { formatPenalties, goalsForTeam, OWN_GOAL_LABEL } from "../../../utils/matchResult";
 
 const { Text } = Typography;
 
@@ -14,10 +16,12 @@ interface ElectricTeamBannerProps {
   match: IFixture;
   colorBgContainer: string;
   isAdmin?: boolean;
+  /** May correct a completed match's penalty shootout. */
+  isSuperAdmin?: boolean;
   onRefresh?: () => void;
 }
 
-export default function ElectricTeamBanner({ match, isAdmin = false, onRefresh }: ElectricTeamBannerProps) {
+export default function ElectricTeamBanner({ match, isAdmin = false, isSuperAdmin = false, onRefresh }: ElectricTeamBannerProps) {
   const navigate = useNavigate();
   const homeScoreRef = useRef<HTMLDivElement>(null);
   const awayScoreRef = useRef<HTMLDivElement>(null);
@@ -28,14 +32,14 @@ export default function ElectricTeamBanner({ match, isAdmin = false, onRefresh }
   const { data: eventsData } = useGetMatchEventsQuery({ matchId: match.id }, { skip: !match.id });
   const events = eventsData?.content || [];
   
-  // Filter goal events and group by team
-  const homeGoals = events.filter((e: IMatchEvent) => 
-    e.eventType === "GOAL" && e.teamId === match.homeTeamId
-  ).sort((a: IMatchEvent, b: IMatchEvent) => (a.eventTime || 0) - (b.eventTime || 0));
-  
-  const awayGoals = events.filter((e: IMatchEvent) => 
-    e.eventType === "GOAL" && e.teamId === match.awayTeamId
-  ).sort((a: IMatchEvent, b: IMatchEvent) => (a.eventTime || 0) - (b.eventTime || 0));
+  // The goals each side is credited with: its own, plus the other side's own goals.
+  const homeGoals = goalsForTeam(events, match.homeTeamId, match.homeTeamId, match.awayTeamId)
+    .sort((a: IMatchEvent, b: IMatchEvent) => (a.eventTime || 0) - (b.eventTime || 0));
+
+  const awayGoals = goalsForTeam(events, match.awayTeamId, match.homeTeamId, match.awayTeamId)
+    .sort((a: IMatchEvent, b: IMatchEvent) => (a.eventTime || 0) - (b.eventTime || 0));
+
+  const penalties = formatPenalties(match);
 
   // Timer state
   const [displayTime, setDisplayTime] = useState("00:00");
@@ -108,56 +112,14 @@ export default function ElectricTeamBanner({ match, isAdmin = false, onRefresh }
     }
   }, [match.matchStatus]);
 
-  // Timer logic for ongoing/paused/completed matches
+  // The clock: runs while ongoing, stands still while paused, shows the final time once completed.
   useEffect(() => {
-    let interval: NodeJS.Timeout | null = null;
-
-    if (match.matchStatus === "ONGOING" && match.startedAt) {
-      const startTime = moment.utc(match.startedAt).local().valueOf();
-      const initialElapsed = match.elapsedTimeSeconds || 0;
-
-      const calculateElapsedTime = () => {
-        const now = Date.now();
-        const timeSinceStart = Math.floor((now - startTime) / 1000);
-        const totalElapsed = initialElapsed + timeSinceStart;
-        // Cap at 120 minutes (7200 seconds) for match duration
-        const cappedElapsed = Math.min(totalElapsed, 7200);
-        setDisplayTime(formatTime(cappedElapsed));
-      };
-
-      calculateElapsedTime();
-      interval = setInterval(calculateElapsedTime, 1000);
-    } else if (match.matchStatus === "PAUSED") {
-      const pausedTime = match.elapsedTimeSeconds || 0;
-      // Cap at 120 minutes
-      const cappedPaused = Math.min(pausedTime, 7200);
-      setDisplayTime(formatTime(cappedPaused));
-    } else if (match.matchStatus === "COMPLETED") {
-      let finalTime = match.elapsedTimeSeconds || 0;
-
-      if (match.startedAt && match.completedAt) {
-        const startTime = moment.utc(match.startedAt).local().valueOf();
-        const endTime = moment.utc(match.completedAt).local().valueOf();
-        finalTime = Math.floor((endTime - startTime) / 1000);
-      }
-      
-      // Cap at 120 minutes
-      const cappedFinal = Math.min(finalTime, 7200);
-      setDisplayTime(formatTime(cappedFinal));
-    } else {
-      setDisplayTime("00:00");
-    }
-
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [
-    match.matchStatus,
-    match.startedAt,
-    match.elapsedTimeSeconds,
-    match.completedAt,
-    match.id,
-  ]);
+    const tick = () => setDisplayTime(formatTime(calculateElapsedTime(match)));
+    tick();
+    if (match.matchStatus !== "ONGOING") return;
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
+  }, [match]);
 
   // Helper function to format event time as minutes only
   const formatEventTime = (event: IMatchEvent): string => {
@@ -187,10 +149,12 @@ export default function ElectricTeamBanner({ match, isAdmin = false, onRefresh }
     return `${minutes}'`;
   };
 
-  // Group goals by player and collect their formatted times
+  // Group goals by player and collect their formatted times; own goals are listed apart, marked (OG)
   const groupGoalsByPlayer = (goals: IMatchEvent[]) => {
     const grouped = goals.reduce((acc: { [key: string]: string[] }, goal: IMatchEvent) => {
-      const playerName = goal.playerName || "Unknown";
+      const playerName = goal.eventType === "OWN_GOAL"
+        ? `${goal.playerName || "Unknown"} ${OWN_GOAL_LABEL}`
+        : goal.playerName || "Unknown";
       if (!acc[playerName]) {
         acc[playerName] = [];
       }
@@ -211,6 +175,7 @@ export default function ElectricTeamBanner({ match, isAdmin = false, onRefresh }
       case "ONGOING": return "red";
       case "PAUSED": return "orange";
       case "COMPLETED": return "green";
+      case "CANCELLED": return "default";
       default: return "default";
     }
   };
@@ -424,6 +389,33 @@ export default function ElectricTeamBanner({ match, isAdmin = false, onRefresh }
                     {moment.utc(match.matchDate).local().format("DD MMM")}
                   </div>
                 </>
+              ) : match.matchStatus === "CANCELLED" ? (
+                // Never played: the tournament ended before kick-off
+                <>
+                  <div
+                    style={{
+                      fontSize: 13,
+                      fontWeight: 800,
+                      color: "#38003c",
+                      lineHeight: 1.2,
+                      letterSpacing: "0.5px",
+                    }}
+                  >
+                    CANCELLED
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 9,
+                      fontWeight: 600,
+                      color: "#38003c",
+                      opacity: 0.6,
+                      textTransform: "uppercase",
+                      marginTop: 2,
+                    }}
+                  >
+                    {moment.utc(match.matchDate).local().format("DD MMM")}
+                  </div>
+                </>
               ) : (
                 // Show match timer for ONGOING, PAUSED, or COMPLETED
                 <>
@@ -439,6 +431,20 @@ export default function ElectricTeamBanner({ match, isAdmin = false, onRefresh }
                   >
                     {displayTime}
                   </div>
+                  {penalties && (
+                    <div
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 800,
+                        color: "#38003c",
+                        lineHeight: 1.2,
+                        marginTop: 2,
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {penalties}
+                    </div>
+                  )}
                   <div
                     style={{
                       fontSize: 8,
@@ -674,7 +680,7 @@ export default function ElectricTeamBanner({ match, isAdmin = false, onRefresh }
 
           {/* Admin Controls */}
           {isAdmin && (
-            <MatchLivePanel fixture={match} onSuccess={onRefresh} compact />
+            <MatchLivePanel fixture={match} onSuccess={onRefresh} isSuperAdmin={isSuperAdmin} compact />
           )}
 
           {/* Match Status (only show if not admin) */}
