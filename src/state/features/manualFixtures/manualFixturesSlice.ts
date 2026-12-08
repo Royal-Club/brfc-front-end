@@ -34,10 +34,15 @@ import {
   GenerateGroupMatchesResponse,
   GenerateRoundMatchesResponse,
   GetGroupMatchesResponse,
+  WeeklySessionRequest,
+  WeeklySessionResponse,
+  WeeklyMatchRequest,
 } from "./manualFixtureTypes";
 
+// "fixtures" belongs to the fixtures API; listed here too so a weekly setup can refresh the match
+// lists (Matches tab, Match Center, sidebar) along with the round structure.
 const apiWithTags = apiSlice.enhanceEndpoints({
-  addTagTypes: ["rounds", "groups", "standings", "tournament-structure"],
+  addTagTypes: ["rounds", "groups", "standings", "tournament-structure", "fixtures"],
 });
 
 export const manualFixturesApi = apiWithTags.injectEndpoints({
@@ -489,6 +494,38 @@ export const manualFixturesApi = apiWithTags.injectEndpoints({
         "tournament-structure",
       ],
     }),
+
+    /**
+     * Set up a weekly session in one step: round, league group with its table, and the matches
+     * POST /api/tournaments/{tournamentId}/weekly-fixtures
+     */
+    setUpWeeklySession: builder.mutation<
+      WeeklySessionResponse,
+      { tournamentId: number } & WeeklySessionRequest
+    >({
+      query: ({ tournamentId, ...body }) => ({
+        url: `/tournaments/${tournamentId}/weekly-fixtures`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["tournament-structure", "rounds", "groups", "standings", "fixtures"],
+    }),
+
+    /**
+     * Add one more match to a weekly session already set up; it counts in the session's table
+     * POST /api/tournaments/{tournamentId}/weekly-fixtures/matches
+     */
+    addWeeklyMatch: builder.mutation<
+      WeeklySessionResponse,
+      { tournamentId: number } & WeeklyMatchRequest
+    >({
+      query: ({ tournamentId, ...body }) => ({
+        url: `/tournaments/${tournamentId}/weekly-fixtures/matches`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["tournament-structure", "rounds", "groups", "fixtures"],
+    }),
   }),
 });
 
@@ -521,6 +558,8 @@ export const {
   useGenerateGroupMatchesMutation,
   useGenerateRoundMatchesMutation,
   useClearGroupMatchesMutation,
+  useSetUpWeeklySessionMutation,
+  useAddWeeklyMatchMutation,
 
   // Group queries
   useGetGroupByIdQuery,

@@ -24,6 +24,19 @@ import { useSelector } from "react-redux";
 import { selectLoginInfo } from "../../../state/slices/loginInfoSlice";
 import { canManageFixtures } from "../../../utils/roleUtils";
 import { formatPenalties } from "../../../utils/matchResult";
+import { Kit } from "../../../utils/weeklySchedule";
+import KitBadge from "./KitBadge";
+
+/** A team name, with its bib colour beside it when the match has one. */
+const withKit = (name: string, kit?: Kit) =>
+  kit ? (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+      {name}
+      <KitBadge kit={kit} />
+    </span>
+  ) : (
+    name
+  );
 
 interface FixturesTableProps {
   fixtures: IFixture[];
@@ -38,6 +51,8 @@ interface FixturesTableProps {
   onRefresh?: () => void;
   enableAddRemove?: boolean;
   enableDragDrop?: boolean;
+  /** Bib colours by match id, for a weekly session; shown next to the team names when given. */
+  kits?: Map<number, { home: Kit; away: Kit }>;
 }
 
 export default function FixturesTable({
@@ -53,6 +68,7 @@ export default function FixturesTable({
   onRefresh,
   enableAddRemove = false,
   enableDragDrop = false,
+  kits,
 }: FixturesTableProps) {
   const navigate = useNavigate();
   const loginInfo = useSelector(selectLoginInfo);
@@ -202,6 +218,7 @@ export default function FixturesTable({
       dataIndex: "homeTeamName",
       key: "homeTeamName",
       sorter: (a, b) => a.homeTeamName.localeCompare(b.homeTeamName),
+      render: (name: string, record) => withKit(name, kits?.get(record.id)?.home),
     },
     {
       title: "Score",
@@ -224,6 +241,7 @@ export default function FixturesTable({
       dataIndex: "awayTeamName",
       key: "awayTeamName",
       sorter: (a, b) => a.awayTeamName.localeCompare(b.awayTeamName),
+      render: (name: string, record) => withKit(name, kits?.get(record.id)?.away),
     },
     {
       title: "Venue",

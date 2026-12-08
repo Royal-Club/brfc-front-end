@@ -223,6 +223,45 @@ export interface RoundMatchGenerationRequest {
 
 export type GenerateRoundMatchesResponse = ApiResponse<IMatch[]>;
 
+// ===== Weekly Session Setup =====
+/** POST /tournaments/{tournamentId}/weekly-fixtures: round, league group, table and matches at once. */
+export interface WeeklySessionRequest {
+  /** In order: they become A, B, C (and D) of the fixture pattern. */
+  teamIds: number[];
+  startDate: string; // UTC, YYYY-MM-DDTHH:mm:ss
+  sessionDurationMinutes: number;
+  matchDurationMinutes: number;
+  matchGapMinutes: number;
+  /** How many matches to play; leave out for as many as fit. Whole cycles for 3 or 4 teams. */
+  matchCount?: number;
+  venueId?: number;
+  /** Replace an earlier weekly setup none of whose matches has been played. */
+  replace?: boolean;
+  /**
+   * The planned matches in the order the organiser dragged them into; the first takes the first
+   * time slot. Leave out for the planned order. Only the order may differ from the plan.
+   */
+  matches?: Array<{ homeTeamId: number; awayTeamId: number }>;
+}
+
+export type WeeklySessionResponse = ApiResponse<{
+  roundId: number;
+  groupId: number;
+  matchCount: number;
+  /** The match just added, from addWeeklyMatch. */
+  matchId?: number | null;
+}>;
+
+/** POST /tournaments/{tournamentId}/weekly-fixtures/matches: one more match for the session. */
+export interface WeeklyMatchRequest {
+  homeTeamId: number;
+  awayTeamId: number;
+  /** UTC. Defaults to when the session's last match ends. */
+  startDate?: string;
+  /** Defaults to the length of the session's last match. */
+  matchDurationMinutes?: number;
+}
+
 // ===== Match Related Types (for group fixtures) =====
 export interface IMatch {
   id: number;
