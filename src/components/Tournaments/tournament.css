@@ -2339,8 +2339,114 @@
 }
 
 /* ── Match schedule image (export) ─────────────────────────────────
-   The team sheet's card, header, info strip and footer, with one row per match in order of play:
-   number, time, then home and away facing each other across a gold VS, each with its bib. */
+   The team sheet's card, header, info strip and footer. Then the teams, a column each with its
+   players, and one row per match in order of play: number, time, then home and away facing each
+   other across a gold VS, each with its bib. */
+.ssheet-section {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 10px;
+}
+
+.ssheet-section__title {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 2.4px;
+    line-height: 1;
+    text-transform: uppercase;
+    color: #C6A15B;
+}
+
+.ssheet-key {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 13px;
+    color: rgba(245, 247, 250, 0.72);
+}
+
+.ssheet-key__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* Neutral gold edges: the teams' own colours would be mistaken for the bibs they wear. */
+.ssheet-squads {
+    display: grid;
+    gap: 12px;
+    align-items: stretch;
+    margin-bottom: 24px;
+}
+
+.ssheet-squad {
+    min-width: 0;
+    padding: 12px 14px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-top: 3px solid #C6A15B;
+    border-radius: 4px 4px 12px 12px;
+    background: rgba(255, 255, 255, 0.055);
+}
+
+.ssheet-squad__name {
+    font-size: 17px;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #FFFFFF;
+    word-break: break-word;
+}
+
+.ssheet-squad__meta {
+    margin-top: 3px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.ssheet-squad__list {
+    margin-top: 8px;
+}
+
+.ssheet-squad__empty {
+    padding: 8px 0;
+    font-size: 13.5px;
+    font-style: italic;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.ssheet-player {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ssheet-player__name {
+    flex: 1;
+    min-width: 0;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #F5F7FA;
+    word-break: break-word;
+}
+
+.ssheet-c {
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    font-size: 11px;
+}
+
+.ssheet-gloves {
+    flex-shrink: 0;
+    width: 18px;
+    height: auto;
+}
+
 .ssheet-list {
     display: flex;
     flex-direction: column;

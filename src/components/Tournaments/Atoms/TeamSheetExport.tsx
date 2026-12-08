@@ -3,8 +3,8 @@ import { createPortal } from "react-dom";
 import { Button } from "antd";
 import { PictureOutlined } from "@ant-design/icons";
 import { CLUB_NAME, PngPreviewModal, blobToDataUrl, captureCard, fileSafe, nextPaint } from "./pngExport";
-import type { Player, Team } from "../tournamentTypes";
-import { initialsOf, lineRank, matchPosition, teamColor } from "../squadUtils";
+import type { Team } from "../tournamentTypes";
+import { initialsOf, matchPosition, sheetOrder, teamColor } from "../squadUtils";
 import { positionCode, positionGroup, positionLabel } from "../../../utils/playerStatsUtils";
 import { toAbsolutePlayerPhotoUrl } from "../../../utils/playerPhotoUtils";
 import { formatMatchDate, getMatchDateParts } from "../../../utils/matchTime";
@@ -22,18 +22,6 @@ import glovesImg from "../../../assets/red-gloves.png";
 
 const teamLogoUrl = (logoUrl?: string) =>
     !logoUrl ? undefined : logoUrl.startsWith("http") ? logoUrl : `${API_URL}${logoUrl}`;
-
-/**
- * Team-sheet order: keeper, defence, midfield, attack, then anyone without a position. The captain
- * leads their line, and the rest go by name so a player still finds themself fast.
- */
-const sheetOrder = (players: Player[]) =>
-    [...players].sort(
-        (a, b) =>
-            lineRank(a) - lineRank(b) ||
-            Number(Boolean(b.isCaptain)) - Number(Boolean(a.isCaptain)) ||
-            (a.playerName || "").localeCompare(b.playerName || "")
-    );
 
 const baseNameFor = (title: string) => `${fileSafe(title)}-team-sheet`;
 

@@ -34,10 +34,12 @@ import MatchesTab from "./Tabs/MatchesTab";
 import WeeklySetupCard, { WeeklySetupExisting } from "./WeeklySetupCard";
 import AddWeeklyMatchModal from "./AddWeeklyMatchModal";
 import ScheduleExport from "./ScheduleExport";
+import type { Team } from "../../tournamentTypes";
 
 interface ManualFixturePanelProps {
   tournamentId: number;
-  teams: Array<{ teamId: number; teamName: string }>;
+  /** The squads, players included: the schedule image lists them. */
+  teams: Team[];
 }
 
 interface WeeklySession {
@@ -292,7 +294,7 @@ export default function ManualFixturePanel({
             {weeklySession.matchCount === 1 ? "match" : "matches"} ·{" "}
             {weeklySession.completedCount > 0 ? `${weeklySession.completedCount} played` : "none played yet"}
           </Typography.Text>
-          <ScheduleExport tournamentId={tournamentId} />
+          <ScheduleExport tournamentId={tournamentId} teams={teams} />
           {canManage && !concluded && (
             <Button
               type="link"

@@ -1,8 +1,10 @@
+import type { Team } from "../tournamentTypes";
 import ManualFixturePanel from "./ManualFixtures/ManualFixturePanel";
 
 interface FixturesPanelProps {
   tournamentId: number;
-  teams: Array<{ teamId: number; teamName: string }>;
+  /** The squads, players included (Team Building's list). */
+  teams: Team[];
 }
 
 /**

@@ -15,6 +15,22 @@ export const lineRank = (p: { playingPosition?: string; preferredPosition?: stri
     return positionCode(position) ? LINE_ORDER[positionGroup(position)] : 4;
 };
 
+/**
+ * Team-sheet order: keeper, defence, midfield, attack, then anyone without a position. The captain
+ * leads their line, and the rest go by name so a player still finds themself fast.
+ */
+export const sheetOrder = <
+    P extends { playingPosition?: string; preferredPosition?: string; isCaptain?: boolean; playerName?: string },
+>(
+    players: P[]
+): P[] =>
+    [...players].sort(
+        (a, b) =>
+            lineRank(a) - lineRank(b) ||
+            Number(Boolean(b.isCaptain)) - Number(Boolean(a.isCaptain)) ||
+            (a.playerName || "").localeCompare(b.playerName || "")
+    );
+
 /** Kit colours handed out by team id, so a squad keeps its colour wherever it appears. */
 const TEAM_COLORS = ["#C6A15B", "#4C8DFF", "#2E9E5B", "#E5484D", "#8E6CEF", "#14B8A6", "#F59E0B", "#EC4899"];
 

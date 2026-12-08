@@ -8,15 +8,19 @@ import { CLUB_NAME, PngPreviewModal, captureCard, fileSafe, nextPaint } from "..
 import { useGetFixturesQuery } from "../../../../state/features/fixtures/fixturesSlice";
 import { useGetTournamentSummaryQuery } from "../../../../state/features/tournaments/tournamentsSlice";
 import type { IFixture } from "../../../../state/features/fixtures/fixtureTypes";
+import type { Player, Team } from "../../tournamentTypes";
+import { sheetOrder } from "../../squadUtils";
 import { MatchDateParts, formatMatchDate, getMatchDateParts } from "../../../../utils/matchTime";
 import { KIT_DETAILS, Kit, inPlayOrder, kitsByMatch } from "../../../../utils/weeklySchedule";
 import clubCrest from "../../../../assets/logo.png";
+import glovesImg from "../../../../assets/red-gloves.png";
 
 dayjs.extend(utc);
 
 /*
- * The weekly session's schedule as one image for the group chat: every match in order of play, its
- * time on the club clock and the bibs each side wears. Fixtures only: no scores and no table.
+ * The weekly session's schedule as one image for the group chat: the teams and their players, then
+ * every match in order of play, its time on the club clock and the bibs each side wears. Fixtures
+ * only: no scores and no table.
  *
  * It reuses the team sheet's card (tournament.css, .tsheet-*) and its preview dialog (pngExport).
  */
@@ -34,10 +38,19 @@ interface ScheduleRow {
   kits?: { home: Kit; away: Kit };
 }
 
+interface Squad {
+  teamId: number;
+  teamName: string;
+  /** In team-sheet order: keeper, then the captain, then by name. */
+  players: Player[];
+  matches: number;
+}
+
 interface ScheduleData {
   title: string;
   date: MatchDateParts | null;
   venue?: string;
+  squads: Squad[];
   rows: ScheduleRow[];
   generatedAt: string;
 }
@@ -47,13 +60,33 @@ const endOf = (f: IFixture) =>
     ? dayjs.utc(f.matchDate).add(f.matchDurationMinutes, "minute").format(SERVER_FORMAT)
     : undefined;
 
-const buildSchedule = (fixtures: IFixture[], title: string, tournamentVenue?: string): ScheduleData => {
+interface ScheduleSource {
+  fixtures: IFixture[];
+  teams: Team[];
+  title: string;
+  tournamentVenue?: string;
+}
+
+const buildSchedule = ({ fixtures, teams, title, tournamentVenue }: ScheduleSource): ScheduleData => {
   const played = inPlayOrder(fixtures);
   const kits = kitsByMatch(played);
+  const matchesOf = new Map<number, number>();
+  played.forEach((f) =>
+    [f.homeTeamId, f.awayTeamId].forEach((id) => matchesOf.set(id, (matchesOf.get(id) ?? 0) + 1))
+  );
   return {
     title,
     date: getMatchDateParts(played[0]?.matchDate),
     venue: played.find((f) => f.venueName)?.venueName ?? tournamentVenue ?? undefined,
+    // Only the teams playing in the session, in the order Team Building lists them.
+    squads: teams
+      .filter((t) => matchesOf.has(t.teamId))
+      .map((t) => ({
+        teamId: t.teamId,
+        teamName: t.teamName,
+        players: sheetOrder(t.players ?? []),
+        matches: matchesOf.get(t.teamId) ?? 0,
+      })),
     rows: played.map((f) => ({
       id: f.id,
       start: getMatchDateParts(f.matchDate)?.time ?? "",
@@ -99,11 +132,37 @@ const InfoCell: React.FC<{ label: string; value: string; wide?: boolean }> = ({ 
   </div>
 );
 
+/** A team and its players, keeper and captain marked as on the team sheet. */
+const SquadColumn: React.FC<{ squad: Squad }> = ({ squad }) => (
+  <div className="ssheet-squad">
+    <div className="ssheet-squad__name">{squad.teamName}</div>
+    <div className="ssheet-squad__meta">
+      {squad.players.length} {squad.players.length === 1 ? "player" : "players"} · {squad.matches}{" "}
+      {squad.matches === 1 ? "match" : "matches"}
+    </div>
+    <div className="ssheet-squad__list">
+      {squad.players.length ? (
+        squad.players.map((p) => (
+          <div className="ssheet-player" key={p.playerId}>
+            <span className="ssheet-player__name">{p.playerName}</span>
+            {p.isCaptain && <span className="tsheet-c ssheet-c">C</span>}
+            {p.playingPosition === "GOALKEEPER" && <img className="ssheet-gloves" src={glovesImg} alt="" />}
+          </div>
+        ))
+      ) : (
+        <div className="ssheet-squad__empty">No players yet</div>
+      )}
+    </div>
+  </div>
+);
+
 const ScheduleCard = React.forwardRef<HTMLDivElement, ScheduleData>(
-  ({ title, date, venue, rows, generatedAt }, ref) => {
+  ({ title, date, venue, squads, rows, generatedAt }, ref) => {
     const first = rows[0];
     const last = rows[rows.length - 1];
     const hasKits = rows.some((r) => r.kits);
+    const hasCaptain = squads.some((s) => s.players.some((p) => p.isCaptain));
+    const hasKeeper = squads.some((s) => s.players.some((p) => p.playingPosition === "GOALKEEPER"));
 
     return (
       <div ref={ref} className="tsheet">
@@ -133,6 +192,37 @@ const ScheduleCard = React.forwardRef<HTMLDivElement, ScheduleData>(
           <InfoCell label="Matches" value={String(rows.length)} />
         </div>
 
+        {squads.length > 0 && (
+          <>
+            <div className="ssheet-section">
+              <div className="ssheet-section__title">Teams</div>
+            </div>
+            {/* One column per team, up to four across (a weekly session has two to four). */}
+            <div
+              className="ssheet-squads"
+              style={{ gridTemplateColumns: `repeat(${Math.min(squads.length, 4)}, minmax(0, 1fr))` }}
+            >
+              {squads.map((squad) => (
+                <SquadColumn key={squad.teamId} squad={squad} />
+              ))}
+            </div>
+          </>
+        )}
+
+        <div className="ssheet-section">
+          <div className="ssheet-section__title">Matches</div>
+          {/* The bib key sits by the matches it explains. */}
+          {hasKits && (
+            <div className="ssheet-key">
+              {(Object.keys(KIT_DETAILS) as Kit[]).map((kit) => (
+                <span className="ssheet-key__item" key={kit}>
+                  <Shirt kit={kit} size={20} /> {KIT_DETAILS[kit].label} bibs
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
         <div className="ssheet-list">
           {rows.map((row, i) => (
             <div className="ssheet-row" key={row.id}>
@@ -158,15 +248,18 @@ const ScheduleCard = React.forwardRef<HTMLDivElement, ScheduleData>(
         </div>
 
         <div className="tsheet-foot">
-          {hasKits && (
-            <div className="tsheet-legend">
-              {(Object.keys(KIT_DETAILS) as Kit[]).map((kit) => (
-                <span className="tsheet-legend__item" key={kit}>
-                  <Shirt kit={kit} size={20} /> {KIT_DETAILS[kit].label} bibs
-                </span>
-              ))}
-            </div>
-          )}
+          <div className="tsheet-legend">
+            {hasCaptain && (
+              <span className="tsheet-legend__item">
+                <span className="tsheet-c ssheet-c">C</span> Captain
+              </span>
+            )}
+            {hasKeeper && (
+              <span className="tsheet-legend__item">
+                <img className="ssheet-gloves" src={glovesImg} alt="" /> Goalkeeper
+              </span>
+            )}
+          </div>
           <div className="tsheet-foot__club">
             {CLUB_NAME} · Updated {generatedAt}
           </div>
@@ -236,7 +329,13 @@ const useScheduleDrawer = () => {
  * "Download schedule": opens the PNG preview of the session's matches, to download, copy or share.
  * Shows nothing until there is a match to put on it.
  */
-export default function ScheduleExport({ tournamentId }: { tournamentId: number }) {
+interface ScheduleExportProps {
+  tournamentId: number;
+  /** The squads as Team Building shows them; the image lists those playing in the session. */
+  teams: Team[];
+}
+
+export default function ScheduleExport({ tournamentId, teams }: ScheduleExportProps) {
   const { data: fixturesData } = useGetFixturesQuery({ tournamentId });
   const { data: summary } = useGetTournamentSummaryQuery({ tournamentId });
   const { draw, portal } = useScheduleDrawer();
@@ -247,12 +346,10 @@ export default function ScheduleExport({ tournamentId }: { tournamentId: number 
   const fixtures = fixturesData?.content ?? [];
 
   // Read on open (or retry) only, as the dialog shows one finished image.
-  const latest = useRef({ fixtures, title, venue: tournament?.venueName });
-  latest.current = { fixtures, title, venue: tournament?.venueName };
-  const drawNow = useCallback(() => {
-    const { fixtures: now, title: name, venue } = latest.current;
-    return draw(buildSchedule(now, name, venue));
-  }, [draw]);
+  const source: ScheduleSource = { fixtures, teams, title, tournamentVenue: tournament?.venueName };
+  const latest = useRef(source);
+  latest.current = source;
+  const drawNow = useCallback(() => draw(buildSchedule(latest.current)), [draw]);
 
   if (inPlayOrder(fixtures).length === 0) return null;
 
