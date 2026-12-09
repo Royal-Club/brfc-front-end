@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Button, Skeleton, Tooltip, Upload, message } from "antd";
+import { Skeleton, Tooltip, Upload, message } from "antd";
 import {
     AimOutlined,
     CameraOutlined,
@@ -461,19 +461,23 @@ export default function UserProfile() {
 
             {(isOwn || isAdmin) && (
                 <div className="pf-hero__actions">
+                    {/* The edit is the main action, in gold; the password sits beside it, quieter. */}
                     {isOwn ? (
                         <>
-                            <Button size="small" icon={<EditOutlined />} onClick={() => setSettingsTab("details")} disabled={!profile}>
-                                Edit details
-                            </Button>
-                            <Button size="small" icon={<LockOutlined />} onClick={() => setSettingsTab("password")} disabled={!profile}>
-                                Password
-                            </Button>
+                            <button type="button" className="pf-hbtn pf-hbtn--main" onClick={() => setSettingsTab("details")} disabled={!profile}>
+                                <EditOutlined />
+                                <span>Edit profile</span>
+                            </button>
+                            <button type="button" className="pf-hbtn" onClick={() => setSettingsTab("password")} disabled={!profile}>
+                                <LockOutlined />
+                                <span>Password</span>
+                            </button>
                         </>
                     ) : (
-                        <Button size="small" icon={<EditOutlined />} onClick={() => navigate(`/players/${viewingId}/edit`)}>
-                            Edit player
-                        </Button>
+                        <button type="button" className="pf-hbtn pf-hbtn--main" onClick={() => navigate(`/players/${viewingId}/edit`)}>
+                            <EditOutlined />
+                            <span>Edit player</span>
+                        </button>
                     )}
                 </div>
             )}
