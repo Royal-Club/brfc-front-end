@@ -1,6 +1,7 @@
 /* Profile, laid out like a player page: a hero with who they are and their career numbers, a row of
-   cards (position, form, per-match rates, contact), then tables for the match log, competitions,
-   payments and turns in goal. Everything stays navy in both themes, like the other club pages. */
+   cards (position, form, per-match rates, contact), then the match log grouped by competition and
+   tables for competitions, payments and turns in goal. Everything stays navy in both themes, like
+   the other club pages. */
 
 .pf-page {
     container: pf-page / inline-size;
@@ -596,14 +597,6 @@
     background: rgba(0, 0, 0, 0.14);
 }
 
-.pf-tr--link {
-    transition: background 0.15s ease;
-}
-
-.pf-tr--link:hover {
-    background: rgba(198, 161, 91, 0.06);
-}
-
 .pf-tr--skeleton {
     display: block;
     padding: 12px 16px;
@@ -648,9 +641,145 @@
 .pf-card-icon--yellow { background: #F5B841; }
 .pf-card-icon--red { background: #E0473E; }
 
-/* Match log: date, competition, the match, goals, assists, cards. */
-.pf-ml {
-    grid-template-columns: 96px minmax(110px, 0.8fr) minmax(0, 2fr) 32px 32px 48px;
+/* Match log: the matches in runs by competition, newest first, so a weekly session is one block.
+   Each run has a header line (name, dates, their team, the record) over one row per match: when,
+   the result, the fixture as listed with their side in gold, and what they did in it. */
+.pf-log__group + .pf-log__group {
+    border-top: 1px solid rgba(198, 161, 91, 0.2);
+}
+
+.pf-log__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+    padding: 8px 16px;
+    background: rgba(0, 0, 0, 0.16);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.pf-log__head .pf-log__name {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 13px;
+    font-weight: 800;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #F5F7FA;
+}
+
+.pf-log__meta {
+    font-size: 12px;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.pf-log__meta b {
+    font-weight: 700;
+    color: #D8BC84;
+}
+
+.pf-log__sum {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-left: auto;
+    font-size: 12px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.pf-log__sum b {
+    font-weight: 800;
+}
+
+.pf-log__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pf-log__row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 112px 22px minmax(0, 440px) minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    min-height: 40px;
+    padding: 4px 16px;
+    font-size: 13px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    transition: background 0.15s ease;
+}
+
+.pf-log__row:last-child {
+    border-bottom: 0;
+}
+
+.pf-log__row:hover {
+    background: rgba(198, 161, 91, 0.06);
+}
+
+.pf-log__when {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    white-space: nowrap;
+}
+
+.pf-log__time {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: rgba(245, 247, 250, 0.45);
+}
+
+/* Home name right-aligned against the score, away name left-aligned, in a fixed-width block so the
+   scores line up down the list; what they did follows straight after, not across an empty gap. */
+.pf-log__fixture {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+}
+
+.pf-log__team {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: rgba(245, 247, 250, 0.75);
+}
+
+.pf-log__team--home {
+    text-align: right;
+}
+
+.pf-log__team.is-mine {
+    font-weight: 700;
+    color: #D8BC84;
+}
+
+/* Goals, assists and cards in the match, only when there were any. */
+.pf-log__did {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-left: 6px;
+}
+
+.pf-did {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--tone);
+    font-variant-numeric: tabular-nums;
+}
+
+.pf-did small {
+    margin-left: 2px;
+    font-size: 10px;
+    font-weight: 700;
+    opacity: 0.75;
 }
 
 .pf-panel .pf-row-link {
@@ -659,14 +788,14 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* The date's link covers the row, so anywhere on it opens the match. */
+/* The first cell's link covers the row, so anywhere on it opens the match. */
 .pf-row-link::after {
     content: "";
     position: absolute;
     inset: 0;
 }
 
-.pf-tr--link:hover .pf-row-link {
+.pf-log__row:hover .pf-row-link {
     color: #D8BC84;
 }
 
@@ -677,46 +806,6 @@
 .pf-row-link:focus-visible::after {
     outline: 2px solid #C6A15B;
     outline-offset: -2px;
-}
-
-.pf-narrow {
-    display: none;
-}
-
-.pf-ml__comp {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-.pf-tr:not(.pf-thead) .pf-ml__comp {
-    font-size: 12.5px;
-    color: rgba(245, 247, 250, 0.6);
-}
-
-.pf-ml__match {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-
-.pf-ml__mine,
-.pf-ml__opp {
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-.pf-ml__mine {
-    font-weight: 700;
-    color: #D8BC84;
-}
-
-.pf-ml__opp {
-    color: rgba(245, 247, 250, 0.78);
 }
 
 .pf-score {
@@ -733,13 +822,6 @@
 .pf-score--win { color: #3DBE74; background: rgba(46, 158, 91, 0.14); }
 .pf-score--draw { color: #A3ACC0; background: rgba(135, 146, 168, 0.14); }
 .pf-score--loss { color: #E0736B; background: rgba(224, 115, 107, 0.14); }
-
-.pf-ml__cards {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-}
 
 /* Competitions: name, then apps and the record. */
 .pf-comp {
@@ -976,52 +1058,45 @@
     }
 }
 
-/* Narrow tables: the competition column goes and the match stacks over their team. */
+/* Narrow tables: the log drops the time and the result letter (the score keeps its colour), and the
+   run's record moves under its name. */
 @container pf-panel (max-width: 640px) {
     .pf-tr {
         gap: 8px;
         padding: 6px 12px;
     }
 
-    .pf-ml {
-        grid-template-columns: 50px minmax(0, 1fr) 22px 22px 30px;
+    .pf-log__head {
+        padding: 7px 12px;
     }
 
-    .pf-ml .pf-ml__comp {
+    .pf-log__sum {
+        margin-left: 0;
+    }
+
+    .pf-log__row {
+        grid-template-columns: 62px minmax(0, 1fr) auto;
+        gap: 8px;
+        padding: 4px 12px;
+    }
+
+    .pf-log__row .pf-res,
+    .pf-log__time {
         display: none;
     }
 
-    .pf-wide {
-        display: none;
+    .pf-log__fixture {
+        gap: 6px;
     }
 
-    .pf-narrow {
-        display: inline;
+    .pf-log__fixture .pf-score {
+        min-width: 40px;
+        padding: 1px 6px;
     }
 
-    .pf-tr .pf-ml__match {
-        display: grid;
-        grid-template-columns: 22px auto minmax(0, 1fr);
-        grid-template-areas:
-            "res score opp"
-            "res mine mine";
-        gap: 1px 8px;
-    }
-
-    .pf-ml__match .pf-res { grid-area: res; }
-    .pf-ml__match .pf-score { grid-area: score; min-width: 40px; padding: 0 6px; }
-    .pf-ml__match .pf-ml__opp { grid-area: opp; }
-
-    .pf-ml__match .pf-ml__mine {
-        grid-area: mine;
-        font-size: 11px;
-        font-weight: 600;
-    }
-
-    .pf-ml__mine::before {
-        content: "for ";
-        font-weight: 500;
-        color: rgba(245, 247, 250, 0.45);
+    .pf-log__did {
+        gap: 6px;
+        padding-left: 0;
     }
 
     .pf-comp {

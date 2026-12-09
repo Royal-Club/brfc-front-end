@@ -107,9 +107,13 @@ export interface IPlayerMatchHistory {
   matchId: number;
   matchDate: string;
   tournamentName?: string;
+  /** The match's number in its tournament's schedule, when it has one. */
+  matchOrder?: number | null;
   teamId?: number;
   teamName?: string;
   opponentTeamName?: string;
+  /** Whether the player's team was the home side. Older servers leave it out. */
+  home?: boolean | null;
   teamScore: number;
   opponentScore: number;
   result: "WIN" | "DRAW" | "LOSS";

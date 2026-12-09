@@ -12,7 +12,7 @@ import { IPlayerMatchHistory } from "../../state/features/statistics/statisticsT
 import { useGetPlayerPaymentsQuery } from "../../state/features/account/playerPaymentsSlice";
 import { toAbsolutePlayerPhotoUrl, validatePlayerPhoto, compressPlayerPhoto, photoChangeHint } from "../../utils/playerPhotoUtils";
 import { PositionGroup, positionCode, positionGroup, positionLabel } from "../../utils/playerStatsUtils";
-import { getMatchDateParts } from "../../utils/matchTime";
+import { MatchDateParts, formatMatchDate, getMatchDateParts, serverTime } from "../../utils/matchTime";
 import { fmtMoney } from "../../utils/acFormat";
 import { authorizedFetch } from "../../state/api/authorizedFetch";
 import { normalizeErrorMessage } from "../../utils/normalizeErrorMessage";
@@ -25,10 +25,83 @@ import "./UserProfile.css";
 
 type PanelTab = "matches" | "competitions" | "payments" | "goalkeeping";
 
-/** Matches listed before "Show all". */
-const MATCHES_SHOWN = 10;
+/** Matches listed before "Show all": three weekly sessions' worth. */
+const MATCHES_SHOWN = 12;
 
 const RESULT_LETTER: Record<IPlayerMatchHistory["result"], string> = { WIN: "W", DRAW: "D", LOSS: "L" };
+const RESULT_WORD: Record<IPlayerMatchHistory["result"], string> = { WIN: "Won", DRAW: "Drawn", LOSS: "Lost" };
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+interface FixtureSide {
+    name: string;
+    score: number;
+    mine: boolean;
+}
+
+/** The match the way the fixture list shows it, home side first, with the player's side marked. */
+const fixtureSides = (match: IPlayerMatchHistory): [FixtureSide, FixtureSide] => {
+    const mine = { name: match.teamName || "Their team", score: match.teamScore, mine: true };
+    const other = { name: match.opponentTeamName || "—", score: match.opponentScore, mine: false };
+    // A server that doesn't say which side was home gets the player's side first, as before.
+    return match.home === false ? [other, mine] : [mine, other];
+};
+
+const fixtureLine = (match: IPlayerMatchHistory) => {
+    const [home, away] = fixtureSides(match);
+    return `${home.name} ${home.score}–${away.score} ${away.name}`;
+};
+
+interface Tally {
+    w: number;
+    d: number;
+    l: number;
+    goals: number;
+    assists: number;
+}
+
+const tally = (list: IPlayerMatchHistory[]): Tally =>
+    list.reduce<Tally>(
+        (acc, match) => {
+            if (match.result === "WIN") acc.w += 1;
+            else if (match.result === "DRAW") acc.d += 1;
+            else acc.l += 1;
+            acc.goals += match.goalsScored ?? 0;
+            acc.assists += match.assists ?? 0;
+            return acc;
+        },
+        { w: 0, d: 0, l: 0, goals: 0, assists: 0 }
+    );
+
+/** A run of matches in one competition: a weekly session, or a cup's matches. */
+interface LogGroup {
+    key: string;
+    name: string;
+    matches: IPlayerMatchHistory[];
+}
+
+/** Consecutive matches of the same competition, kept in the order given (newest first). */
+const groupByCompetition = (list: IPlayerMatchHistory[]): LogGroup[] =>
+    list.reduce<LogGroup[]>((groups, match) => {
+        const name = match.tournamentName?.trim() || "Other matches";
+        const last = groups[groups.length - 1];
+        if (last && last.name === name) last.matches.push(match);
+        else groups.push({ key: `${name}-${match.matchId}`, name, matches: [match] });
+        return groups;
+    }, []);
+
+const sameDay = (a: MatchDateParts, b: MatchDateParts) => a.day === b.day && a.month === b.month && a.year === b.year;
+
+/** "Tue 08 Dec 2026" for one day; "23–24 Jun 2026" or "28 Nov – 05 Dec 2026" when the matches span days. */
+const spanLabel = (newest?: string, oldest?: string) => {
+    const last = getMatchDateParts(newest);
+    const first = getMatchDateParts(oldest);
+    if (!last || !first) return "";
+    if (sameDay(first, last)) return `${last.weekday} ${last.day} ${last.month} ${last.year}`;
+    if (first.year !== last.year) return `${first.day} ${first.month} ${first.year} – ${last.day} ${last.month} ${last.year}`;
+    if (first.month !== last.month) return `${first.day} ${first.month} – ${last.day} ${last.month} ${last.year}`;
+    return `${first.day}–${last.day} ${last.month} ${last.year}`;
+};
 
 /** What the player is called by their line, over the name. */
 const GROUP_NAME: Record<PositionGroup, string> = {
@@ -56,12 +129,6 @@ const initials = (name?: string) =>
 const dayLabel = (raw?: string | null) => {
     const parts = getMatchDateParts(raw);
     return parts ? `${parts.day} ${parts.month} ${parts.year}` : "—";
-};
-
-/** "28 Nov" on the club clock, for the narrow date column. */
-const shortDayLabel = (raw?: string | null) => {
-    const parts = getMatchDateParts(raw);
-    return parts ? `${parts.day} ${parts.month}` : "—";
 };
 
 /** Two decimals, the way per-match rates are usually printed: 0.45. */
@@ -181,25 +248,11 @@ export default function UserProfile() {
     // ─── Derived lists ────────────────────────────────────────────────────────
     // Newest first, whatever order the server sends.
     const matches = useMemo(
-        () =>
-            [...(historyData?.content ?? [])].sort(
-                (a, b) => new Date(b.matchDate).getTime() - new Date(a.matchDate).getTime()
-            ),
+        () => [...(historyData?.content ?? [])].sort((a, b) => serverTime(b.matchDate) - serverTime(a.matchDate)),
         [historyData]
     );
-    const record = useMemo(
-        () =>
-            matches.reduce(
-                (acc, match) => {
-                    if (match.result === "WIN") acc.w += 1;
-                    else if (match.result === "DRAW") acc.d += 1;
-                    else acc.l += 1;
-                    return acc;
-                },
-                { w: 0, d: 0, l: 0 }
-            ),
-        [matches]
-    );
+    const record = useMemo(() => tally(matches), [matches]);
+    const logGroups = useMemo(() => groupByCompetition(matches), [matches]);
 
     // One line per competition, the one played most recently first.
     const competitions = useMemo(() => {
@@ -368,7 +421,7 @@ export default function UserProfile() {
                                 <Link
                                     to={`/fixtures/${match.matchId}`}
                                     className="pf-form__match"
-                                    title={`${dayLabel(match.matchDate)}: ${match.teamName ?? "Their team"} ${match.teamScore}–${match.opponentScore} ${match.opponentTeamName ?? ""}`}
+                                    title={`${dayLabel(match.matchDate)}: ${fixtureLine(match)}`}
                                 >
                                     <span className={`pf-res pf-res--${match.result.toLowerCase()}`}>{RESULT_LETTER[match.result]}</span>
                                     <span className="pf-form__score">
@@ -499,60 +552,131 @@ export default function UserProfile() {
             ? `${appearances} appearances in all. The log lists the ${matches.length} with match details recorded.`
             : null;
 
+    // Grouped by competition, so a weekly session reads as one block with its record on the header line.
+    // The cut for "Show all" falls between rows; a group's header still counts all of its matches.
+    let rowsLeft = showAllMatches ? Infinity : MATCHES_SHOWN;
+    const shownGroups = logGroups
+        .map(group => {
+            const rows = group.matches.slice(0, Math.max(0, rowsLeft));
+            rowsLeft -= rows.length;
+            return { ...group, rows };
+        })
+        .filter(group => group.rows.length > 0);
+
+    const logRow = (match: IPlayerMatchHistory, oneDay: boolean) => {
+        const [home, away] = fixtureSides(match);
+        const when = getMatchDateParts(match.matchDate);
+        const tone = match.result.toLowerCase();
+        // Within one day the date is already on the header, so the row names the match instead.
+        const lead = oneDay
+            ? match.matchOrder
+                ? `Match ${match.matchOrder}`
+                : when?.time ?? "—"
+            : when
+              ? `${when.day} ${when.month}`
+              : "—";
+        const time = oneDay && !match.matchOrder ? null : when?.time;
+        const cards = [
+            match.yellowCards > 0 && { tone: "yellow", count: match.yellowCards },
+            match.redCards > 0 && { tone: "red", count: match.redCards },
+        ].filter(Boolean) as Array<{ tone: string; count: number }>;
+
+        return (
+            <li key={match.matchId} className="pf-log__row">
+                {/* Stretched over the row, so anywhere on it opens the match. */}
+                <Link
+                    to={`/fixtures/${match.matchId}`}
+                    className="pf-row-link pf-log__when"
+                    title={`${formatMatchDate(match.matchDate)}: ${fixtureLine(match)}`}
+                >
+                    {lead}
+                    {time && <span className="pf-log__time">{time}</span>}
+                </Link>
+                <span className={`pf-res pf-res--${tone}`} title={RESULT_WORD[match.result]}>
+                    {RESULT_LETTER[match.result]}
+                </span>
+                <span className="pf-log__fixture">
+                    <span className={`pf-log__team pf-log__team--home${home.mine ? " is-mine" : ""}`} title={home.name}>
+                        {home.name}
+                    </span>
+                    <span className={`pf-score pf-score--${tone}`}>
+                        {home.score}–{away.score}
+                    </span>
+                    <span className={`pf-log__team${away.mine ? " is-mine" : ""}`} title={away.name}>
+                        {away.name}
+                    </span>
+                </span>
+                <span className="pf-log__did">
+                    {match.goalsScored > 0 && (
+                        <span className="pf-did pf-num--goals" title={plural(match.goalsScored, "goal")}>
+                            {match.goalsScored}
+                            <small>G</small>
+                        </span>
+                    )}
+                    {match.assists > 0 && (
+                        <span className="pf-did pf-num--assists" title={plural(match.assists, "assist")}>
+                            {match.assists}
+                            <small>A</small>
+                        </span>
+                    )}
+                    {cards.map(card => (
+                        <i
+                            key={card.tone}
+                            className={`pf-card-icon pf-card-icon--${card.tone}`}
+                            title={plural(card.count, `${card.tone} card`)}
+                        />
+                    ))}
+                </span>
+            </li>
+        );
+    };
+
     const matchesTable = isLoadingHistory
         ? skeletonRows
         : matches.length === 0
           ? empty(isOwn ? "No matches yet. Your results show here after your first matchday." : "No matches yet.")
           : (
                 <>
-                    <div className="pf-table" role="table" aria-label="Match log">
-                        <div className="pf-tr pf-thead pf-ml" role="row">
-                            <span role="columnheader">Date</span>
-                            <span role="columnheader" className="pf-ml__comp">Competition</span>
-                            <span role="columnheader">Match</span>
-                            <span role="columnheader" className="pf-c" title="Goals">G</span>
-                            <span role="columnheader" className="pf-c" title="Assists">A</span>
-                            <span role="columnheader" className="pf-c pf-ml__cards">Cards</span>
-                        </div>
-                        {(showAllMatches ? matches : matches.slice(0, MATCHES_SHOWN)).map(match => (
-                            <div key={match.matchId} className="pf-tr pf-ml pf-tr--link" role="row">
-                                <span role="cell" className="pf-ml__date">
-                                    {/* Stretched over the row, so anywhere on it opens the match. */}
-                                    <Link to={`/fixtures/${match.matchId}`} className="pf-row-link">
-                                        <span className="pf-wide">{dayLabel(match.matchDate)}</span>
-                                        <span className="pf-narrow">{shortDayLabel(match.matchDate)}</span>
-                                    </Link>
-                                </span>
-                                <span role="cell" className="pf-ml__comp" title={match.tournamentName}>
-                                    {match.tournamentName || "—"}
-                                </span>
-                                <span role="cell" className="pf-ml__match">
-                                    <span className={`pf-res pf-res--${match.result.toLowerCase()}`}>{RESULT_LETTER[match.result]}</span>
-                                    <span className="pf-ml__mine" title={match.teamName}>
-                                        {match.teamName || "Their team"}
-                                    </span>
-                                    <span className={`pf-score pf-score--${match.result.toLowerCase()}`}>
-                                        {match.teamScore}–{match.opponentScore}
-                                    </span>
-                                    <span className="pf-ml__opp" title={match.opponentTeamName}>
-                                        {match.opponentTeamName || "—"}
-                                    </span>
-                                </span>
-                                <span role="cell" className={`pf-c${match.goalsScored ? " pf-hit pf-num--goals" : " pf-zero"}`}>
-                                    {match.goalsScored || "–"}
-                                </span>
-                                <span role="cell" className={`pf-c${match.assists ? " pf-hit pf-num--assists" : " pf-zero"}`}>
-                                    {match.assists || "–"}
-                                </span>
-                                <span role="cell" className="pf-c pf-ml__cards">
-                                    {match.yellowCards > 0 && (
-                                        <i className="pf-card-icon pf-card-icon--yellow" title={`${match.yellowCards} yellow`} />
-                                    )}
-                                    {match.redCards > 0 && <i className="pf-card-icon pf-card-icon--red" title={`${match.redCards} red`} />}
-                                    {!match.yellowCards && !match.redCards && <span className="pf-zero">–</span>}
-                                </span>
-                            </div>
-                        ))}
+                    <div className="pf-log" aria-label="Match log">
+                        {shownGroups.map(group => {
+                            const newest = group.matches[0];
+                            const oldest = group.matches[group.matches.length - 1];
+                            const first = getMatchDateParts(oldest.matchDate);
+                            const last = getMatchDateParts(newest.matchDate);
+                            const oneDay = !!first && !!last && sameDay(first, last);
+                            const teams = Array.from(new Set(group.matches.map(match => match.teamName).filter(Boolean))).join(", ");
+                            const sum = tally(group.matches);
+                            return (
+                                <section key={group.key} className="pf-log__group" aria-label={group.name}>
+                                    <header className="pf-log__head">
+                                        <h3 className="pf-log__name" title={group.name}>
+                                            {group.name}
+                                        </h3>
+                                        <span className="pf-log__meta">
+                                            {spanLabel(newest.matchDate, oldest.matchDate)}
+                                            {teams && (
+                                                <>
+                                                    {" · for "}
+                                                    <b>{teams}</b>
+                                                </>
+                                            )}
+                                        </span>
+                                        <span
+                                            className="pf-log__sum"
+                                            aria-label={`${plural(group.matches.length, "match")}: ${sum.w} won, ${sum.d} drawn, ${sum.l} lost`}
+                                        >
+                                            <span className="pf-faint">{plural(group.matches.length, "match")}</span>
+                                            <span>
+                                                <b className="pf-w">{sum.w}W</b> <b className="pf-d">{sum.d}D</b> <b className="pf-l">{sum.l}L</b>
+                                            </span>
+                                            {sum.goals > 0 && <span className="pf-did pf-num--goals">{sum.goals}<small>G</small></span>}
+                                            {sum.assists > 0 && <span className="pf-did pf-num--assists">{sum.assists}<small>A</small></span>}
+                                        </span>
+                                    </header>
+                                    <ol className="pf-log__rows">{group.rows.map(match => logRow(match, oneDay))}</ol>
+                                </section>
+                            );
+                        })}
                     </div>
                     {(matches.length > MATCHES_SHOWN || logNote) && (
                         <div className="pf-tfoot">
