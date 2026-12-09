@@ -210,8 +210,8 @@ const AuctionRegistrationPage: React.FC = () => {
           <Form.Item name="employeeId" label="Employee ID" rules={[{ required: true, message: "Please enter your employee ID" }]}>
             <Input placeholder="e.g. BJIT-1234" />
           </Form.Item>
-          <Form.Item name="skypeId" label="Skype ID" rules={[{ required: true, message: "Please enter your Skype ID" }]}>
-            <Input placeholder="e.g. live:rakib.hasan" />
+          <Form.Item name="skypeId" label="MS Teams ID" rules={[{ required: true, message: "Please enter your MS Teams ID" }]}>
+            <Input placeholder="e.g. your.name@bjitgroup.com" />
           </Form.Item>
           <Form.Item name="mobileNo" label="Phone (Optional)">
             <Input placeholder="e.g. +880 1XXXXXXXXX" />

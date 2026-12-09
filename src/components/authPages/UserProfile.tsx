@@ -356,7 +356,8 @@ export default function UserProfile() {
     const groupClass = `pf-pos--${group.toLowerCase()}`;
     const roles = [...(profile?.roles ?? [])].filter(role => role.name !== "PLAYER").sort(byRank);
     const phone = hasText(profile?.mobileNo) ? profile!.mobileNo.trim() : null;
-    const skype = hasText(profile?.skypeId) ? profile!.skypeId.trim() : null;
+    // The club moved from Skype to Microsoft Teams; the server still calls the field skypeId.
+    const teamsId = hasText(profile?.skypeId) ? profile!.skypeId.trim() : null;
     const employeeId = hasText(profile?.employeeId) ? profile!.employeeId.trim() : null;
     const email = profile?.email || (isOwn ? loginInfo.email : "");
     const appearances = stats?.matchesPlayed;
@@ -680,19 +681,20 @@ export default function UserProfile() {
     );
 
     // Contact details, each with a copy button that shows on hover.
-    const copyText = async (label: string, text: string) => {
+    const copyText = async (what: string, text: string) => {
         try {
             await navigator.clipboard.writeText(text);
-            messageApi.success(`${label} copied`);
+            messageApi.success(`${what.charAt(0).toUpperCase()}${what.slice(1)} copied`);
         } catch {
             messageApi.error("Couldn't copy. Select the text instead.");
         }
     };
 
     const infoRows = [
-        employeeId && { label: "Employee ID", value: employeeId, text: employeeId },
+        employeeId && { label: "Employee ID", copy: "employee ID", value: employeeId, text: employeeId },
         phone && {
             label: "Phone",
+            copy: "phone",
             value: (
                 <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="pf-link">
                     {phone}
@@ -702,6 +704,7 @@ export default function UserProfile() {
         },
         email && {
             label: "Email",
+            copy: "email",
             value: (
                 <a href={`mailto:${email}`} className="pf-link">
                     {email}
@@ -709,14 +712,25 @@ export default function UserProfile() {
             ),
             text: email,
         },
-        skype && { label: "Skype", value: skype, text: skype },
-    ].filter(Boolean) as Array<{ label: string; value: React.ReactNode; text: string }>;
+        teamsId && { label: "MS Teams", copy: "MS Teams ID", value: teamsId, text: teamsId },
+    ].filter(Boolean) as Array<{ label: string; copy: string; value: React.ReactNode; text: string }>;
 
+    const infoRow = (row: (typeof infoRows)[number]) => (
+        <div key={row.label} className="pf-info__row">
+            <dt>{row.label}</dt>
+            <dd title={row.text}>{row.value}</dd>
+            <Tip title={`Copy ${row.copy}`}>
+                <button type="button" className="pf-info__copy" aria-label={`Copy ${row.copy}`} onClick={() => copyText(row.copy, row.text)}>
+                    <CopyOutlined />
+                </button>
+            </Tip>
+        </div>
+    );
+    // The details on the left, each label over its value; the pitch runs the card's full height on the right.
     const infoBlock = (
-        <div className="pf-ov">
-            <h2 className="pf-ov__title">Player info</h2>
-            <div className="pf-ov__pos">
-                <PositionPitch position={position} />
+        <div className="pf-ov pf-idcard">
+            <div className="pf-idcard__main">
+                <h2 className="pf-ov__title">Player info</h2>
                 {code ? (
                     <div className={`pf-ov__pos-text ${groupClass}`}>
                         <span className="pf-ov__code">{code}</span>
@@ -725,26 +739,15 @@ export default function UserProfile() {
                 ) : (
                     <span className="pf-faint pf-ov__empty">No position set</span>
                 )}
+                {isLoading ? (
+                    <Skeleton active title={false} paragraph={{ rows: 3 }} />
+                ) : infoRows.length === 0 ? (
+                    <span className="pf-faint pf-ov__empty">No contact details.</span>
+                ) : (
+                    <dl className="pf-info pf-info--stack">{infoRows.map(infoRow)}</dl>
+                )}
             </div>
-            {isLoading ? (
-                <Skeleton active title={false} paragraph={{ rows: 3 }} />
-            ) : infoRows.length === 0 ? (
-                <span className="pf-faint pf-ov__empty">No contact details.</span>
-            ) : (
-                <dl className="pf-info">
-                    {infoRows.map(row => (
-                        <div key={row.label} className="pf-info__row">
-                            <dt>{row.label}</dt>
-                            <dd title={row.text}>{row.value}</dd>
-                            <Tip title={`Copy ${row.label === "Employee ID" ? "employee ID" : row.label.toLowerCase()}`}>
-                                <button type="button" className="pf-info__copy" aria-label={`Copy ${row.label}`} onClick={() => copyText(row.label, row.text)}>
-                                    <CopyOutlined />
-                                </button>
-                            </Tip>
-                        </div>
-                    ))}
-                </dl>
-            )}
+            <PositionPitch position={position} vertical />
         </div>
     );
 

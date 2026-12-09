@@ -445,9 +445,9 @@ function PlayerPage({ id }: { id?: string }) {
                                     <Input type="tel" inputMode="tel" maxLength={255} placeholder="01XXX-XXXXXX" />
                                 </Form.Item>
                                 <Form.Item
-                                    label="Skype ID"
+                                    label="MS Teams ID"
                                     name="skypeId"
-                                    rules={[{ required: true, whitespace: true, message: "Enter their Skype ID." }]}
+                                    rules={[{ required: true, whitespace: true, message: "Enter their MS Teams ID." }]}
                                 >
                                     <Input maxLength={255} autoComplete="off" />
                                 </Form.Item>

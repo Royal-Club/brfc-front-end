@@ -22,20 +22,55 @@ const SPOT: Record<string, [number, number]> = {
 /** Marker colour for each line, shared with anything that labels a position beside the pitch. */
 export const GROUP_COLOR = { GK: "#F5B841", DEF: "#5B9BFF", MID: "#43C46F", FWD: "#FF6B6B" };
 
-// The pitch is drawn 100 wide and 64 deep, about a real pitch's proportions.
-const W = 100;
-const H = 64;
+// The pitch is drawn 100 long and 64 wide, about a real pitch's proportions.
+const LONG = 100;
+const WIDE = 64;
+
+interface PositionPitchProps {
+    position?: string | null;
+    /**
+     * Stands the pitch on end, attacking upwards, and lets it take the height of whatever it sits
+     * beside. Drawn in CSS rather than SVG so a tall pitch keeps a round centre circle.
+     */
+    vertical?: boolean;
+}
 
 /** A small pitch with a marker where the player plays. Nothing is marked without a position. */
-export default function PositionPitch({ position }: { position?: string | null }) {
+export default function PositionPitch({ position, vertical = false }: PositionPitchProps) {
     const key = positionKey(position);
     const spot = key ? SPOT[key] : undefined;
     const color = GROUP_COLOR[positionGroup(position)];
+    const label = spot ? "Their position on the pitch" : "No position set";
+
+    if (vertical) {
+        // On end the attack runs up the page, so the left back stays on the left.
+        const marker = spot && ({
+            left: `${spot[1]}%`,
+            top: `${100 - spot[0]}%`,
+            "--spot": color,
+            "--spot-ring": `${color}59`,
+            "--spot-glow": `${color}2E`,
+        } as React.CSSProperties);
+        return (
+            <div className="pf-vpitch" role="img" aria-label={label}>
+                <span className="pf-vpitch__half" />
+                <span className="pf-vpitch__circle" />
+                <span className="pf-vpitch__box pf-vpitch__box--top" />
+                <span className="pf-vpitch__goal pf-vpitch__goal--top" />
+                <span className="pf-vpitch__box pf-vpitch__box--bottom" />
+                <span className="pf-vpitch__goal pf-vpitch__goal--bottom" />
+                {marker && <span className="pf-vpitch__spot" style={marker} />}
+            </div>
+        );
+    }
+
+    const W = LONG;
+    const H = WIDE;
     const x = spot ? (spot[0] / 100) * W : 0;
     const y = spot ? (spot[1] / 100) * H : 0;
 
     return (
-        <svg className="pf-pitch" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={spot ? "Their position on the pitch" : "No position set"}>
+        <svg className="pf-pitch" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
             {/* Mown stripes */}
             {Array.from({ length: 10 }).map((_, i) => (
                 <rect key={i} x={i * 10} y={0} width={10} height={H} fill={i % 2 ? "#1B4A35" : "#1E5139"} />

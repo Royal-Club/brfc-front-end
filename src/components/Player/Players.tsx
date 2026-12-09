@@ -7,11 +7,11 @@ import {
   EllipsisOutlined,
   EyeOutlined,
   KeyOutlined,
+  MessageOutlined,
   PauseCircleOutlined,
   PhoneOutlined,
   SafetyCertificateOutlined,
   SearchOutlined,
-  SkypeOutlined,
   TeamOutlined,
   UserAddOutlined,
 } from "@ant-design/icons";
@@ -277,7 +277,8 @@ function Players() {
     const code = positionCode(player.playingPosition);
     const roles = [...(player.roles ?? [])].filter((role) => role.name !== "PLAYER").sort(byRank);
     const phone = hasText(player.mobileNo) ? player.mobileNo.trim() : null;
-    const skype = hasText(player.skypeId) ? player.skypeId.trim() : null;
+    // Stored as skypeId: the club moved from Skype to Microsoft Teams and the field kept its name.
+    const teamsId = hasText(player.skypeId) ? player.skypeId.trim() : null;
     const position = code ? (
       <span
         className={`pl-pos pl-pos--${positionGroup(player.playingPosition).toLowerCase()}`}
@@ -340,12 +341,12 @@ function Players() {
         <div className="pl-row__pos">{position}</div>
         <div className="pl-contact">
           {phoneLink}
-          {skype && (
-            <span className="pl-contact__skype" title="Skype">
-              <SkypeOutlined /> {skype}
+          {teamsId && (
+            <span className="pl-contact__teams" title="MS Teams">
+              <MessageOutlined /> {teamsId}
             </span>
           )}
-          {!phone && !skype && <span className="pl-row__none">No contact</span>}
+          {!phone && !teamsId && <span className="pl-row__none">No contact</span>}
         </div>
         <div className="pl-row__id">{player.employeeId || "—"}</div>
         <div className="pl-row__roles">

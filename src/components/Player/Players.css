@@ -415,7 +415,7 @@
 }
 
 .pl-contact__link,
-.pl-contact__skype {
+.pl-contact__teams {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -442,7 +442,7 @@
   text-decoration: underline;
 }
 
-.pl-contact__skype {
+.pl-contact__teams {
   color: rgba(245, 247, 250, 0.5);
 }
 
