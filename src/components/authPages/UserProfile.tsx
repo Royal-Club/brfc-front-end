@@ -21,6 +21,16 @@ import SettingsModal, { SettingsTab } from "../CommonAtoms/SettingsModal";
 import { RolePill, byRank } from "../Admin/roleMeta";
 import glovesImage from "../../assets/red-gloves.png";
 import PositionPitch from "./PositionPitch";
+import {
+    CareerStat,
+    MIN_APPS_TO_RANK_RATES,
+    currentRun,
+    highlightsOf,
+    ordinal,
+    rateRank,
+    runLabel,
+    totalRank,
+} from "./profileInsights";
 import "./UserProfile.css";
 
 type PanelTab = "matches" | "competitions" | "payments" | "goalkeeping";
@@ -31,7 +41,8 @@ const MATCHES_SHOWN = 12;
 const RESULT_LETTER: Record<IPlayerMatchHistory["result"], string> = { WIN: "W", DRAW: "D", LOSS: "L" };
 const RESULT_WORD: Record<IPlayerMatchHistory["result"], string> = { WIN: "Won", DRAW: "Drawn", LOSS: "Lost" };
 
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const plural = (count: number, word: string, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
+const matchCount = (count: number) => plural(count, "match", "matches");
 
 interface FixtureSide {
     name: string;
@@ -253,6 +264,7 @@ export default function UserProfile() {
     );
     const record = useMemo(() => tally(matches), [matches]);
     const logGroups = useMemo(() => groupByCompetition(matches), [matches]);
+    const highlights = useMemo(() => highlightsOf(matches), [matches]);
 
     // One line per competition, the one played most recently first.
     const competitions = useMemo(() => {
@@ -293,20 +305,45 @@ export default function UserProfile() {
     const email = profile?.email || (isOwn ? loginInfo.email : "");
     const appearances = stats?.matchesPlayed;
     const statsReady = !!statsData;
+    const club = statsData?.content;
 
-    const numbers = [
-        { label: "Appearances", value: appearances, tone: "" },
-        { label: "Goals", value: stats?.goalsScored, tone: "pf-num--goals" },
-        { label: "Assists", value: stats?.assists, tone: "pf-num--assists" },
-        { label: "G+A", value: stats?.goalsAndAssists, tone: "pf-num--ga" },
+    // What a player page leads with under the name, all from what the club has recorded.
+    const latestTeam = matches[0]?.teamName;
+    const debut = matches[matches.length - 1]?.matchDate;
+    const facts = [
+        latestTeam && { label: "Team", value: latestTeam, title: `Played for ${latestTeam} in their latest match` },
+        debut && { label: "Debut", value: dayLabel(debut), title: `First recorded match: ${formatMatchDate(debut)}` },
+    ].filter(Boolean) as Array<{ label: string; value: string; title: string }>;
+
+    const numbers: Array<{ stat: CareerStat; label: string; tone: string }> = [
+        { stat: "matchesPlayed", label: "Appearances", tone: "" },
+        { stat: "goalsScored", label: "Goals", tone: "pf-num--goals" },
+        { stat: "assists", label: "Assists", tone: "pf-num--assists" },
+        { stat: "goalsAndAssists", label: "G+A", tone: "pf-num--ga" },
     ];
 
     const hero = (
-        <section className="club-hero pf-hero club-rise">
+        <section className={`club-hero pf-hero club-rise${code ? ` ${groupClass}` : ""}`}>
+            {/* The attacking end of a pitch, faint behind the numbers. */}
+            <svg className="pf-hero__pitch" viewBox="0 0 120 160" preserveAspectRatio="xMaxYMid slice" aria-hidden>
+                <g fill="none" stroke="currentColor" strokeWidth={1}>
+                    <line x1={119} y1={0} x2={119} y2={160} />
+                    <rect x={75} y={20} width={44} height={120} />
+                    <rect x={103} y={55} width={16} height={50} />
+                    <path d="M75 60.5 A24 24 0 0 0 75 99.5" />
+                    <circle cx={89} cy={80} r={1.4} fill="currentColor" />
+                </g>
+            </svg>
+
             <div className="pf-hero__avatar">
-                <PlayerAvatar size={84} src={avatarSrc} name={name} className="pf-avatar">
+                <PlayerAvatar size={96} src={avatarSrc} name={name} className="pf-avatar">
                     {initials(name)}
                 </PlayerAvatar>
+                {code && (
+                    <span className="pf-hero__code" title={positionLabel(position)}>
+                        {code}
+                    </span>
+                )}
                 {isOwn && (
                     <Upload
                         accept="image/jpeg,image/png,image/webp"
@@ -333,21 +370,34 @@ export default function UserProfile() {
                     <Skeleton active title={{ width: 240 }} paragraph={{ rows: 2, width: [120, 260] }} />
                 ) : (
                     <>
-                        <div className={`pf-kicker ${groupClass}`}>{code ? GROUP_NAME[group] : "Player"}</div>
-                        <div className="pf-hero__name-line">
-                            <h1 className="pf-hero__name">{name}</h1>
-                            {profile && !profile.active && <span className="pf-tag">Inactive</span>}
-                        </div>
-                        <div className="pf-hero__badges">
-                            {code && (
-                                <span className={`pf-position ${groupClass}`}>
-                                    <b>{code}</b> {positionLabel(position)}
-                                </span>
-                            )}
+                        <div className="pf-hero__kicker-line">
+                            <span className="pf-kicker">{code ? GROUP_NAME[group] : "Player"}</span>
                             {roles.map(role => (
                                 <RolePill key={role.id} name={role.name} />
                             ))}
                         </div>
+                        <div className="pf-hero__name-line">
+                            <h1 className="pf-hero__name">{name}</h1>
+                            {profile && !profile.active && <span className="pf-tag">Inactive</span>}
+                        </div>
+                        <dl className="pf-facts">
+                            {code && (
+                                <div className="pf-fact">
+                                    <dt>Position</dt>
+                                    <dd>
+                                        <span className={`pf-position ${groupClass}`}>
+                                            <b>{code}</b> {positionLabel(position)}
+                                        </span>
+                                    </dd>
+                                </div>
+                            )}
+                            {facts.map(fact => (
+                                <div key={fact.label} className="pf-fact">
+                                    <dt>{fact.label}</dt>
+                                    <dd title={fact.title}>{fact.value}</dd>
+                                </div>
+                            ))}
+                        </dl>
                     </>
                 )}
             </div>
@@ -372,37 +422,34 @@ export default function UserProfile() {
             )}
 
             <dl className="pf-hero__numbers" aria-label="Career totals">
-                {numbers.map(number => (
-                    <div key={number.label} className={`pf-num ${number.tone}`}>
-                        <dt className="pf-num__label">{number.label}</dt>
-                        <dd className="pf-num__value">{statsReady ? number.value ?? 0 : "–"}</dd>
-                    </div>
-                ))}
+                {numbers.map(number => {
+                    const rank = club ? totalRank(club, viewingId, number.stat) : null;
+                    return (
+                        <div key={number.label} className={`pf-num ${number.tone}`}>
+                            <dt className="pf-num__label">{number.label}</dt>
+                            <dd className="pf-num__value">{statsReady ? stats?.[number.stat] ?? 0 : "–"}</dd>
+                            {rank && (
+                                <dd
+                                    className={`pf-num__rank${rank.rank === 1 ? " is-top" : ""}`}
+                                    title={`${ordinal(rank.rank)} of the ${rank.of} players who have played`}
+                                >
+                                    {rank.rank === 1 ? "Club best" : `#${rank.rank} in club`}
+                                </dd>
+                            )}
+                        </div>
+                    );
+                })}
             </dl>
         </section>
     );
 
     // ─── Overview strip ───────────────────────────────────────────────────────
-    // Position, form, per-match rates and contact details side by side in one short panel.
+    // Form, per-match rates ranked against the club, career highlights, and who they are, side by
+    // side in one short panel.
     const lastFive = matches.slice(0, 5).reverse();
+    const lastFiveTally = tally(lastFive);
     const played = record.w + record.d + record.l;
-
-    const positionBlock = (
-        <div className="pf-ov pf-ov--position">
-            <h2 className="pf-ov__title">Position</h2>
-            <div className="pf-ov__pos">
-                <PositionPitch position={position} />
-                {code ? (
-                    <div className={`pf-ov__pos-text ${groupClass}`}>
-                        <span className="pf-ov__code">{code}</span>
-                        <span className="pf-ov__pos-label">{positionLabel(position)}</span>
-                    </div>
-                ) : (
-                    <span className="pf-faint pf-ov__empty">No position set</span>
-                )}
-            </div>
-        </div>
-    );
+    const run = currentRun(matches);
 
     const formBlock = (
         <div className="pf-ov">
@@ -442,30 +489,67 @@ export default function UserProfile() {
                         </span>
                         <span className="pf-record__rate">{Math.round((record.w / played) * 100)}% won</span>
                     </div>
+                    <ul className="pf-hls pf-form__lines">
+                        {run && (
+                            <li className="pf-hl">
+                                <span className="pf-hl__label">Current run</span>
+                                <span className={`pf-hl__value pf-run--${run.kind}`}>{runLabel(run)}</span>
+                            </li>
+                        )}
+                        <li className="pf-hl">
+                            <span className="pf-hl__label">Last {lastFive.length}</span>
+                            <span className="pf-hl__value">
+                                {lastFiveTally.goals || lastFiveTally.assists
+                                    ? [
+                                          lastFiveTally.goals > 0 && plural(lastFiveTally.goals, "goal"),
+                                          lastFiveTally.assists > 0 && plural(lastFiveTally.assists, "assist"),
+                                      ]
+                                          .filter(Boolean)
+                                          .join(", ")
+                                    : "No goals or assists"}
+                            </span>
+                        </li>
+                    </ul>
                 </>
             )}
         </div>
     );
 
-    const rateTiles = [
-        { label: "Goals", value: perMatch(stats?.goalsScored, appearances), tone: "pf-num--goals" },
-        { label: "Assists", value: perMatch(stats?.assists, appearances), tone: "pf-num--assists" },
-        { label: "G+A", value: perMatch(stats?.goalsAndAssists, appearances), tone: "pf-num--ga" },
-    ];
+    // Each rate against everyone with enough appearances for a rate to mean something: a meter list,
+    // one hue, the bar filled by the share of those players they are level with or ahead of.
+    const rateRows = (
+        [
+            { stat: "goalsScored", label: "Goals" },
+            { stat: "assists", label: "Assists" },
+            { stat: "goalsAndAssists", label: "G+A" },
+        ] as Array<{ stat: CareerStat; label: string }>
+    ).map(row => ({ ...row, value: perMatch(stats?.[row.stat], appearances), rank: club ? rateRank(club, viewingId, row.stat) : null }));
 
     const perMatchBlock = (
         <div className="pf-ov">
             <h2 className="pf-ov__title">
-                Per match <span className="pf-ov__hint">over {appearances ?? 0} apps</span>
+                Per match <span className="pf-ov__hint">club rank, {MIN_APPS_TO_RANK_RATES}+ apps</span>
             </h2>
-            <dl className="pf-ov__tiles">
-                {rateTiles.map(tile => (
-                    <div key={tile.label} className={tile.tone}>
-                        <dt>{tile.label}</dt>
-                        <dd>{tile.value}</dd>
-                    </div>
+            <ul className="pf-meters">
+                {rateRows.map(row => (
+                    <li
+                        key={row.stat}
+                        className="pf-meter"
+                        title={
+                            row.rank
+                                ? `${row.label} per match: ${row.value}, ${ordinal(row.rank.rank)} of the ${row.rank.of} players with ${MIN_APPS_TO_RANK_RATES} or more appearances`
+                                : `${row.label} per match: ${row.value}. Ranked from ${MIN_APPS_TO_RANK_RATES} appearances.`
+                        }
+                    >
+                        <span className="pf-meter__label">{row.label}</span>
+                        <span className="pf-meter__value">{row.value}</span>
+                        <span className="pf-meter__rank">{row.rank ? `#${row.rank.rank}` : "–"}</span>
+                        <span className="pf-meter__track" aria-hidden>
+                            <span className="pf-meter__fill" style={{ width: `${Math.round((row.rank?.share ?? 0) * 100)}%` }} />
+                        </span>
+                    </li>
                 ))}
-            </dl>
+            </ul>
             <div className="pf-ov__discipline">
                 <span className="pf-faint">Cards</span>
                 <span title="Yellow cards">
@@ -504,6 +588,17 @@ export default function UserProfile() {
     const infoBlock = (
         <div className="pf-ov">
             <h2 className="pf-ov__title">Player info</h2>
+            <div className="pf-ov__pos">
+                <PositionPitch position={position} />
+                {code ? (
+                    <div className={`pf-ov__pos-text ${groupClass}`}>
+                        <span className="pf-ov__code">{code}</span>
+                        <span className="pf-ov__pos-label">{positionLabel(position)}</span>
+                    </div>
+                ) : (
+                    <span className="pf-faint pf-ov__empty">No position set</span>
+                )}
+            </div>
             {isLoading ? (
                 <Skeleton active title={false} paragraph={{ rows: 3 }} />
             ) : infoRows.length === 0 ? (
@@ -517,6 +612,69 @@ export default function UserProfile() {
                         </div>
                     ))}
                 </dl>
+            )}
+        </div>
+    );
+
+    // Records from the match log: the numbers a player page puts beside the totals.
+    const contribution = (match: IPlayerMatchHistory) =>
+        [match.goalsScored > 0 && plural(match.goalsScored, "goal"), match.assists > 0 && plural(match.assists, "assist")]
+            .filter(Boolean)
+            .join(", ");
+    const multiGoal = [
+        highlights.hatTricks > 0 && plural(highlights.hatTricks, "hat-trick"),
+        highlights.braces > 0 && plural(highlights.braces, "brace"),
+    ].filter(Boolean);
+    const highlightRows = [
+        highlights.bestMatch && {
+            label: "Best match",
+            value: contribution(highlights.bestMatch),
+            sub: `${fixtureLine(highlights.bestMatch)} · ${dayLabel(highlights.bestMatch.matchDate)}`,
+            to: `/fixtures/${highlights.bestMatch.matchId}`,
+        },
+        highlights.biggestWin && {
+            label: "Biggest win",
+            value: `${highlights.biggestWin.teamScore}–${highlights.biggestWin.opponentScore}`,
+            sub: `vs ${highlights.biggestWin.opponentTeamName || "—"} · ${dayLabel(highlights.biggestWin.matchDate)}`,
+            to: `/fixtures/${highlights.biggestWin.matchId}`,
+        },
+        highlights.unbeaten && {
+            label: "Unbeaten run",
+            value: matchCount(highlights.unbeaten.length),
+            sub: spanLabel(highlights.unbeaten.last.matchDate, highlights.unbeaten.first.matchDate),
+        },
+        played > 0 && {
+            label: "Scored in",
+            value: `${highlights.scoredIn} of ${matchCount(played)}`,
+            sub: multiGoal.length > 0 ? multiGoal.join(" · ") : `${Math.round((highlights.scoredIn / played) * 100)}% of their matches`,
+        },
+    ].filter(Boolean) as Array<{ label: string; value: string; sub: string; to?: string }>;
+
+    const highlightsBlock = (
+        <div className="pf-ov">
+            <h2 className="pf-ov__title">Highlights</h2>
+            {isLoadingHistory ? (
+                <Skeleton active title={false} paragraph={{ rows: 3 }} />
+            ) : highlightRows.length === 0 ? (
+                <span className="pf-faint pf-ov__empty">Records show here once they have played.</span>
+            ) : (
+                <ul className="pf-hls">
+                    {highlightRows.map(row => (
+                        <li key={row.label} className="pf-hl">
+                            <span className="pf-hl__label">{row.label}</span>
+                            {row.to ? (
+                                <Link to={row.to} className="pf-hl__value">
+                                    {row.value}
+                                </Link>
+                            ) : (
+                                <span className="pf-hl__value">{row.value}</span>
+                            )}
+                            <span className="pf-hl__sub" title={row.sub}>
+                                {row.sub}
+                            </span>
+                        </li>
+                    ))}
+                </ul>
             )}
         </div>
     );
@@ -663,9 +821,9 @@ export default function UserProfile() {
                                         </span>
                                         <span
                                             className="pf-log__sum"
-                                            aria-label={`${plural(group.matches.length, "match")}: ${sum.w} won, ${sum.d} drawn, ${sum.l} lost`}
+                                            aria-label={`${matchCount(group.matches.length)}: ${sum.w} won, ${sum.d} drawn, ${sum.l} lost`}
                                         >
-                                            <span className="pf-faint">{plural(group.matches.length, "match")}</span>
+                                            <span className="pf-faint">{matchCount(group.matches.length)}</span>
                                             <span>
                                                 <b className="pf-w">{sum.w}W</b> <b className="pf-d">{sum.d}D</b> <b className="pf-l">{sum.l}L</b>
                                             </span>
@@ -829,9 +987,9 @@ export default function UserProfile() {
             {hero}
 
             <section className="pf-overview club-rise" aria-label="Overview">
-                {positionBlock}
                 {formBlock}
                 {perMatchBlock}
+                {highlightsBlock}
                 {infoBlock}
             </section>
 
