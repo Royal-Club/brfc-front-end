@@ -1,47 +1,70 @@
-import React, { useState } from "react";
-import { Card, Empty, Typography, Spin, theme, Button, Modal, message, Tooltip, Space, Tag, Form, InputNumber } from "antd";
-import { DeleteOutlined, EditOutlined } from "@ant-design/icons";
+import React, { useMemo, useState } from "react";
+import { Dropdown, Form, InputNumber, Modal, Spin, Tooltip, message } from "antd";
+import type { MenuProps } from "antd";
+import { DeleteOutlined, EditOutlined, MoreOutlined, RightOutlined } from "@ant-design/icons";
 import { useSelector } from "react-redux";
 import { IMatchEvent } from "../../../state/features/fixtures/fixtureTypes";
 import { useGetMatchEventsQuery, useDeleteMatchEventMutation, useUpdateMatchEventMutation } from "../../../state/features/fixtures/fixturesSlice";
 import { selectLoginInfo } from "../../../state/slices/loginInfoSlice";
 import { canConductMatches, isSuperAdmin } from "../../../utils/roleUtils";
-import { goalCreditedTeamId } from "../../../utils/matchResult";
-
-// Import event images
-import goalIcon from "../../../assets/matchDetails/goal.png";
-import assistIcon from "../../../assets/matchDetails/assist.png";
-import yellowCardIcon from "../../../assets/matchDetails/yolo_card.png";
-import redCardIcon from "../../../assets/matchDetails/red_card.png";
-import substituteIcon from "../../../assets/matchDetails/substitute.png";
-import injuryIcon from "../../../assets/matchDetails/injury.png";
-
-const { Text } = Typography;
-const { useToken } = theme;
+import { goalCreditedTeamId, isScoringEvent, OWN_GOAL_LABEL } from "../../../utils/matchResult";
+import { serverTime } from "../../../utils/matchTime";
+import MatchEventIcon, { eventLabel } from "./MatchEventIcon";
+import { teamInitials } from "./MatchScoreboard";
 
 interface MatchEventTimelineProps {
   matchId: number;
   homeTeamId: number;
   awayTeamId: number;
+  homeTeamName?: string;
+  awayTeamName?: string;
   matchDurationMinutes?: number;
   elapsedTimeSeconds?: number;
   startedAt?: string | null;
   completedAt?: string | null;
   /** Decides who may edit or delete events, as on the server. */
   matchStatus?: string;
+  /** Shows only the latest few, newest first, with no order switch. */
+  limit?: number;
+  title?: string;
+  /** Offers a link to the full timeline, for the short list on the live control tab. */
+  onShowAll?: () => void;
 }
+
+const isSystemEvent = (event: IMatchEvent) =>
+  event.eventType === "MATCH_STARTED" || event.eventType === "MATCH_COMPLETED";
+
+/** Kick-off first and the final whistle last, whatever minute they were stamped with. */
+const phaseOf = (event: IMatchEvent) =>
+  event.eventType === "MATCH_STARTED" ? 0 : event.eventType === "MATCH_COMPLETED" ? 2 : 1;
+
+const clockText = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
+/** The legend: what happened in the match, counted. Own goals count with the goals. */
+const LEGEND = [
+  { key: "goals", icon: "GOAL", types: ["GOAL", "OWN_GOAL"], one: "goal", many: "goals" },
+  { key: "yellow", icon: "YELLOW_CARD", types: ["YELLOW_CARD"], one: "yellow card", many: "yellow cards" },
+  { key: "red", icon: "RED_CARD", types: ["RED_CARD"], one: "red card", many: "red cards" },
+  { key: "subs", icon: "SUBSTITUTION", types: ["SUBSTITUTION"], one: "substitution", many: "substitutions" },
+  { key: "injury", icon: "INJURY", types: ["INJURY"], one: "injury", many: "injuries" },
+];
 
 export default function MatchEventTimeline({
   matchId,
   homeTeamId,
   awayTeamId,
+  homeTeamName,
+  awayTeamName,
   matchDurationMinutes,
   elapsedTimeSeconds,
   startedAt,
   completedAt,
   matchStatus,
+  limit,
+  title = "Match events",
+  onShowAll,
 }: MatchEventTimelineProps) {
-  const { token } = useToken();
   const [form] = Form.useForm();
   const { data: eventsData, isLoading, refetch } = useGetMatchEventsQuery({ matchId });
   const [deleteMatchEvent] = useDeleteMatchEventMutation();
@@ -59,80 +82,63 @@ export default function MatchEventTimeline({
       ? false
       : canConductMatches(roles);
 
-  const events = eventsData?.content || [];
+  // While a match is being played the newest event is the one people look for.
+  const live = matchStatus === "ONGOING" || matchStatus === "PAUSED";
+  const [newestFirst, setNewestFirst] = useState(live);
+  const showNewestFirst = limit != null || newestFirst;
 
-  // Helper function to format event time as MM:SS
-  const formatEventTime = (event: IMatchEvent): string => {
-    // For MATCH_STARTED, always show 0:00
-    if (event.eventType === "MATCH_STARTED") {
-      return "0:00";
-    }
-    
-    // For MATCH_COMPLETED, the final clock time: the time played, pauses excluded. Matches completed
-    // before the clock kept it fall back to kick-off to final whistle.
-    if (event.eventType === "MATCH_COMPLETED") {
-      if (elapsedTimeSeconds) {
-        const minutes = Math.floor(elapsedTimeSeconds / 60);
-        const seconds = elapsedTimeSeconds % 60;
-        return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-      }
-      if (startedAt && completedAt) {
-        try {
-          const startTime = new Date(startedAt).getTime();
-          const endTime = new Date(completedAt).getTime();
-          const diffSeconds = Math.floor((endTime - startTime) / 1000);
-          if (diffSeconds >= 0) {
-            const minutes = Math.floor(diffSeconds / 60);
-            const seconds = diffSeconds % 60;
-            return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-          }
-        } catch (e) {
-          // Fall through to other methods
-        }
-      }
-      // Fallback to matchDurationMinutes or elapsedTimeSeconds
-      if (matchDurationMinutes) {
-        const minutes = matchDurationMinutes;
-        const seconds = 0; // Completed at full duration
-        return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-      } else if (elapsedTimeSeconds !== undefined && elapsedTimeSeconds !== null) {
-        const minutes = Math.floor(elapsedTimeSeconds / 60);
-        const seconds = elapsedTimeSeconds % 60;
-        return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-      } else if (event.eventTime > 0) {
-        // Fallback to eventTime if available
-        const minutes = event.eventTime;
-        return `${minutes}:00`;
-      }
-      return "0:00";
-    }
-    
-    // For regular events, eventTime is the source of truth (supports manual/edited minute).
+  const events = useMemo(() => eventsData?.content || [], [eventsData]);
+
+  // The minute an event happened in. eventTime is the source of truth (it may have been typed in or
+  // corrected); an event from before the server kept it is timed from kick-off to when it was recorded.
+  const minuteOf = (event: IMatchEvent): number => {
     if (event.eventTime !== undefined && event.eventTime !== null) {
-      const minutes = Math.max(0, Math.floor(Number(event.eventTime) || 0));
-      return `${minutes}:00`;
+      return Math.max(0, Math.floor(Number(event.eventTime) || 0));
     }
-
-    // Fallback to createdDate-based calculation for legacy events missing eventTime.
-    if (startedAt && event.createdDate) {
-      try {
-        const startTime = new Date(startedAt).getTime();
-        const eventTime = new Date(event.createdDate).getTime();
-        const diffSeconds = Math.floor((eventTime - startTime) / 1000);
-        if (diffSeconds >= 0) {
-          const minutes = Math.floor(diffSeconds / 60);
-          const seconds = diffSeconds % 60;
-          return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-        }
-      } catch (e) {
-        // Fall through to default
-      }
-    }
-    
-    // Fallback: eventTime is in minutes, show as MM:00
-    const minutes = event.eventTime || 0;
-    return `${minutes}:00`;
+    const elapsed = (serverTime(event.createdDate) - serverTime(startedAt)) / 60000;
+    return Number.isFinite(elapsed) && elapsed >= 0 ? Math.floor(elapsed) : 0;
   };
+
+  // The final whistle reads the clock as it stopped: the time played, pauses excluded. Matches
+  // completed before the clock kept it fall back to kick-off to final whistle, then the set length.
+  const fullTimeText = (event: IMatchEvent): string => {
+    if (elapsedTimeSeconds) return clockText(elapsedTimeSeconds);
+    const played = Math.floor((serverTime(completedAt) - serverTime(startedAt)) / 1000);
+    if (Number.isFinite(played) && played >= 0) return clockText(played);
+    if (matchDurationMinutes) return `${matchDurationMinutes}:00`;
+    if (event.eventTime > 0) return `${event.eventTime}:00`;
+    return "0:00";
+  };
+
+  const chronological = useMemo(
+    () =>
+      [...events].sort(
+        (a, b) => phaseOf(a) - phaseOf(b) || minuteOf(a) - minuteOf(b) || a.id - b.id
+      ),
+    // minuteOf reads startedAt only for events without a minute.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [events, startedAt]
+  );
+
+  // The score as it stood after each goal, e.g. "2–1".
+  const scoreAfter = useMemo(() => {
+    const running = new Map<number, string>();
+    let home = 0;
+    let away = 0;
+    chronological.forEach((event) => {
+      if (!isScoringEvent(event)) return;
+      const credited = goalCreditedTeamId(event, homeTeamId, awayTeamId);
+      if (credited === homeTeamId) home += 1;
+      else if (credited === awayTeamId) away += 1;
+      else return;
+      running.set(event.id, `${home}–${away}`);
+    });
+    return running;
+  }, [chronological, homeTeamId, awayTeamId]);
+
+  const regular = chronological.filter((event) => !isSystemEvent(event));
+  const ordered = showNewestFirst ? [...chronological].reverse() : chronological;
+  const shown = limit != null ? ordered.slice(0, limit) : ordered;
 
   const handleDeleteEvent = async (eventId: number) => {
     Modal.confirm({
@@ -152,29 +158,29 @@ export default function MatchEventTimeline({
           console.error("Delete event error:", error);
           // Handle different error statuses - safely extract error message
           let errorMessage = "Failed to delete event";
-          
+
           try {
             // RTK Query error structure: error.data or error.error
             const errorData = error?.data || error?.error || error;
-            
+
             // Check status code
             const status = error?.status || errorData?.statusCode || errorData?.status;
-            
+
             if (status === 409 || status === "CONFLICT") {
-              errorMessage = errorData?.message || 
-                            errorData?.detail || 
-                            errorData?.error || 
+              errorMessage = errorData?.message ||
+                            errorData?.detail ||
+                            errorData?.error ||
                             "Cannot delete events from completed matches. The match has already been completed.";
             } else if (status === 404 || status === "NOT_FOUND") {
-              errorMessage = errorData?.message || 
-                            errorData?.detail || 
+              errorMessage = errorData?.message ||
+                            errorData?.detail ||
                             "Event not found. It may have already been deleted.";
             } else {
               // Try to extract message from various possible locations
-              errorMessage = errorData?.message || 
-                           errorData?.detail || 
-                           errorData?.error || 
-                           error?.message || 
+              errorMessage = errorData?.message ||
+                           errorData?.detail ||
+                           errorData?.error ||
+                           error?.message ||
                            (typeof errorData === 'string' ? errorData : "Failed to delete event");
             }
           } catch (parseError) {
@@ -182,7 +188,7 @@ export default function MatchEventTimeline({
             console.error("Error parsing error object:", parseError);
             errorMessage = "Failed to delete event. The match may have been completed.";
           }
-          
+
           message.error(errorMessage);
           // Don't reject the promise - let the modal close after showing the error
           // This prevents uncaught promise rejection errors
@@ -231,955 +237,202 @@ export default function MatchEventTimeline({
     }
   };
 
-  // Helper function to get event icon image
-  const getEventIcon = (eventType: string): string => {
-    switch (eventType) {
-      case "GOAL":
-      case "OWN_GOAL":
-        return goalIcon;
-      case "ASSIST":
-        return assistIcon;
-      case "YELLOW_CARD":
-        return yellowCardIcon;
-      case "RED_CARD":
-        return redCardIcon;
-      case "SUBSTITUTION":
-        return substituteIcon;
-      case "INJURY":
-        return injuryIcon;
-      case "MATCH_STARTED":
-      case "MATCH_COMPLETED":
-        // Use goal icon as placeholder for system events
-        return goalIcon;
-      default:
-        return goalIcon;
-    }
-  };
-
-  // Helper function to get event color
-  const getEventColor = (eventType: string): string => {
-    switch (eventType) {
-      case "GOAL":
-        return "#52c41a";
-      case "OWN_GOAL":
-        return "#13c2c2";
-      case "ASSIST":
-        return "#1890ff";
-      case "YELLOW_CARD":
-        return "#faad14";
-      case "RED_CARD":
-        return "#f5222d";
-      case "SUBSTITUTION":
-        return "#722ed1";
-      case "INJURY":
-        return "#fa8c16";
-      case "MATCH_STARTED":
-        return "#52c41a"; // Green for start
-      case "MATCH_COMPLETED":
-        return "#1890ff"; // Blue for completion
-      default:
-        return "#8c8c8c";
-    }
-  };
-
-  if (isLoading) {
+  const actionsFor = (event: IMatchEvent) => {
+    if (!canChangeEvents) return null;
+    const items: MenuProps["items"] = [
+      { key: "edit", icon: <EditOutlined />, label: "Change minute" },
+      { key: "delete", icon: <DeleteOutlined />, label: "Delete event", danger: true },
+    ];
     return (
-      <div style={{ height: 500, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <Spin size="large" />
-      </div>
-    );
-  }
-
-  if (events.length === 0) {
-    return (
-      <div style={{ height: 500, display: "flex", alignItems: "center", justifyContent: "center" }}>
-        <Empty
-          description="No events recorded yet"
-          image={Empty.PRESENTED_IMAGE_SIMPLE}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div style={{ position: "relative" }}>
-      {/* Header */}
-      <div className="timeline-header" style={{
-        marginBottom: 16,
-        paddingBottom: 12,
-        borderBottom: `1px solid ${token.colorBorder}`,
-        display: "flex",
-        alignItems: "center",
-        gap: 8,
-      }}>
-        <span style={{ fontSize: 16, fontWeight: 600 }}>Match Events Timeline</span>
-        <Tag color="blue" style={{ fontSize: 11 }}>{events.length} events</Tag>
-      </div>
-
-      <div
-        className="timeline-container"
-        style={{
-          position: "relative",
-          overflowY: "auto",
-          overflowX: "hidden",
-          maxHeight: "540px",
-          paddingBottom: 20,
+      <Dropdown
+        trigger={["click"]}
+        placement="bottomRight"
+        menu={{
+          items,
+          onClick: ({ key, domEvent }) => {
+            domEvent.stopPropagation();
+            if (key === "edit") openEditModal(event);
+            else handleDeleteEvent(event.id);
+          },
         }}
       >
-        <div style={{ position: "relative", minHeight: "100%" }}>
-          {/* Center Timeline Line - starts from bottom of Match Started, ends at top of Match Completed */}
-          <div
-            className="timeline-dotted-line"
-            style={{
-              position: "absolute",
-              left: "50%",
-              top: "115px",
-              width: 0,
-              height: "calc(100% - 200px)",
-              borderLeft: `3px dotted ${token.colorBorder}`,
-              transform: "translateX(-50%)",
-              zIndex: 0,
-              pointerEvents: "none",
-            }}
-          />
+        <button type="button" className="mx-more" aria-label={`Change or delete: ${eventLabel(event.eventType)}`}>
+          <MoreOutlined />
+        </button>
+      </Dropdown>
+    );
+  };
 
-          {/* Events */}
-          {events.map((event: IMatchEvent, index: number) => {
-          // System events (MATCH_STARTED, MATCH_COMPLETED) are centered
-          const isSystemEvent = event.eventType === "MATCH_STARTED" || event.eventType === "MATCH_COMPLETED";
-          // An own goal sits with the side it counts for; every other event with the player's team.
-          const sideTeamId =
-            event.eventType === "OWN_GOAL"
-              ? goalCreditedTeamId(event, homeTeamId, awayTeamId)
-              : event.teamId;
-          const isHomeTeam = sideTeamId != null && sideTeamId === homeTeamId;
-          const eventColor = getEventColor(event.eventType);
+  const counts = LEGEND.map((entry) => ({
+    ...entry,
+    count: regular.filter((event) => entry.types.includes(event.eventType)).length,
+  })).filter((entry) => entry.count > 0);
 
-          // Render system events centered
-          if (isSystemEvent) {
-            return (
-              <div
-                key={event.id}
-                className="timeline-system-event"
-                style={{
-                  position: "relative",
-                  marginBottom: 24,
-                  marginTop: 12,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  paddingLeft: 24,
-                  paddingRight: 24,
-                  minHeight: 80,
-                }}
-              >
-                {/* Timeline Circle */}
-                <div
-                  className="timeline-circle-wrapper"
-                  style={{
-                    position: "absolute",
-                    left: "50%",
-                    top: 0,
-                    transform: "translateX(-50%)",
-                    zIndex: 2,
-                  }}
-                >
-                  <div
-                    className="timeline-circle timeline-circle-system"
-                    style={{
-                      width: 50,
-                      height: 50,
-                      borderRadius: "50%",
-                      background: eventColor,
-                      border: `4px solid ${token.colorBgContainer}`,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      boxShadow: `0 2px 8px ${eventColor}40`,
-                    }}
-                  >
-                    <Text
-                      strong
-                      style={{
-                        fontSize: 12,
-                        color: "white",
-                      }}
-                    >
-                      {formatEventTime(event)}
-                    </Text>
-                  </div>
-                </div>
+  const emptyNote =
+    matchStatus === "SCHEDULED"
+      ? "Goals, cards and substitutions show here once the match kicks off."
+      : matchStatus === "CANCELLED"
+      ? "This match was cancelled."
+      : live
+      ? "Goals, cards and substitutions show here as they are recorded."
+      : "No events were recorded for this match.";
 
-                {/* Centered Event Card */}
-                <Card
-                  size="small"
-                  hoverable
-                  className="timeline-event-card timeline-system-card"
-                  style={{
-                    background: `linear-gradient(135deg, ${eventColor}15 0%, ${eventColor}08 100%)`,
-                    border: `2px solid ${eventColor}50`,
-                    borderRadius: 12,
-                    boxShadow: `0 4px 12px ${eventColor}20`,
-                    position: "relative",
-                    overflow: "visible",
-                    transition: "all 0.3s ease",
-                    width: "75%",
-                    maxWidth: 500,
-                    marginTop: 30,
-                    marginBottom: 20,
-                  }}
-                  bodyStyle={{ padding: "16px 20px" }}
-                >
-                  {canChangeEvents && (
-                    <Space size={4} style={{ position: "absolute", top: 4, right: 4, zIndex: 100 }}>
-                      <Tooltip title="Edit Event">
-                        <Button
-                          type="text"
-                          size="small"
-                          icon={<EditOutlined />}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openEditModal(event);
-                          }}
-                          style={{
-                            padding: "4px 8px",
-                            minWidth: 32,
-                            height: 32,
-                            background: "rgba(255, 255, 255, 0.95)",
-                            boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
-                            borderRadius: 4,
-                            color: "rgba(0, 0, 0, 0.85)",
-                          }}
-                        />
-                      </Tooltip>
-                      <Tooltip title="Delete Event">
-                        <Button
-                          type="text"
-                          danger
-                          size="small"
-                          icon={<DeleteOutlined />}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteEvent(event.id);
-                          }}
-                          style={{
-                            padding: "4px 8px",
-                            minWidth: 32,
-                            height: 32,
-                            background: "rgba(255, 255, 255, 0.95)",
-                            boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
-                            borderRadius: 4,
-                          }}
-                        />
-                      </Tooltip>
-                    </Space>
-                  )}
-                  <div style={{
-                    textAlign: "center",
-                    wordWrap: "break-word",
-                    overflowWrap: "break-word",
-                    whiteSpace: "normal",
-                  }}>
-                    <Text
-                      strong
-                      style={{
-                        fontSize: 18,
-                        color: eventColor,
-                        display: "block",
-                        wordBreak: "normal",
-                        whiteSpace: "normal",
-                        lineHeight: 1.4,
-                      }}
-                    >
-                      {event.eventType === "MATCH_STARTED" ? "🚀 Match Started" : "🏁 Match Completed"}
-                    </Text>
-                    
-                    {event.description && (
-                      <Text
-                        type="secondary"
-                        style={{
-                          fontSize: 12,
-                          display: "block",
-                          marginTop: 6,
-                          wordBreak: "normal",
-                          whiteSpace: "normal",
-                          lineHeight: 1.4,
-                        }}
-                      >
-                        {event.description}
-                      </Text>
-                    )}
-                  </div>
-                </Card>
-              </div>
-            );
-          }
+  const renderRow = (event: IMatchEvent) => {
+    if (isSystemEvent(event)) {
+      const started = event.eventType === "MATCH_STARTED";
+      const note = event.description && !/^match (started|completed)\.?$/i.test(event.description.trim())
+        ? event.description
+        : null;
+      return (
+        <li key={event.id} className={`mx-tl__sys${started ? "" : " mx-tl__sys--ft"}`}>
+          <span className="mx-tl__sysline" aria-hidden="true" />
+          <span className="mx-tl__syslabel">
+            <b>{eventLabel(event.eventType)}</b>
+            <span className="mx-tl__sysclock">{started ? "0:00" : fullTimeText(event)}</span>
+            {note && <span className="mx-tl__sysnote">{note}</span>}
+          </span>
+          <span className="mx-tl__sysline" aria-hidden="true" />
+          {actionsFor(event)}
+        </li>
+      );
+    }
 
-          return (
-            <div
-              key={event.id}
-              className={`timeline-event ${isHomeTeam ? 'timeline-event-home' : 'timeline-event-away'}`}
-              style={{
-                position: "relative",
-                marginBottom: 16,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: isHomeTeam ? "flex-start" : "flex-end",
-                paddingLeft: 16,
-                paddingRight: 16,
-              }}
-            >
-              {/* Home Team Event (Left Side) */}
-              {isHomeTeam && (
-                <>
-                  <div
-                    className="timeline-event-card-wrapper"
-                    style={{
-                      flex: "0 0 45%",
-                      textAlign: "right",
-                      paddingRight: 12,
-                    }}
-                  >
-                    <Card
-                      size="small"
-                      hoverable
-                      className="timeline-event-card"
-                      style={{
-                        background: `linear-gradient(135deg, ${eventColor}15 0%, ${eventColor}08 100%)`,
-                        border: `2px solid ${eventColor}50`,
-                        borderRadius: 12,
-                        boxShadow: `0 4px 12px ${eventColor}20`,
-                        position: "relative",
-                        overflow: "hidden",
-                        transition: "all 0.3s ease",
-                      }}
-                      bodyStyle={{ padding: 0 }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.transform = "translateX(-4px)";
-                        e.currentTarget.style.boxShadow = `0 6px 16px ${eventColor}30`;
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = "translateX(0)";
-                        e.currentTarget.style.boxShadow = `0 4px 12px ${eventColor}20`;
-                      }}
-                    >
-                      {canChangeEvents && (
-                        <Space size={4} style={{ position: "absolute", top: 4, left: 4, zIndex: 100 }}>
-                          <Tooltip title="Edit Event">
-                            <Button
-                              type="text"
-                              size="small"
-                              icon={<EditOutlined />}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openEditModal(event);
-                              }}
-                              style={{
-                                padding: "4px 8px",
-                                minWidth: 32,
-                                height: 32,
-                                background: "rgba(255, 255, 255, 0.95)",
-                                boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
-                                borderRadius: 4,
-                                color: "rgba(0, 0, 0, 0.85)",
-                              }}
-                            />
-                          </Tooltip>
-                          <Tooltip title="Delete Event">
-                            <Button
-                              type="text"
-                              danger
-                              size="small"
-                              icon={<DeleteOutlined />}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDeleteEvent(event.id);
-                              }}
-                              style={{
-                                padding: "4px 8px",
-                                minWidth: 32,
-                                height: 32,
-                                background: "rgba(255, 255, 255, 0.95)",
-                                boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
-                                borderRadius: 4,
-                              }}
-                            />
-                          </Tooltip>
-                        </Space>
-                      )}
-                      <div
-                        className="timeline-card-content"
-                        style={{
-                          display: "flex",
-                          alignItems: "stretch",
-                          minHeight: 70,
-                        }}
-                      >
-                        {/* Text Content */}
-                        <div
-                          className="timeline-card-text"
-                          style={{
-                            flex: 1,
-                            padding: "12px 16px",
-                            display: "flex",
-                            flexDirection: "column",
-                            justifyContent: "center",
-                            gap: 4,
-                          }}
-                        >
-                          <Text
-                            strong
-                            style={{
-                              fontSize: 13,
-                              color: eventColor,
-                              display: "block",
-                              textAlign: "right",
-                            }}
-                          >
-                            {event.eventType === "MATCH_STARTED" 
-                              ? "Match Started" 
-                              : event.eventType === "MATCH_COMPLETED"
-                              ? "Match Completed"
-                              : event.eventType.replace("_", " ")}
-                          </Text>
-                          {event.eventType !== "MATCH_STARTED" && event.eventType !== "MATCH_COMPLETED" && (
-                            <Text
-                              strong
-                              style={{
-                                fontSize: 14,
-                                display: "block",
-                                textAlign: "right",
-                              }}
-                            >
-                              {event.playerName}
-                            </Text>
-                          )}
-                          {event.eventType === "GOAL" && event.relatedPlayerName && (
-                            <Text
-                              style={{
-                                fontSize: 12,
-                                color: "#1890ff",
-                                display: "block",
-                                textAlign: "right",
-                                marginTop: 2,
-                                fontStyle: "italic",
-                              }}
-                            >
-                              🎯 Assist: {event.relatedPlayerName}
-                            </Text>
-                          )}
-                          {event.description && (
-                            <Text
-                              type="secondary"
-                              style={{
-                                fontSize: 11,
-                                fontStyle: "italic",
-                                display: "block",
-                                textAlign: "right",
-                                marginTop: 4,
-                              }}
-                            >
-                              {event.description}
-                            </Text>
-                          )}
-                        </div>
-                        {/* Image taking full height */}
-                        <div
-                          className="timeline-card-image"
-                          style={{
-                            width: 80,
-                            background: `linear-gradient(135deg, ${eventColor}25 0%, ${eventColor}15 100%)`,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            borderLeft: `2px solid ${eventColor}30`,
-                          }}
-                        >
-                          <img
-                            src={getEventIcon(event.eventType)}
-                            alt={event.eventType}
-                            style={{
-                              width: 48,
-                              height: 48,
-                              objectFit: "contain",
-                            }}
-                          />
-                        </div>
-                      </div>
-                    </Card>
-                  </div>
+    // An own goal sits with the side it counts for; every other event with the player's team.
+    const sideTeamId =
+      event.eventType === "OWN_GOAL" ? goalCreditedTeamId(event, homeTeamId, awayTeamId) : event.teamId;
+    const side = sideTeamId != null && sideTeamId === homeTeamId ? "home" : "away";
+    const sideName = side === "home" ? homeTeamName : awayTeamName;
+    const score = scoreAfter.get(event.id);
+    const goal = isScoringEvent(event);
 
-                  {/* Timeline Circle */}
-                  <div
-                    className="timeline-circle-wrapper"
-                    style={{
-                      position: "absolute",
-                      left: "50%",
-                      transform: "translateX(-50%)",
-                      zIndex: 2,
-                    }}
-                  >
-                    <div
-                      className="timeline-circle"
-                      style={{
-                        width: 40,
-                        height: 40,
-                        borderRadius: "50%",
-                        background: eventColor,
-                        border: `4px solid ${token.colorBgContainer}`,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        boxShadow: `0 2px 8px ${eventColor}40`,
-                      }}
-                    >
-                      <Text
-                        strong
-                        style={{
-                          fontSize: 11,
-                          color: "white",
-                        }}
-                      >
-                        {formatEventTime(event)}
-                      </Text>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {/* Away Team Event (Right Side) */}
-              {!isHomeTeam && (
-                <>
-                  {/* Timeline Circle */}
-                  <div
-                    className="timeline-circle-wrapper"
-                    style={{
-                      position: "absolute",
-                      left: "50%",
-                      transform: "translateX(-50%)",
-                      zIndex: 2,
-                    }}
-                  >
-                    <div
-                      className="timeline-circle"
-                      style={{
-                        width: 40,
-                        height: 40,
-                        borderRadius: "50%",
-                        background: eventColor,
-                        border: `4px solid ${token.colorBgContainer}`,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        boxShadow: `0 2px 8px ${eventColor}40`,
-                      }}
-                    >
-                      <Text
-                        strong
-                        style={{
-                          fontSize: 11,
-                          color: "white",
-                        }}
-                      >
-                        {formatEventTime(event)}
-                      </Text>
-                    </div>
-                  </div>
-
-                  <div
-                    className="timeline-event-card-wrapper"
-                    style={{
-                      flex: "0 0 45%",
-                      textAlign: "left",
-                      paddingLeft: 12,
-                    }}
-                  >
-                    <Card
-                      size="small"
-                      hoverable
-                      className="timeline-event-card"
-                      style={{
-                        background: `linear-gradient(135deg, ${eventColor}15 0%, ${eventColor}08 100%)`,
-                        border: `2px solid ${eventColor}50`,
-                        borderRadius: 12,
-                        boxShadow: `0 4px 12px ${eventColor}20`,
-                        position: "relative",
-                        overflow: "hidden",
-                        transition: "all 0.3s ease",
-                      }}
-                      bodyStyle={{ padding: 0 }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.transform = "translateX(4px)";
-                        e.currentTarget.style.boxShadow = `0 6px 16px ${eventColor}30`;
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = "translateX(0)";
-                        e.currentTarget.style.boxShadow = `0 4px 12px ${eventColor}20`;
-                      }}
-                    >
-                      {canChangeEvents && (
-                        <Space size={4} style={{ position: "absolute", top: 4, right: 4, zIndex: 100 }}>
-                          <Tooltip title="Edit Event">
-                            <Button
-                              type="text"
-                              size="small"
-                              icon={<EditOutlined />}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openEditModal(event);
-                              }}
-                              style={{
-                                padding: "4px 8px",
-                                minWidth: 32,
-                                height: 32,
-                                background: "rgba(255, 255, 255, 0.95)",
-                                boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
-                                borderRadius: 4,
-                                color: "rgba(0, 0, 0, 0.85)",
-                              }}
-                            />
-                          </Tooltip>
-                          <Tooltip title="Delete Event">
-                            <Button
-                              type="text"
-                              danger
-                              size="small"
-                              icon={<DeleteOutlined />}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDeleteEvent(event.id);
-                              }}
-                              style={{
-                                padding: "4px 8px",
-                                minWidth: 32,
-                                height: 32,
-                                background: "rgba(255, 255, 255, 0.95)",
-                                boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
-                                borderRadius: 4,
-                              }}
-                            />
-                          </Tooltip>
-                        </Space>
-                      )}
-                      <div
-                        className="timeline-card-content"
-                        style={{
-                          display: "flex",
-                          alignItems: "stretch",
-                          minHeight: 70,
-                        }}
-                      >
-                        {/* Image taking full height */}
-                        <div
-                          className="timeline-card-image"
-                          style={{
-                            width: 80,
-                            background: `linear-gradient(135deg, ${eventColor}25 0%, ${eventColor}15 100%)`,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            borderRight: `2px solid ${eventColor}30`,
-                          }}
-                        >
-                          <img
-                            src={getEventIcon(event.eventType)}
-                            alt={event.eventType}
-                            style={{
-                              width: 48,
-                              height: 48,
-                              objectFit: "contain",
-                            }}
-                          />
-                        </div>
-                        {/* Text Content */}
-                        <div
-                          className="timeline-card-text"
-                          style={{
-                            flex: 1,
-                            padding: "12px 16px",
-                            display: "flex",
-                            flexDirection: "column",
-                            justifyContent: "center",
-                            gap: 4,
-                          }}
-                        >
-                          <Text
-                            strong
-                            style={{
-                              fontSize: 13,
-                              color: eventColor,
-                              display: "block",
-                              textAlign: "left",
-                            }}
-                          >
-                            {event.eventType === "MATCH_STARTED" 
-                              ? "Match Started" 
-                              : event.eventType === "MATCH_COMPLETED"
-                              ? "Match Completed"
-                              : event.eventType.replace("_", " ")}
-                          </Text>
-                          {event.eventType !== "MATCH_STARTED" && event.eventType !== "MATCH_COMPLETED" && (
-                            <Text
-                              strong
-                              style={{
-                                fontSize: 14,
-                                display: "block",
-                                textAlign: "left",
-                              }}
-                            >
-                              {event.playerName}
-                            </Text>
-                          )}
-                          {event.eventType === "GOAL" && event.relatedPlayerName && (
-                            <Text
-                              style={{
-                                fontSize: 12,
-                                color: "#1890ff",
-                                display: "block",
-                                textAlign: "left",
-                                marginTop: 2,
-                                fontStyle: "italic",
-                              }}
-                            >
-                              🎯 Assist: {event.relatedPlayerName}
-                            </Text>
-                          )}
-                          {event.description && (
-                            <Text
-                              type="secondary"
-                              style={{
-                                fontSize: 11,
-                                fontStyle: "italic",
-                                display: "block",
-                                textAlign: "left",
-                                marginTop: 4,
-                              }}
-                            >
-                              {event.description}
-                            </Text>
-                          )}
-                        </div>
-                      </div>
-                    </Card>
-                  </div>
-                </>
-              )}
+    return (
+      <li key={event.id} className={`mx-tl__row${goal ? " is-goal" : ""}`}>
+        <span className="mx-tl__min">{minuteOf(event)}'</span>
+        <div className={`mx-tl__ev mx-tl__ev--${side}`}>
+          <span className={`mx-tl__icon mx-tl__icon--${event.eventType.toLowerCase()}`}>
+            <MatchEventIcon type={event.eventType} size={18} title={eventLabel(event.eventType)} />
+          </span>
+          <div className="mx-tl__text">
+            <div className="mx-tl__who">
+              {event.playerName || "Unknown player"}
+              {event.eventType === "OWN_GOAL" && <em> {OWN_GOAL_LABEL}</em>}
             </div>
-          );
-        })}
+            <div className="mx-tl__what">
+              <span>{eventLabel(event.eventType)}</span>
+              {score && <b className="mx-tl__score">{score}</b>}
+              {event.eventType === "GOAL" && event.relatedPlayerName && (
+                <span className="mx-tl__assist">Assist: {event.relatedPlayerName}</span>
+              )}
+              {event.description && <span className="mx-tl__note">{event.description}</span>}
+            </div>
+          </div>
+          {sideName && (
+            <i className="mx-crest mx-crest--xs mx-tl__crest" title={sideName} aria-label={sideName}>
+              {teamInitials(sideName)}
+            </i>
+          )}
+          {actionsFor(event)}
         </div>
+      </li>
+    );
+  };
+
+  return (
+    <section className="mx-panel mx-events" aria-label={title}>
+      <div className="mx-panel__head">
+        <h3 className="mx-panel__title">
+          {title}
+          {regular.length > 0 && <span className="mx-count">{regular.length}</span>}
+        </h3>
+        {counts.length > 0 && limit == null && (
+          <ul className="mx-legend" aria-label="In this match">
+            {counts.map((entry) => (
+              <Tooltip key={entry.key} title={`${entry.count} ${entry.count === 1 ? entry.one : entry.many}`}>
+                <li className="mx-legend__item" aria-label={`${entry.count} ${entry.count === 1 ? entry.one : entry.many}`}>
+                  <MatchEventIcon type={entry.icon} size={14} />
+                  <span>{entry.count}</span>
+                </li>
+              </Tooltip>
+            ))}
+          </ul>
+        )}
+        {limit == null && chronological.length > 1 && (
+          <div className="mx-seg" role="group" aria-label="Order">
+            <button type="button" className={`mx-seg__btn${!newestFirst ? " is-on" : ""}`} aria-pressed={!newestFirst} onClick={() => setNewestFirst(false)}>
+              Kick-off first
+            </button>
+            <button type="button" className={`mx-seg__btn${newestFirst ? " is-on" : ""}`} aria-pressed={newestFirst} onClick={() => setNewestFirst(true)}>
+              Latest first
+            </button>
+          </div>
+        )}
+        {onShowAll && chronological.length > 0 && (
+          <button type="button" className="mx-link" onClick={onShowAll}>
+            All events <RightOutlined />
+          </button>
+        )}
       </div>
 
-        <Modal
-          title="Edit Match Event"
-          open={isEditModalOpen}
-          onCancel={() => {
-            setIsEditModalOpen(false);
-            setEditingEvent(null);
-            form.resetFields();
-          }}
-          onOk={handleUpdateEvent}
-          confirmLoading={isUpdating}
-          okText="Save"
-        >
-          <Form form={form} layout="vertical">
-            <Form.Item
-              name="eventTime"
-              label="Event Minute"
-              rules={[{ required: true, message: "Minute is required" }]}
-            >
-              <InputNumber min={0} max={150} step={1} style={{ width: "100%" }} />
-            </Form.Item>
-          </Form>
-        </Modal>
+      {isLoading ? (
+        <div className="mx-empty"><Spin /></div>
+      ) : chronological.length === 0 ? (
+        <div className="mx-empty">
+          <MatchEventIcon type="GOAL" size={22} />
+          <b>No events yet</b>
+          <span>{emptyNote}</span>
+        </div>
+      ) : (
+        <>
+          {(homeTeamName || awayTeamName) && (
+            <div className="mx-tl__sides" aria-hidden="true">
+              <span className="mx-tl__side mx-tl__side--home">
+                {homeTeamName}
+                <i className="mx-crest mx-crest--xs">{teamInitials(homeTeamName)}</i>
+              </span>
+              <span />
+              <span className="mx-tl__side mx-tl__side--away">
+                <i className="mx-crest mx-crest--xs">{teamInitials(awayTeamName)}</i>
+                {awayTeamName}
+              </span>
+            </div>
+          )}
+          <ol className="mx-tl">{shown.map(renderRow)}</ol>
+          {limit != null && ordered.length > shown.length && onShowAll && (
+            <button type="button" className="mx-tl__more" onClick={onShowAll}>
+              {ordered.length - shown.length} earlier {ordered.length - shown.length === 1 ? "event" : "events"} <RightOutlined />
+            </button>
+          )}
+        </>
+      )}
 
-      <style>{`
-        .timeline-container::-webkit-scrollbar {
-          width: 4px;
-        }
-        .timeline-container::-webkit-scrollbar-track {
-          background: transparent;
-        }
-        .timeline-container::-webkit-scrollbar-thumb {
-          background: ${token.colorBorder};
-          border-radius: 2px;
-        }
-        .timeline-container::-webkit-scrollbar-thumb:hover {
-          background: ${token.colorBorderSecondary};
-        }
-
-        /* Mobile Responsive Styles */
-        @media (max-width: 768px) {
-          .timeline-dotted-line {
-            display: none !important;
-          }
-
-          .timeline-header {
-            flex-wrap: wrap;
-          }
-
-          .timeline-header span {
-            font-size: 14px !important;
-          }
-
-          .timeline-container {
-            max-height: 450px !important;
-          }
-
-          .timeline-event {
-            padding-left: 8px !important;
-            padding-right: 8px !important;
-            margin-bottom: 12px !important;
-          }
-
-          .timeline-event-card-wrapper {
-            flex: 0 0 100% !important;
-            padding-left: 0 !important;
-            padding-right: 0 !important;
-            text-align: center !important;
-          }
-
-          .timeline-event-home .timeline-event-card-wrapper {
-            padding-right: 0 !important;
-          }
-
-          .timeline-event-away .timeline-event-card-wrapper {
-            padding-left: 0 !important;
-          }
-
-          .timeline-circle-wrapper {
-            display: none !important;
-          }
-
-          .timeline-card-content {
-            min-height: 60px !important;
-          }
-
-          .timeline-card-text {
-            padding: 8px 12px !important;
-            font-size: 12px !important;
-          }
-
-          .timeline-card-text .ant-typography {
-            font-size: 12px !important;
-          }
-
-          .timeline-card-text strong {
-            font-size: 12px !important;
-          }
-
-          .timeline-card-image {
-            width: 60px !important;
-          }
-
-          .timeline-card-image img {
-            width: 36px !important;
-            height: 36px !important;
-          }
-
-          .timeline-system-event {
-            padding-left: 12px !important;
-            padding-right: 12px !important;
-            min-height: 60px !important;
-          }
-
-          .timeline-system-card {
-            width: 90% !important;
-            margin-top: 20px !important;
-            margin-bottom: 16px !important;
-          }
-
-          .timeline-system-card .ant-card-body {
-            padding: 12px 16px !important;
-          }
-
-          .timeline-circle-system {
-            width: 40px !important;
-            height: 40px !important;
-          }
-
-          .timeline-circle-system .ant-typography {
-            font-size: 10px !important;
-          }
-        }
-
-        @media (max-width: 480px) {
-          .timeline-header span {
-            font-size: 13px !important;
-          }
-
-          .timeline-header .ant-tag {
-            font-size: 10px !important;
-          }
-
-          .timeline-container {
-            max-height: 400px !important;
-          }
-
-          .timeline-event {
-            padding-left: 4px !important;
-            padding-right: 4px !important;
-            margin-bottom: 10px !important;
-          }
-
-          .timeline-card-text {
-            padding: 6px 8px !important;
-            font-size: 11px !important;
-          }
-
-          .timeline-card-text .ant-typography {
-            font-size: 11px !important;
-          }
-
-          .timeline-card-text strong {
-            font-size: 11px !important;
-          }
-
-          .timeline-card-image {
-            width: 50px !important;
-          }
-
-          .timeline-card-image img {
-            width: 30px !important;
-            height: 30px !important;
-          }
-
-          .timeline-system-event {
-            padding-left: 8px !important;
-            padding-right: 8px !important;
-            min-height: 50px !important;
-          }
-
-          .timeline-system-card {
-            width: 95% !important;
-            margin-top: 16px !important;
-            margin-bottom: 12px !important;
-          }
-
-          .timeline-system-card .ant-card-body {
-            padding: 10px 12px !important;
-          }
-
-          .timeline-system-card .ant-typography {
-            font-size: 14px !important;
-          }
-
-          .timeline-circle-system {
-            width: 36px !important;
-            height: 36px !important;
-          }
-
-          .timeline-circle-system .ant-typography {
-            font-size: 9px !important;
-          }
-
-          .timeline-event-card .ant-btn {
-            padding: 2px 6px !important;
-            min-width: 28px !important;
-            height: 28px !important;
-          }
-        }
-      `}</style>
-    </div>
+      <Modal
+        title="Change the minute"
+        open={isEditModalOpen}
+        onCancel={() => {
+          setIsEditModalOpen(false);
+          setEditingEvent(null);
+          form.resetFields();
+        }}
+        onOk={handleUpdateEvent}
+        confirmLoading={isUpdating}
+        okText="Save"
+      >
+        {editingEvent && (
+          <p style={{ marginBottom: 12 }}>
+            {eventLabel(editingEvent.eventType)}
+            {editingEvent.playerName ? ` · ${editingEvent.playerName}` : ""}
+          </p>
+        )}
+        <Form form={form} layout="vertical">
+          <Form.Item
+            name="eventTime"
+            label="Event Minute"
+            rules={[{ required: true, message: "Minute is required" }]}
+          >
+            <InputNumber min={0} max={150} step={1} style={{ width: "100%" }} />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </section>
   );
 }

@@ -379,13 +379,14 @@ const FormationBoard: React.FC<FormationBoardProps> = ({
 
     return (
         <div>
+            {/* Stacked rather than side by side, so two boards next to each other keep their
+                pitches level whatever each header has to say. */}
             <div
                 style={{
                     display: "flex",
-                    flexWrap: "wrap",
-                    gap: 12,
-                    alignItems: "center",
-                    justifyContent: "space-between",
+                    flexDirection: "column",
+                    alignItems: "flex-start",
+                    gap: 8,
                     marginBottom: 12,
                 }}
             >

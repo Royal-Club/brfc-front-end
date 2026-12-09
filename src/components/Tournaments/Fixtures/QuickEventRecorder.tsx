@@ -1,28 +1,13 @@
 import React, { useState } from "react";
-import {
-  Card,
-  Button,
-  Select,
-  InputNumber,
-  message,
-  Space,
-  Typography,
-  Row,
-  Col,
-  Modal,
-  Divider,
-  theme,
-} from "antd";
-import {
-  ThunderboltOutlined,
-  UserOutlined,
-} from "@ant-design/icons";
+import { Button, Input, InputNumber, Modal, Typography, message } from "antd";
+import { SearchOutlined } from "@ant-design/icons";
 import { IFixture } from "../../../state/features/fixtures/fixtureTypes";
 import { useRecordMatchEventMutation } from "../../../state/features/fixtures/fixturesSlice";
 import { calculateElapsedMinutes } from "../../../utils/matchTimeUtils";
+import useMatchClock from "../../../hooks/useMatchClock";
+import MatchEventIcon from "./MatchEventIcon";
 
 const { Text } = Typography;
-const { useToken } = theme;
 
 interface QuickEventRecorderProps {
   matchId: number;
@@ -35,13 +20,67 @@ interface QuickEventRecorderProps {
 }
 
 const EVENT_TYPES = [
-  { value: "GOAL", label: "Goal", icon: "⚽", color: "#52c41a" },
-  { value: "OWN_GOAL", label: "Own Goal", icon: "🥅", color: "#13c2c2" },
-  { value: "YELLOW_CARD", label: "Yellow Card", icon: "🟨", color: "#faad14" },
-  { value: "RED_CARD", label: "Red Card", icon: "🟥", color: "#f5222d" },
-  { value: "SUBSTITUTION", label: "Substitution", icon: "🔄", color: "#722ed1" },
-  { value: "INJURY", label: "Injury", icon: "🤕", color: "#fa8c16" },
+  { value: "GOAL", label: "Goal", hint: "Scorer and assist" },
+  { value: "OWN_GOAL", label: "Own goal", hint: "Counts for the other side" },
+  { value: "YELLOW_CARD", label: "Yellow card", hint: "Booked" },
+  { value: "RED_CARD", label: "Red card", hint: "Sent off" },
+  { value: "SUBSTITUTION", label: "Substitution", hint: "Player change" },
+  { value: "INJURY", label: "Injury", hint: "Player hurt" },
 ];
+
+/** Past this many players a squad gets a search box above its buttons. */
+const SEARCH_FROM = 12;
+
+const NOT_PLAYING = { matchStatus: "SCHEDULED" };
+
+/** A grid of players to tap, with a search box once the squad is long. */
+function PlayerPicker({
+  players,
+  value,
+  onChange,
+  allowClear = false,
+}: {
+  players: Array<{ id: number; name: string }>;
+  value: number | null;
+  onChange: (id: number | null) => void;
+  allowClear?: boolean;
+}) {
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const matches = needle ? players.filter((player) => player.name.toLowerCase().includes(needle)) : players;
+
+  return (
+    <>
+      {players.length > SEARCH_FROM && (
+        <Input
+          allowClear
+          prefix={<SearchOutlined />}
+          placeholder="Find a player"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          style={{ marginBottom: 8 }}
+        />
+      )}
+      <div className="mx-pickgrid">
+        {matches.map((player) => {
+          const selected = value === player.id;
+          return (
+            <Button
+              key={player.id}
+              type={selected ? "primary" : "default"}
+              aria-pressed={selected}
+              title={player.name}
+              onClick={() => onChange(selected && allowClear ? null : player.id)}
+            >
+              <span className="mx-pickgrid__name">{player.name}</span>
+            </Button>
+          );
+        })}
+        {matches.length === 0 && <Text type="secondary">No player matches “{query}”.</Text>}
+      </div>
+    </>
+  );
+}
 
 export default function QuickEventRecorder({
   matchId,
@@ -51,7 +90,6 @@ export default function QuickEventRecorder({
   onSuccess,
   canEditCompleted = false,
 }: QuickEventRecorderProps) {
-  const { token } = useToken();
   const [recordEvent, { isLoading }] = useRecordMatchEventMutation();
   const [selectedEventType, setSelectedEventType] = useState<string | null>(null);
   const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
@@ -59,6 +97,8 @@ export default function QuickEventRecorder({
   const [assistPlayerId, setAssistPlayerId] = useState<number | null>(null);
   const [manualEventMinute, setManualEventMinute] = useState<number | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
+  // Re-renders each second while the match runs, so the minute shown keeps up.
+  useMatchClock(fixture ?? NOT_PLAYING);
 
   // The current match minute, read the way the server reads the clock (paused time excluded).
   const calculateElapsedTime = (): number => {
@@ -140,9 +180,9 @@ export default function QuickEventRecorder({
 
   if (!fixture) {
     return (
-      <div style={{ padding: "20px 0" }}>
-        <Text type="secondary">No fixture data available</Text>
-      </div>
+      <section className="mx-panel mx-recorder">
+        <div className="mx-empty">No fixture data available</div>
+      </section>
     );
   }
 
@@ -159,307 +199,165 @@ export default function QuickEventRecorder({
   const isScheduled = recordingClosedReason !== null;
   const correctingCompletedMatch = fixture.matchStatus === "COMPLETED" && canEditCompleted;
   const isOwnGoal = selectedEventType === "OWN_GOAL";
+  const minuteNow = calculateElapsedTime();
+
+  const pickTeam = (teamId: number) => {
+    setSelectedTeamId(teamId);
+    setSelectedPlayerId(null);
+    setAssistPlayerId(null);
+  };
 
   return (
     <>
-      <div style={{ position: "relative" }}>
-        {/* Header */}
-        <div style={{
-          marginBottom: 16,
-          paddingBottom: 12,
-          borderBottom: `1px solid ${token.colorBorder}`,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-        }}>
-          <Space>
-            <ThunderboltOutlined />
-            <span style={{ fontSize: 16, fontWeight: 600 }}>Quick Event Recording</span>
-          </Space>
-          <Text type="secondary" style={{ fontSize: 14, fontWeight: 600 }}>
-            {calculateElapsedTime()}'
-          </Text>
+      <section className="mx-panel mx-recorder" aria-label="Record an event">
+        <div className="mx-panel__head">
+          <h3 className="mx-panel__title">Record an event</h3>
+          {!isScheduled && (
+            <span className="mx-panel__aside">
+              {correctingCompletedMatch ? "Correcting a completed match" : <>Minute <b>{minuteNow}'</b></>}
+            </span>
+          )}
         </div>
 
-        {isScheduled && (
-          <div
-            style={{
-              padding: "12px 16px",
-              marginBottom: 16,
-              background: token.colorWarningBg,
-              border: `1px solid ${token.colorWarningBorder}`,
-              borderRadius: 8,
-            }}
-          >
-            <Text style={{ fontSize: 13, color: token.colorWarningText }}>
-              {recordingClosedReason}
-            </Text>
-          </div>
-        )}
-
+        {isScheduled && <div className="mx-note mx-note--warn">{recordingClosedReason}</div>}
         {correctingCompletedMatch && (
-          <div
-            style={{
-              padding: "12px 16px",
-              marginBottom: 16,
-              background: token.colorInfoBg,
-              border: `1px solid ${token.colorInfoBorder}`,
-              borderRadius: 8,
-            }}
-          >
-            <Text style={{ fontSize: 13 }}>
-              This match is completed. An event added here corrects its result, statistics and standings.
-            </Text>
+          <div className="mx-note">
+            This match is completed. An event added here corrects its result, statistics and standings.
           </div>
         )}
 
-        <Text
-          type="secondary"
-          style={{ display: "block", marginBottom: 12, fontSize: 13 }}
-        >
-          Click on an event type to quickly record it
-        </Text>
-
-        <Row gutter={[12, 12]}>
+        <div className="mx-rec">
           {EVENT_TYPES.map((event) => (
-            <Col xs={12} sm={8} key={event.value}>
-              <Button
-                size="large"
-                block
-                onClick={() => handleEventTypeClick(event.value)}
-                disabled={isScheduled}
-                style={{
-                  height: "auto",
-                  padding: "12px 8px",
-                  borderRadius: 12,
-                  border: `2px solid ${event.color}30`,
-                  background: isScheduled ? token.colorBgContainerDisabled : `${event.color}08`,
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: 6,
-                  transition: "all 0.3s ease",
-                  cursor: isScheduled ? "not-allowed" : "pointer",
-                  opacity: isScheduled ? 0.5 : 1,
-                }}
-                onMouseEnter={(e) => {
-                  if (!isScheduled) {
-                    e.currentTarget.style.transform = "translateY(-2px)";
-                    e.currentTarget.style.boxShadow = `0 4px 12px ${event.color}30`;
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!isScheduled) {
-                    e.currentTarget.style.transform = "translateY(0)";
-                    e.currentTarget.style.boxShadow = "none";
-                  }
-                }}
-              >
-                <span style={{ fontSize: 28 }}>{event.icon}</span>
-                <Text
-                  strong
-                  style={{
-                    fontSize: 12,
-                    color: isScheduled ? token.colorTextDisabled : event.color,
-                    textAlign: "center",
-                  }}
-                >
-                  {event.label}
-                </Text>
-              </Button>
-            </Col>
+            <button
+              key={event.value}
+              type="button"
+              className={`mx-rec__btn mx-rec__btn--${event.value.toLowerCase()}`}
+              onClick={() => handleEventTypeClick(event.value)}
+              disabled={isScheduled}
+            >
+              <span className="mx-rec__icon">
+                <MatchEventIcon type={event.value} size={24} />
+              </span>
+              <span className="mx-rec__text">
+                <b>{event.label}</b>
+                <small>{event.hint}</small>
+              </span>
+            </button>
           ))}
-        </Row>
-      </div>
+        </div>
+      </section>
 
-      {/* Event Recording Modal */}
       <Modal
         title={
-          <Space size="middle">
-            <span style={{ fontSize: 32 }}>{selectedEvent?.icon}</span>
+          <div className="mx-recmodal__title">
+            <MatchEventIcon type={selectedEventType || "GOAL"} size={26} />
             <div>
-              <div style={{ fontSize: 18, fontWeight: 600, color: selectedEvent?.color }}>
-                Record {selectedEvent?.label}
-              </div>
-              <Text type="secondary" style={{ fontSize: 13 }}>
-                Match Time: {calculateElapsedTime()}'
+              <div>Record {selectedEvent?.label.toLowerCase()}</div>
+              <Text type="secondary" style={{ fontSize: 12.5, fontWeight: 400 }}>
+                {fixture.homeTeamName} v {fixture.awayTeamName} · minute {minuteNow}'
               </Text>
             </div>
-          </Space>
+          </div>
         }
         open={modalVisible}
         onCancel={resetForm}
         onOk={handleRecordEvent}
-        okText={selectedEventType === "GOAL" && !assistPlayerId 
-          ? "Record Goal (No Assist)" 
+        okText={selectedEventType === "GOAL" && !assistPlayerId
+          ? "Record Goal (No Assist)"
           : "Record Event"}
         confirmLoading={isLoading}
-        width={500}
-        okButtonProps={{
-          disabled: !selectedTeamId || !selectedPlayerId,
-          style: { borderRadius: 8, height: 40 },
-        }}
-        cancelButtonProps={{ style: { borderRadius: 8, height: 40 } }}
+        width={540}
+        okButtonProps={{ disabled: !selectedTeamId || !selectedPlayerId }}
+        destroyOnClose
       >
-        <Divider style={{ margin: "16px 0" }} />
-
-        <Space direction="vertical" size="large" style={{ width: "100%" }}>
+        <div className="mx-recmodal">
           {/* Team Selection */}
-          <div>
-            <Text strong style={{ display: "block", marginBottom: 8 }}>
-              {isOwnGoal ? "Team of the Player Who Scored It *" : "Select Team *"}
-            </Text>
-            <Row gutter={12}>
-              <Col span={12}>
+          <div className="mx-recmodal__step">
+            <Text strong>{isOwnGoal ? "Team of the player who scored it" : "Team"}</Text>
+            <div className="mx-pickgrid mx-pickgrid--teams">
+              {[
+                { id: fixture.homeTeamId, name: fixture.homeTeamName },
+                { id: fixture.awayTeamId, name: fixture.awayTeamName },
+              ].map((team) => (
                 <Button
+                  key={team.id}
                   size="large"
-                  block
-                  type={selectedTeamId === fixture.homeTeamId ? "primary" : "default"}
-                  onClick={() => {
-                    setSelectedTeamId(fixture.homeTeamId);
-                    setSelectedPlayerId(null);
-                  }}
-                  style={{
-                    height: 60,
-                    borderRadius: 12,
-                    fontWeight: 600,
-                    background:
-                      selectedTeamId === fixture.homeTeamId
-                        ? "linear-gradient(135deg, #667eea 0%, #764ba2 100%)"
-                        : undefined,
-                  }}
+                  type={selectedTeamId === team.id ? "primary" : "default"}
+                  aria-pressed={selectedTeamId === team.id}
+                  onClick={() => pickTeam(team.id)}
                 >
-                  {fixture.homeTeamName}
+                  <span className="mx-pickgrid__name">{team.name}</span>
                 </Button>
-              </Col>
-              <Col span={12}>
-                <Button
-                  size="large"
-                  block
-                  type={selectedTeamId === fixture.awayTeamId ? "primary" : "default"}
-                  onClick={() => {
-                    setSelectedTeamId(fixture.awayTeamId);
-                    setSelectedPlayerId(null);
-                  }}
-                  style={{
-                    height: 60,
-                    borderRadius: 12,
-                    fontWeight: 600,
-                    background:
-                      selectedTeamId === fixture.awayTeamId
-                        ? "linear-gradient(135deg, #f093fb 0%, #f5576c 100%)"
-                        : undefined,
-                  }}
-                >
-                  {fixture.awayTeamName}
-                </Button>
-              </Col>
-            </Row>
-          </div>
-
-          {/* Player Selection */}
-          <div>
-            <Text strong style={{ display: "block", marginBottom: 8 }}>
-              <UserOutlined style={{ marginRight: 6 }} />
-              {selectedEventType === "GOAL"
-                ? "Select Goal Scorer *"
-                : isOwnGoal
-                ? "Select the Player Who Scored It *"
-                : "Select Player *"}
-            </Text>
-            <Select
-              size="large"
-              placeholder={selectedEventType === "GOAL" ? "Choose goal scorer" : "Choose a player"}
-              style={{ width: "100%", borderRadius: 8 }}
-              value={selectedPlayerId}
-              onChange={(value) => {
-                setSelectedPlayerId(value);
-                // Reset assist player if goal scorer changes
-                if (selectedEventType === "GOAL") {
-                  setAssistPlayerId(null);
-                }
-              }}
-              disabled={!selectedTeamId || currentTeamPlayers.length === 0}
-              showSearch
-              filterOption={(input, option) => {
-                const label = option?.label;
-                if (typeof label === "string") {
-                  return label.toLowerCase().includes(input.toLowerCase());
-                }
-                return false;
-              }}
-            >
-              {currentTeamPlayers.map((player) => (
-                <Select.Option key={player.id} value={player.id} label={player.name}>
-                  {player.name}
-                </Select.Option>
               ))}
-            </Select>
+            </div>
             {isOwnGoal && selectedTeamId && (
-              <Text type="secondary" style={{ fontSize: 12, display: "block", marginTop: 4 }}>
+              <Text type="secondary" style={{ fontSize: 12 }}>
                 The goal counts for{" "}
                 {selectedTeamId === fixture.homeTeamId ? fixture.awayTeamName : fixture.homeTeamName}.
               </Text>
             )}
           </div>
 
-          {/* Assist Player Selection (only for GOAL events) */}
-          {selectedEventType === "GOAL" && selectedPlayerId && (
-            <div>
-              <Text strong style={{ display: "block", marginBottom: 8 }}>
-                🎯 Select Assist Player (Optional)
+          {/* Player Selection */}
+          {selectedTeamId && (
+            <div className="mx-recmodal__step">
+              <Text strong>
+                {selectedEventType === "GOAL"
+                  ? "Who scored?"
+                  : isOwnGoal
+                  ? "Who scored it?"
+                  : "Player"}
               </Text>
-              <Select
-                size="large"
-                placeholder="Choose assist player (optional)"
-                style={{ width: "100%", borderRadius: 8 }}
-                value={assistPlayerId}
-                onChange={setAssistPlayerId}
-                allowClear
-                showSearch
-                filterOption={(input, option) => {
-                  const label = option?.label;
-                  if (typeof label === "string") {
-                    return label.toLowerCase().includes(input.toLowerCase());
-                  }
-                  return false;
-                }}
-              >
-                {currentTeamPlayers
-                  .filter((player) => player.id !== selectedPlayerId) // Exclude the goal scorer
-                  .map((player) => (
-                    <Select.Option key={player.id} value={player.id} label={player.name}>
-                      {player.name}
-                    </Select.Option>
-                  ))}
-              </Select>
-              <Text type="secondary" style={{ fontSize: 12, display: "block", marginTop: 4 }}>
-                Select the player who provided the assist for this goal
-              </Text>
+              {currentTeamPlayers.length === 0 ? (
+                <Text type="secondary">No players are listed for this team.</Text>
+              ) : (
+                <PlayerPicker
+                  key={selectedTeamId}
+                  players={currentTeamPlayers}
+                  value={selectedPlayerId}
+                  onChange={(value) => {
+                    setSelectedPlayerId(value);
+                    // A new scorer cannot keep the old assist if it was themselves.
+                    if (selectedEventType === "GOAL" && value === assistPlayerId) {
+                      setAssistPlayerId(null);
+                    }
+                  }}
+                />
+              )}
             </div>
           )}
 
-          {/* Optional Notes */}
-          <div>
-            <Text strong style={{ display: "block", marginBottom: 8 }}>
-              Event Minute (Optional)
-            </Text>
+          {/* Assist Player Selection (only for GOAL events) */}
+          {selectedEventType === "GOAL" && selectedPlayerId && (
+            <div className="mx-recmodal__step">
+              <Text strong>
+                Assist <Text type="secondary" style={{ fontWeight: 400 }}>(optional, tap again to clear)</Text>
+              </Text>
+              <PlayerPicker
+                key={`assist-${selectedTeamId}`}
+                players={currentTeamPlayers.filter((player) => player.id !== selectedPlayerId)}
+                value={assistPlayerId}
+                onChange={setAssistPlayerId}
+                allowClear
+              />
+            </div>
+          )}
+
+          <div className="mx-recmodal__step mx-recmodal__minute">
+            <Text strong>Minute</Text>
             <InputNumber
               min={0}
               max={150}
               step={1}
-              style={{ width: "100%" }}
-              size="large"
               value={manualEventMinute}
               onChange={(value) => setManualEventMinute(typeof value === "number" ? value : null)}
-              placeholder={`Auto (${calculateElapsedTime()}')`}
+              placeholder={`Now (${minuteNow}')`}
             />
-            <Text type="secondary" style={{ fontSize: 12, display: "block", marginTop: 4 }}>
-              Leave empty to use current match minute automatically.
+            <Text type="secondary" style={{ fontSize: 12 }}>
+              Leave empty to use the match clock.
             </Text>
           </div>
-
-        </Space>
+        </div>
       </Modal>
     </>
   );

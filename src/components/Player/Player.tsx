@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Avatar, Button, ConfigProvider, Form, Input, Select, Skeleton, Switch, Upload, message, theme } from "antd";
-import type { ThemeConfig } from "antd";
+import { Avatar, Button, ConfigProvider, Form, Input, Select, Skeleton, Switch, Upload, message } from "antd";
 import {
     CameraOutlined,
     CheckOutlined,
@@ -25,7 +24,7 @@ import {
     useSetPlayerActiveMutation,
 } from "../../state/features/player/playerSlice";
 import { selectLoginInfo, setEmail, setUsername } from "../../state/slices/loginInfoSlice";
-import { club } from "../../theme/clubTheme";
+import { PANEL_THEME } from "../../theme/panelTheme";
 import { compressPlayerPhoto, toAbsolutePlayerPhotoUrl, validatePlayerPhoto } from "../../utils/playerPhotoUtils";
 import { GROUP_LABEL, PositionGroup, positionGroup, positionLabel } from "../../utils/playerStatsUtils";
 import PositionPitch, { GROUP_COLOR } from "../authPages/PositionPitch";
@@ -91,36 +90,6 @@ const sameValues = (a: Partial<PlayerValues>, b: PlayerValues) =>
     (a.playingPosition ?? undefined) === b.playingPosition &&
     Boolean(a.active) === b.active &&
     (a.gkEligible ?? true) === b.gkEligible;
-
-/**
- * The panel is navy in both app themes, so its fields use the dark palette whatever the app is set
- * to. Component tokens are restated because the app's own ConfigProvider sets Input's for light mode.
- */
-const PANEL_THEME: ThemeConfig = {
-    algorithm: theme.darkAlgorithm,
-    token: {
-        colorPrimary: club.gold,
-        colorTextLightSolid: club.navyDeep,
-        colorLink: club.goldSoft,
-        colorLinkHover: club.gold,
-        colorBgContainer: "#111C35",
-        colorBgElevated: club.navySoft,
-        colorBorder: "rgba(255, 255, 255, 0.16)",
-        colorBorderSecondary: "rgba(255, 255, 255, 0.08)",
-        colorText: club.textPrimary,
-        colorTextSecondary: "rgba(245, 247, 250, 0.65)",
-        colorTextDescription: "rgba(245, 247, 250, 0.62)",
-        colorTextPlaceholder: "rgba(245, 247, 250, 0.38)",
-        colorFillSecondary: "rgba(255, 255, 255, 0.08)",
-        colorFillTertiary: "rgba(255, 255, 255, 0.06)",
-        colorFillQuaternary: "rgba(255, 255, 255, 0.04)",
-    },
-    components: {
-        Input: { colorBgContainer: "#111C35", colorBorder: "rgba(255, 255, 255, 0.16)", colorText: club.textPrimary },
-        Select: { optionSelectedBg: "rgba(198, 161, 91, 0.2)" },
-    },
-};
-
 /**
  * Adds a player (/player) or edits one (/players/:id/edit). Admins only: the sidebar link and the
  * Players page button are already hidden from everyone else, and so is the edit route.

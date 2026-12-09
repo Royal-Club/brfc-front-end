@@ -4,12 +4,10 @@ import {
   Row,
   Col,
   Button,
-  Space,
   Tag,
   message,
   Dropdown,
   Menu,
-  theme,
 } from "antd";
 import {
   PlayCircleOutlined,
@@ -35,6 +33,8 @@ interface MatchLivePanelProps {
   fixture: IFixture;
   onSuccess?: () => void;
   compact?: boolean;
+  /** Lays the next actions out as buttons (start, pause or resume, complete) instead of a menu. */
+  buttons?: boolean;
   /** May enter or correct a completed match's penalty shootout. */
   isSuperAdmin?: boolean;
 }
@@ -43,11 +43,12 @@ export default function MatchLivePanel({
   fixture,
   onSuccess,
   compact = false,
+  buttons = false,
   isSuperAdmin = false,
 }: MatchLivePanelProps) {
   const [startMatch, { isLoading: startLoading }] = useStartMatchMutation();
-  const [pauseMatch] = usePauseMatchMutation();
-  const [resumeMatch] = useResumeMatchMutation();
+  const [pauseMatch, { isLoading: pauseLoading }] = usePauseMatchMutation();
+  const [resumeMatch, { isLoading: resumeLoading }] = useResumeMatchMutation();
   const [completeMatch, { isLoading: completeLoading }] =
     useCompleteMatchMutation();
   const [updatePenaltyShootout, { isLoading: penaltiesLoading }] =
@@ -56,7 +57,6 @@ export default function MatchLivePanel({
   const [startModalVisible, setStartModalVisible] = useState(false);
   const [completeModalVisible, setCompleteModalVisible] = useState(false);
   const [penaltiesModalVisible, setPenaltiesModalVisible] = useState(false);
-  const { token } = theme.useToken();
 
   const handleStartMatch = () => {
     setMenuVisible(false);
@@ -191,7 +191,85 @@ export default function MatchLivePanel({
     </Menu>
   );
 
-  // Compact mode - just the button with status tag
+  // The start, complete and shootout forms, shared by every layout.
+  const modals = (
+    <>
+      <StartMatchModal
+        open={startModalVisible}
+        fixture={fixture}
+        onCancel={() => setStartModalVisible(false)}
+        onConfirm={handleStartConfirm}
+        isLoading={startLoading}
+      />
+
+      <CompleteMatchModal
+        open={completeModalVisible}
+        fixture={fixture}
+        onCancel={() => setCompleteModalVisible(false)}
+        onConfirm={handleCompleteConfirm}
+        isLoading={completeLoading}
+      />
+
+      {/* Penalty Shootout Modal (SUPERADMIN, completed knockout match) */}
+      <CompleteMatchModal
+        open={penaltiesModalVisible}
+        fixture={fixture}
+        mode="penalties"
+        onCancel={() => setPenaltiesModalVisible(false)}
+        onConfirm={handlePenaltiesConfirm}
+        isLoading={penaltiesLoading}
+      />
+    </>
+  );
+
+  // Buttons laid out for the live control tab: whatever the match can do next, nothing hidden in a menu.
+  if (buttons) {
+    let actions: React.ReactNode;
+    if (fixture.matchStatus === "SCHEDULED") {
+      actions = (
+        <Button type="primary" icon={<PlayCircleOutlined />} onClick={handleStartMatch}>
+          Start match
+        </Button>
+      );
+    } else if (inProgress) {
+      actions = (
+        <>
+          <Button
+            type={fixture.matchStatus === "PAUSED" ? "primary" : "default"}
+            icon={fixture.matchStatus === "ONGOING" ? <PauseCircleOutlined /> : <PlayCircleOutlined />}
+            loading={pauseLoading || resumeLoading}
+            onClick={handlePauseResume}
+          >
+            {fixture.matchStatus === "ONGOING" ? "Pause" : "Resume"}
+          </Button>
+          <Button danger icon={<CheckCircleOutlined />} onClick={handleCompleteMatch}>
+            Complete match
+          </Button>
+        </>
+      );
+    } else if (canEditPenalties) {
+      actions = (
+        <Button icon={<EditOutlined />} onClick={handleEditPenalties}>
+          Edit penalty shootout
+        </Button>
+      );
+    } else {
+      actions = (
+        <span className="mx-actions__note">
+          {fixture.matchStatus === "CANCELLED" ? "Match was cancelled" : "Match is completed"}
+        </span>
+      );
+    }
+
+    return (
+      <>
+        <div className="mx-actions">{actions}</div>
+        {modals}
+      </>
+    );
+  }
+
+  // Compact: one button on the scoreboard that opens the menu.
   if (compact) {
     return (
       <>
@@ -201,70 +279,11 @@ export default function MatchLivePanel({
           open={menuVisible}
           onOpenChange={setMenuVisible}
         >
-          <Button
-            icon={<SettingOutlined />}
-            size="large"
-            style={{
-              borderRadius: 12,
-              height: 48,
-              paddingLeft: 20,
-              paddingRight: 20,
-              background: token.colorBgContainer,
-              backdropFilter: "blur(10px)",
-              border: `2px solid ${token.colorBorder}`,
-              boxShadow: token.colorBgContainer === '#ffffff'
-                ? "0 4px 12px rgba(0,0,0,0.15)"
-                : "0 4px 12px rgba(0,0,0,0.4)",
-              fontWeight: 600,
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              color: token.colorText,
-            }}
-          >
-            <Tag
-              color={getStatusColor(fixture.matchStatus)}
-              style={{
-                fontSize: 12,
-                padding: "4px 12px",
-                fontWeight: 700,
-                margin: 0,
-                border: "none",
-              }}
-            >
-              {fixture.matchStatus}
-            </Tag>
-            Match Settings
+          <Button className="mx-manage" icon={<SettingOutlined />} aria-label="Match settings">
+            <span className="mx-manage__label">Match settings</span>
           </Button>
         </Dropdown>
-
-        {/* Start Match Modal */}
-        <StartMatchModal
-          open={startModalVisible}
-          fixture={fixture}
-          onCancel={() => setStartModalVisible(false)}
-          onConfirm={handleStartConfirm}
-          isLoading={startLoading}
-        />
-
-        {/* Complete Match Modal */}
-        <CompleteMatchModal
-          open={completeModalVisible}
-          fixture={fixture}
-          onCancel={() => setCompleteModalVisible(false)}
-          onConfirm={handleCompleteConfirm}
-          isLoading={completeLoading}
-        />
-
-        {/* Penalty Shootout Modal (SUPERADMIN, completed knockout match) */}
-        <CompleteMatchModal
-          open={penaltiesModalVisible}
-          fixture={fixture}
-          mode="penalties"
-          onCancel={() => setPenaltiesModalVisible(false)}
-          onConfirm={handlePenaltiesConfirm}
-          isLoading={penaltiesLoading}
-        />
+        {modals}
       </>
     );
   }
@@ -312,34 +331,7 @@ export default function MatchLivePanel({
           </Col>
         </Row>
       </Card>
-
-      {/* Start Match Modal */}
-      <StartMatchModal
-        open={startModalVisible}
-        fixture={fixture}
-        onCancel={() => setStartModalVisible(false)}
-        onConfirm={handleStartConfirm}
-        isLoading={startLoading}
-      />
-
-      {/* Complete Match Modal */}
-      <CompleteMatchModal
-        open={completeModalVisible}
-        fixture={fixture}
-        onCancel={() => setCompleteModalVisible(false)}
-        onConfirm={handleCompleteConfirm}
-        isLoading={completeLoading}
-      />
-
-      {/* Penalty Shootout Modal (SUPERADMIN, completed knockout match) */}
-      <CompleteMatchModal
-        open={penaltiesModalVisible}
-        fixture={fixture}
-        mode="penalties"
-        onCancel={() => setPenaltiesModalVisible(false)}
-        onConfirm={handlePenaltiesConfirm}
-        isLoading={penaltiesLoading}
-      />
+      {modals}
     </>
   );
 }

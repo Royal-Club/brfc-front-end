@@ -1,34 +1,47 @@
-import React, { useState } from "react";
-import {
-  Spin,
-  Tabs,
-  Badge,
-  Alert,
-  theme,
-} from "antd";
-import {
-  LockOutlined,
-} from "@ant-design/icons";
-import { useParams, useNavigate } from "react-router-dom";
+import React from "react";
+import { ConfigProvider, Spin } from "antd";
+import { ApartmentOutlined, ControlOutlined, UnorderedListOutlined } from "@ant-design/icons";
+import { useParams, useSearchParams } from "react-router-dom";
 import { useSelector } from "react-redux";
-import { useGetMatchQuery } from "../../../state/features/fixtures/fixturesSlice";
+import { useGetMatchEventsQuery, useGetMatchQuery } from "../../../state/features/fixtures/fixturesSlice";
+import { IFixture } from "../../../state/features/fixtures/fixtureTypes";
 import { useGetTournamentSummaryQuery } from "../../../state/features/tournaments/tournamentsSlice";
 import { selectLoginInfo } from "../../../state/slices/loginInfoSlice";
 import { canConductMatches, isSuperAdmin } from "../../../utils/roleUtils";
+import useMatchClock from "../../../hooks/useMatchClock";
+import { PANEL_THEME } from "../../../theme/panelTheme";
 import MatchEventTimeline from "./MatchEventTimeline";
 import QuickEventRecorder from "./QuickEventRecorder";
-import ElectricTeamBanner from "./ElectricTeamBanner";
+import MatchScoreboard, { statusInfo } from "./MatchScoreboard";
+import MatchLivePanel from "./MatchLivePanel";
 import MatchFormationsPanel from "../Formation/MatchFormationsPanel";
-const { useToken } = theme;
+import "./MatchDetailsPage.css";
+
+type MatchTab = "events" | "lineups" | "control";
+
+/** The match's state and clock beside the buttons that move it on. */
+function MatchStateBar({ match, onRefresh, superAdmin }: { match: IFixture; onRefresh: () => void; superAdmin: boolean }) {
+  const clock = useMatchClock(match);
+  const status = statusInfo(match.matchStatus);
+  const clockShown = match.matchStatus !== "SCHEDULED" && match.matchStatus !== "CANCELLED";
+  return (
+    <section className="mx-panel mx-state" aria-label="Match state">
+      <div className="mx-state__now">
+        <span className={`mx-pill mx-pill--${status.tone}`}>{status.label}</span>
+        {clockShown && <span className="mx-state__clock">{clock}</span>}
+        {match.matchDurationMinutes ? <span className="mx-state__len">of {match.matchDurationMinutes} min</span> : null}
+      </div>
+      <MatchLivePanel fixture={match} onSuccess={onRefresh} isSuperAdmin={superAdmin} buttons />
+    </section>
+  );
+}
 
 export default function MatchDetailsPage() {
   const { matchId } = useParams<{ matchId: string }>();
-  const navigate = useNavigate();
-  const [refetchKey, setRefetchKey] = useState(0);
+  const [searchParams, setSearchParams] = useSearchParams();
   const loginInfo = useSelector(selectLoginInfo);
   const canConduct = canConductMatches(loginInfo.roles);
   const superAdmin = isSuperAdmin(loginInfo.roles || []);
-  const { token } = useToken();
 
   const { data: matchResponse, isLoading, refetch } = useGetMatchQuery(
     { matchId: Number(matchId) },
@@ -37,6 +50,8 @@ export default function MatchDetailsPage() {
 
   const match = matchResponse?.content;
 
+  const { data: eventsData } = useGetMatchEventsQuery({ matchId: Number(matchId) }, { skip: !matchId });
+
   const { data: tournamentSummary } = useGetTournamentSummaryQuery(
     { tournamentId: match?.tournamentId || 0 },
     { skip: !match?.tournamentId }
@@ -44,7 +59,6 @@ export default function MatchDetailsPage() {
 
   const handleRefresh = () => {
     refetch();
-    setRefetchKey((prev) => prev + 1);
   };
 
   if (isLoading || !match) {
@@ -67,96 +81,110 @@ export default function MatchDetailsPage() {
     });
   }
 
+  const eventCount = (eventsData?.content || []).filter(
+    (event) => event.eventType !== "MATCH_STARTED" && event.eventType !== "MATCH_COMPLETED"
+  ).length;
+  const live = match.matchStatus === "ONGOING";
+
+  // Live control is for whoever runs matches; everyone else sees the match and its line-ups.
+  const tabs: Array<{ key: MatchTab; label: string; short: string; icon: React.ReactNode; count?: number; dot?: boolean }> = [
+    { key: "events", label: "Events", short: "Events", icon: <UnorderedListOutlined />, count: eventCount || undefined },
+    { key: "lineups", label: "Line-ups", short: "Line-ups", icon: <ApartmentOutlined /> },
+    ...(canConduct
+      ? [{ key: "control" as MatchTab, label: "Live control", short: "Control", icon: <ControlOutlined />, dot: live }]
+      : []),
+  ];
+  const asked = searchParams.get("tab") as MatchTab | null;
+  const activeTab: MatchTab = tabs.some((tab) => tab.key === asked) ? (asked as MatchTab) : "events";
+
+  const openTab = (key: MatchTab) => {
+    const next = new URLSearchParams(searchParams);
+    if (key === "events") next.delete("tab");
+    else next.set("tab", key);
+    setSearchParams(next, { replace: true });
+    // The score and clock may have moved on while another tab was open.
+    handleRefresh();
+  };
+
+  const timelineProps = {
+    matchId: match.id,
+    homeTeamId: match.homeTeamId,
+    awayTeamId: match.awayTeamId,
+    homeTeamName: match.homeTeamName,
+    awayTeamName: match.awayTeamName,
+    matchDurationMinutes: match.matchDurationMinutes,
+    elapsedTimeSeconds: match.elapsedTimeSeconds,
+    startedAt: match.startedAt,
+    completedAt: match.completedAt,
+    matchStatus: match.matchStatus,
+  };
+
+  // Navy panels in either app theme, so the controls inside them take the dark palette.
   return (
-    <div style={{ padding: "16px", maxWidth: "1400px", margin: "0 auto" }}>
-      {/* Electric Team Banner */}
-      <ElectricTeamBanner
-        match={match}
-        colorBgContainer={token.colorBgContainer}
-        isAdmin={canConduct}
-        isSuperAdmin={superAdmin}
-        onRefresh={handleRefresh}
-      />
-
-      {/* Tabs Section */}
-      <div style={{ marginTop: "16px" }}>
-        <Tabs
-          defaultActiveKey="information"
-          onChange={handleRefresh}
-          size="large"
-          items={[
-            // First Tab: Recent Events Timeline
-            {
-              key: "information",
-              label: "Recent Events",
-              children: (
-                <MatchEventTimeline
-                  matchId={match.id}
-                  homeTeamId={match.homeTeamId}
-                  awayTeamId={match.awayTeamId}
-                  matchDurationMinutes={match.matchDurationMinutes}
-                  elapsedTimeSeconds={match.elapsedTimeSeconds}
-                  startedAt={match.startedAt}
-                  completedAt={match.completedAt}
-                  matchStatus={match.matchStatus}
-                />
-              ),
-            },
-
-            // Second Tab: Line-ups — read-only unless you captain one of the teams
-            {
-              key: "formations",
-              label: "Line-ups",
-              children: <MatchFormationsPanel matchId={match.id} />,
-            },
-
-            // Third Tab: Live Control & Events (Admin/Coordinator Only)
-            ...(canConduct
-              ? [
-                  {
-                    key: "live",
-                    label: (
-                      <span>
-                        <Badge dot={match.matchStatus === "ONGOING"} color="red">
-                          Live Control & Record Events
-                        </Badge>
-                      </span>
-                    ),
-                    children: (
-                      <QuickEventRecorder
-                        matchId={match.id}
-                        fixture={match}
-                        homeTeamPlayers={teamPlayersMap[match.homeTeamId] || []}
-                        awayTeamPlayers={teamPlayersMap[match.awayTeamId] || []}
-                        onSuccess={handleRefresh}
-                        canEditCompleted={superAdmin}
-                      />
-                    ),
-                  },
-                ]
-              : [
-                  {
-                    key: "live",
-                    label: (
-                      <span style={{ display: "flex", alignItems: "center", gap: 8, opacity: 0.5 }}>
-                        <LockOutlined style={{ fontSize: 12 }} />
-                        Live Control & Events
-                      </span>
-                    ),
-                    disabled: true,
-                    children: (
-                      <Alert
-                        message="Access Required"
-                        description="Only administrators and coordinators can access live match controls and event recording."
-                        type="warning"
-                        showIcon
-                      />
-                    ),
-                  },
-                ]),
-          ]}
+    <ConfigProvider theme={PANEL_THEME}>
+      <div className="mx-page">
+        <MatchScoreboard
+          match={match}
+          isAdmin={canConduct}
+          isSuperAdmin={superAdmin}
+          onRefresh={handleRefresh}
         />
+
+        <div className="mx-tabs" role="tablist" aria-label="Match">
+          {tabs.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              id={`mx-tab-${tab.key}`}
+              aria-selected={activeTab === tab.key}
+              aria-controls={`mx-view-${tab.key}`}
+              className={`mx-tab${activeTab === tab.key ? " is-on" : ""}`}
+              onClick={() => openTab(tab.key)}
+            >
+              {tab.icon}
+              <span className="mx-tab__label">{tab.label}</span>
+              <span className="mx-tab__short">{tab.short}</span>
+              {tab.count !== undefined && <span className="mx-tab__count">{tab.count}</span>}
+              {tab.dot && <span className="mx-tab__live" aria-label="Live" />}
+            </button>
+          ))}
+        </div>
+
+        <div className="mx-view" role="tabpanel" id={`mx-view-${activeTab}`} aria-labelledby={`mx-tab-${activeTab}`}>
+          {activeTab === "events" && <MatchEventTimeline {...timelineProps} />}
+
+          {/* Read-only unless you captain one of the teams or run the tournament. */}
+          {activeTab === "lineups" && (
+            <MatchFormationsPanel
+              matchId={match.id}
+              homeTeamId={match.homeTeamId}
+            />
+          )}
+
+          {activeTab === "control" && canConduct && (
+            <div className="mx-control">
+              <div className="mx-control__main">
+                <MatchStateBar match={match} onRefresh={handleRefresh} superAdmin={superAdmin} />
+                <QuickEventRecorder
+                  matchId={match.id}
+                  fixture={match}
+                  homeTeamPlayers={teamPlayersMap[match.homeTeamId] || []}
+                  awayTeamPlayers={teamPlayersMap[match.awayTeamId] || []}
+                  onSuccess={handleRefresh}
+                  canEditCompleted={superAdmin}
+                />
+              </div>
+              <MatchEventTimeline
+                {...timelineProps}
+                title="Latest events"
+                limit={6}
+                onShowAll={() => openTab("events")}
+              />
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </ConfigProvider>
   );
 }

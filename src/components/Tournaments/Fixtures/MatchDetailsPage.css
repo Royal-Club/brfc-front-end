@@ -1,0 +1,1390 @@
+/* The match page: a scoreboard, a tab strip, then the events timeline, the line-ups or the live
+   control. Navy panels in either app theme, as on the profile. Phones are handled by container
+   queries on the page and on each panel, so a panel that is narrow on a desktop (the latest events
+   beside the controls) reads the same way it does on a phone. */
+
+.mx-page {
+    container: mx-page / inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 8px 0 16px;
+}
+
+.mx-board,
+.mx-panel,
+.mx-tabs,
+.mx-teamswitch {
+    color: #F5F7FA;
+    border-radius: 14px;
+    background: linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+    border: 1px solid rgba(198, 161, 91, 0.22);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.mx-panel {
+    container: mx-panel / inline-size;
+    overflow: hidden;
+}
+
+/* ------------------------------------------------------------------ */
+/* Scoreboard                                                          */
+/* ------------------------------------------------------------------ */
+
+.mx-board {
+    position: relative;
+    overflow: hidden;
+}
+
+/* A centre circle, faintly: the board is a pitch seen from above. */
+.mx-board::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 62%;
+    width: 230px;
+    height: 230px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+}
+
+.mx-board--live {
+    border-color: rgba(229, 72, 77, 0.5);
+}
+
+.mx-board__bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.mx-iconbtn {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    font-size: 13px;
+    color: #F5F7FA;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.mx-iconbtn:hover {
+    color: #D8BC84;
+    border-color: rgba(198, 161, 91, 0.6);
+}
+
+.mx-iconbtn:focus-visible,
+.mx-tab:focus-visible,
+.mx-seg__btn:focus-visible,
+.mx-link:focus-visible,
+.mx-more:focus-visible,
+.mx-rec__btn:focus-visible,
+.mx-teamswitch__btn:focus-visible,
+.mx-tl__more:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 1px;
+}
+
+.mx-board__where {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 16px;
+    min-width: 0;
+}
+
+.mx-board__comp {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 13px;
+}
+
+.mx-board__comp .anticon {
+    color: #C6A15B;
+}
+
+.mx-board__comp b {
+    overflow: hidden;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.mx-board__no {
+    flex: none;
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #D8BC84;
+    white-space: nowrap;
+    border-radius: 999px;
+    background: rgba(198, 161, 91, 0.14);
+}
+
+.mx-board__meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.68);
+}
+
+.mx-board__meta .anticon {
+    margin-right: 2px;
+    opacity: 0.8;
+}
+
+.mx-board__manage {
+    flex: none;
+    margin-left: auto;
+}
+
+.mx-manage.ant-btn {
+    height: 30px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    border-radius: 8px;
+}
+
+/* Team, score, team; then the scorers under each side, in the same three columns. */
+.mx-board__main,
+.mx-board__scorers {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 156px minmax(0, 1fr);
+    gap: 16px;
+}
+
+.mx-board__main {
+    align-items: center;
+    padding: 16px 20px 12px;
+}
+
+.mx-board__scorers {
+    align-items: start;
+    padding: 0 20px 14px;
+}
+
+.mx-team {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.mx-team--home {
+    flex-direction: row-reverse;
+    text-align: right;
+}
+
+.mx-team__name {
+    min-width: 0;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: 0.2px;
+    overflow-wrap: anywhere;
+}
+
+.mx-team.is-lost .mx-team__name {
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.mx-crest {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    font-size: 14px;
+    font-style: normal;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: #D8BC84;
+    border: 2px solid rgba(198, 161, 91, 0.55);
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 25%, #2A3D66, #14213D 70%);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+.mx-crest--sm {
+    width: 26px;
+    height: 26px;
+    font-size: 10px;
+    border-width: 1.5px;
+    box-shadow: none;
+}
+
+.mx-crest--xs {
+    width: 20px;
+    height: 20px;
+    font-size: 8px;
+    letter-spacing: 0;
+    border-width: 1px;
+    box-shadow: none;
+}
+
+.mx-score {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.mx-score__nums {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 44px;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.mx-score__n {
+    display: inline-block;
+    min-width: 0.65em;
+    text-align: center;
+    animation: mx-pop 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.mx-score__dash {
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.4);
+}
+
+.mx-score__ko {
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1.1;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.mx-score__ko.is-off {
+    color: rgba(245, 247, 250, 0.4);
+}
+
+.mx-score__pens {
+    font-size: 12px;
+    font-weight: 700;
+    color: #D8BC84;
+}
+
+.mx-score__state {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 6px 8px;
+}
+
+.mx-score__clock {
+    font-size: 13px;
+    font-weight: 700;
+    color: rgba(245, 247, 250, 0.82);
+    font-variant-numeric: tabular-nums;
+}
+
+/* A state is always named; its colour only backs the word up. */
+.mx-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+    padding: 0 9px;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    border: 1px solid;
+    border-radius: 999px;
+}
+
+.mx-pill--live {
+    color: #FF9C9F;
+    border-color: rgba(229, 72, 77, 0.55);
+    background: rgba(229, 72, 77, 0.16);
+}
+
+.mx-pill--live::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #E5484D;
+    animation: mx-pulse 1.4s ease-in-out infinite;
+}
+
+.mx-pill--paused {
+    color: #F5C842;
+    border-color: rgba(245, 200, 66, 0.45);
+    background: rgba(245, 200, 66, 0.12);
+}
+
+.mx-pill--paused::before {
+    content: "";
+    box-sizing: border-box;
+    width: 7px;
+    height: 8px;
+    border-left: 2px solid currentColor;
+    border-right: 2px solid currentColor;
+}
+
+.mx-pill--done {
+    color: #86E3A8;
+    border-color: rgba(67, 196, 111, 0.42);
+    background: rgba(67, 196, 111, 0.12);
+}
+
+.mx-pill--sched {
+    color: #9DC2FF;
+    border-color: rgba(91, 155, 255, 0.42);
+    background: rgba(91, 155, 255, 0.12);
+}
+
+.mx-pill--off {
+    color: rgba(245, 247, 250, 0.62);
+    border-color: rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.mx-scorers {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 12.5px;
+    line-height: 1.35;
+    list-style: none;
+    color: rgba(245, 247, 250, 0.82);
+}
+
+.mx-scorers--home {
+    text-align: right;
+}
+
+.mx-scorers__name {
+    font-weight: 600;
+}
+
+.mx-scorers__name em {
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 700;
+    color: #FF9C9F;
+}
+
+.mx-scorers__min {
+    color: rgba(245, 247, 250, 0.6);
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.mx-scorers__ball {
+    justify-self: center;
+    padding-top: 2px;
+    opacity: 0.85;
+}
+
+/* ------------------------------------------------------------------ */
+/* Tabs                                                                */
+/* ------------------------------------------------------------------ */
+
+.mx-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 6px;
+    overflow-x: auto;
+}
+
+.mx-tab {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.62);
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease;
+}
+
+.mx-tab:hover {
+    color: #F5F7FA;
+}
+
+.mx-tab.is-on {
+    color: #D8BC84;
+    border-color: rgba(198, 161, 91, 0.45);
+    background: rgba(198, 161, 91, 0.12);
+}
+
+.mx-tab__short {
+    display: none;
+}
+
+.mx-tab__count,
+.mx-count {
+    min-width: 20px;
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    color: rgba(245, 247, 250, 0.85);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    font-variant-numeric: tabular-nums;
+}
+
+.mx-tab.is-on .mx-tab__count {
+    color: #0E1830;
+    background: #C6A15B;
+}
+
+.mx-tab__live {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #E5484D;
+    animation: mx-pulse 1.4s ease-in-out infinite;
+}
+
+/* ------------------------------------------------------------------ */
+/* Panels                                                              */
+/* ------------------------------------------------------------------ */
+
+.mx-panel__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    min-height: 46px;
+    padding: 8px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.mx-panel__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #F5F7FA;
+}
+
+.mx-panel__aside {
+    margin-left: auto;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.mx-panel__aside b {
+    color: #F5F7FA;
+    font-variant-numeric: tabular-nums;
+}
+
+.mx-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mx-legend__item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: rgba(245, 247, 250, 0.85);
+    font-variant-numeric: tabular-nums;
+    cursor: default;
+}
+
+.mx-seg {
+    display: inline-flex;
+    margin-left: auto;
+    padding: 2px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.mx-seg__btn {
+    height: 26px;
+    padding: 0 10px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.62);
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.mx-seg__btn:hover {
+    color: #F5F7FA;
+}
+
+.mx-seg__btn.is-on {
+    color: #0E1830;
+    background: #C6A15B;
+}
+
+.mx-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
+    padding: 4px 2px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #D8BC84;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+.mx-link:hover {
+    color: #F5F7FA;
+}
+
+.mx-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 28px 16px;
+    font-size: 12.5px;
+    text-align: center;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.mx-empty b {
+    font-size: 14px;
+    color: #F5F7FA;
+}
+
+.mx-note {
+    margin: 10px 14px 0;
+    padding: 8px 12px;
+    font-size: 12.5px;
+    color: #F5F7FA;
+    border: 1px solid rgba(91, 155, 255, 0.35);
+    border-radius: 8px;
+    background: rgba(91, 155, 255, 0.1);
+}
+
+.mx-note--warn {
+    border-color: rgba(245, 200, 66, 0.4);
+    background: rgba(245, 200, 66, 0.1);
+}
+
+/* ------------------------------------------------------------------ */
+/* Events timeline                                                     */
+/* ------------------------------------------------------------------ */
+
+/* Home on the left, away on the right, the minute on the line between them. */
+.mx-tl__sides,
+.mx-tl__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr);
+}
+
+.mx-tl__sides {
+    padding: 10px 14px 2px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.mx-tl__side {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 0 10px;
+}
+
+.mx-tl__side--home {
+    justify-content: flex-end;
+}
+
+.mx-tl {
+    position: relative;
+    margin: 0;
+    padding: 4px 14px 12px;
+    list-style: none;
+}
+
+.mx-tl::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 1px;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.mx-tl__row {
+    position: relative;
+    align-items: center;
+    min-height: 50px;
+}
+
+.mx-tl__min {
+    z-index: 1;
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: center;
+    min-width: 36px;
+    padding: 2px 7px;
+    font-size: 12px;
+    font-weight: 800;
+    text-align: center;
+    color: #F5F7FA;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 999px;
+    background: #1B2A4A;
+    font-variant-numeric: tabular-nums;
+}
+
+.mx-tl__row.is-goal .mx-tl__min {
+    color: #0E1830;
+    border-color: #D8BC84;
+    background: #D8BC84;
+}
+
+.mx-tl__ev {
+    position: relative;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 7px 10px;
+    border-radius: 10px;
+    transition: background 0.15s ease;
+}
+
+.mx-tl__ev--home {
+    grid-column: 1;
+    flex-direction: row-reverse;
+    text-align: right;
+}
+
+.mx-tl__ev--away {
+    grid-column: 3;
+}
+
+.mx-tl__ev:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.mx-tl__row.is-goal .mx-tl__ev {
+    background: rgba(198, 161, 91, 0.07);
+}
+
+.mx-tl__icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.mx-tl__text {
+    flex: 1;
+    min-width: 0;
+}
+
+.mx-tl__who {
+    font-size: 13.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.mx-tl__who em {
+    font-size: 11.5px;
+    font-style: normal;
+    color: #FF9C9F;
+}
+
+.mx-tl__what {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    margin-top: 2px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.mx-tl__ev--home .mx-tl__what {
+    justify-content: flex-end;
+}
+
+.mx-tl__score {
+    padding: 0 6px;
+    font-size: 11.5px;
+    font-weight: 800;
+    line-height: 17px;
+    color: #F5F7FA;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.12);
+    font-variant-numeric: tabular-nums;
+}
+
+.mx-tl__assist {
+    color: rgba(245, 247, 250, 0.8);
+}
+
+/* Shown only where the row has no side of its own to sit on: the single column. */
+.mx-tl__crest {
+    display: none !important;
+}
+
+.mx-more {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    font-size: 15px;
+    color: rgba(245, 247, 250, 0.62);
+    border: 1px solid transparent;
+    border-radius: 7px;
+    background: transparent;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.mx-tl__ev:hover .mx-more,
+.mx-tl__sys:hover .mx-more,
+.mx-more:focus-visible,
+.mx-more.ant-dropdown-open {
+    opacity: 1;
+}
+
+.mx-more:hover,
+.mx-more.ant-dropdown-open {
+    color: #F5F7FA;
+    border-color: rgba(255, 255, 255, 0.18);
+    background: rgba(255, 255, 255, 0.06);
+}
+
+@media (hover: none) {
+    .mx-more {
+        opacity: 0.8;
+    }
+}
+
+/* Kick-off and the final whistle: a line across both sides. */
+.mx-tl__sys {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+}
+
+.mx-tl__sysline {
+    flex: 1;
+    height: 1px;
+    background: rgba(198, 161, 91, 0.3);
+}
+
+.mx-tl__syslabel {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px 8px;
+    padding: 4px 12px;
+    font-size: 12px;
+    border: 1px solid rgba(198, 161, 91, 0.42);
+    border-radius: 999px;
+    background: #14213D;
+}
+
+.mx-tl__syslabel b {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: #D8BC84;
+}
+
+.mx-tl__sysclock {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.mx-tl__sysnote {
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.mx-tl__more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    padding: 9px 14px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #D8BC84;
+    border: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    background: none;
+    cursor: pointer;
+}
+
+.mx-tl__more:hover {
+    color: #F5F7FA;
+    background: rgba(255, 255, 255, 0.03);
+}
+
+/* A narrow panel lists every event down one column, its side named by the team's crest. */
+@container mx-panel (max-width: 560px) {
+    .mx-tl__sides {
+        display: none;
+    }
+
+    .mx-tl {
+        padding: 4px 8px 10px;
+    }
+
+    .mx-tl::before {
+        left: 27px;
+    }
+
+    .mx-tl__row {
+        grid-template-columns: 38px minmax(0, 1fr);
+        min-height: 46px;
+    }
+
+    .mx-tl__min {
+        grid-column: 1;
+        min-width: 32px;
+        padding: 1px 4px;
+        font-size: 11.5px;
+    }
+
+    .mx-tl__ev--home,
+    .mx-tl__ev--away {
+        grid-column: 2;
+        flex-direction: row;
+        gap: 9px;
+        padding: 6px 6px 6px 8px;
+        text-align: left;
+    }
+
+    .mx-tl__ev--home .mx-tl__what {
+        justify-content: flex-start;
+    }
+
+    .mx-tl__icon {
+        width: 28px;
+        height: 28px;
+    }
+
+    .mx-tl__who {
+        font-size: 13px;
+    }
+
+    .mx-tl__what {
+        font-size: 11.5px;
+    }
+
+    .mx-tl__crest {
+        display: inline-grid !important;
+    }
+
+    .mx-tl__sys {
+        padding: 8px 0;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Live control                                                        */
+/* ------------------------------------------------------------------ */
+
+.mx-control {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+}
+
+.mx-control__main {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.mx-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    padding: 10px 14px;
+}
+
+.mx-state__now {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.mx-state__clock {
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.mx-state__len {
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.mx-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.mx-actions__note {
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.mx-rec {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px 14px 14px;
+}
+
+.mx-rec__btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    min-height: 60px;
+    padding: 10px 12px;
+    font: inherit;
+    text-align: left;
+    color: #F5F7FA;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.mx-rec__btn--goal {
+    border-color: rgba(198, 161, 91, 0.4);
+    background: rgba(198, 161, 91, 0.08);
+}
+
+.mx-rec__btn:hover:not(:disabled) {
+    border-color: rgba(198, 161, 91, 0.65);
+    background: rgba(198, 161, 91, 0.12);
+    transform: translateY(-1px);
+}
+
+.mx-rec__btn:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+.mx-rec__btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.mx-rec__icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.mx-rec__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.mx-rec__text b {
+    font-size: 13.5px;
+}
+
+.mx-rec__text small {
+    font-size: 11.5px;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+/* In a narrow panel the buttons share the row, and the event tiles stand the icon over the name. */
+@container mx-panel (max-width: 640px) {
+    .mx-actions {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    .mx-actions .ant-btn {
+        flex: 1 1 0;
+    }
+
+    .mx-rec__btn {
+        flex-direction: column;
+        justify-content: center;
+        gap: 6px;
+        min-height: 80px;
+        padding: 10px 4px;
+        text-align: center;
+    }
+
+    .mx-rec__text small {
+        display: none;
+    }
+
+    .mx-rec__text b {
+        font-size: 12.5px;
+    }
+}
+
+/* The record form opens in a modal, outside the page. */
+.mx-recmodal {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-top: 6px;
+}
+
+.mx-recmodal__title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.mx-recmodal__step {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.mx-recmodal__minute .ant-input-number {
+    width: 170px;
+}
+
+.mx-pickgrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+    gap: 6px;
+    max-height: 238px;
+    overflow-y: auto;
+}
+
+.mx-pickgrid--teams {
+    grid-template-columns: 1fr 1fr;
+    max-height: none;
+    overflow: visible;
+}
+
+.mx-pickgrid .ant-btn {
+    justify-content: flex-start;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.mx-pickgrid--teams .ant-btn {
+    justify-content: center;
+    font-weight: 600;
+}
+
+.mx-pickgrid__name {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* ------------------------------------------------------------------ */
+/* Line-ups                                                            */
+/* ------------------------------------------------------------------ */
+
+.mx-lineups {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: start;
+}
+
+.mx-lineups.is-single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.mx-lineup__body {
+    padding: 12px 14px 14px;
+}
+
+.mx-teamswitch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 10px;
+    padding: 6px;
+}
+
+.mx-teamswitch__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    height: 38px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    color: rgba(245, 247, 250, 0.62);
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.mx-teamswitch__btn span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.mx-teamswitch__btn.is-on {
+    color: #D8BC84;
+    border-color: rgba(198, 161, 91, 0.45);
+    background: rgba(198, 161, 91, 0.12);
+}
+
+/* ------------------------------------------------------------------ */
+/* Narrower screens                                                    */
+/* ------------------------------------------------------------------ */
+
+@container mx-page (max-width: 860px) {
+    .mx-control {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@container mx-page (max-width: 600px) {
+    .mx-board__bar {
+        padding: 8px 10px;
+    }
+
+    .mx-board__where {
+        gap: 2px 12px;
+    }
+
+    .mx-manage__label {
+        display: none;
+    }
+
+    .mx-manage.ant-btn {
+        width: 30px;
+        padding: 0;
+    }
+
+    .mx-board::before {
+        width: 170px;
+        height: 170px;
+    }
+
+    .mx-board__main {
+        grid-template-columns: minmax(0, 1fr) 108px minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    /* The scorers take the width the score does not need. */
+    .mx-board__scorers {
+        grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .mx-board__main {
+        align-items: start;
+        padding: 14px 10px 10px;
+    }
+
+    .mx-board__scorers {
+        padding: 0 10px 12px;
+    }
+
+    .mx-team,
+    .mx-team--home {
+        flex-direction: column;
+        gap: 6px;
+        text-align: center;
+    }
+
+    .mx-team__name {
+        font-size: 14px;
+    }
+
+    .mx-team .mx-crest {
+        width: 40px;
+        height: 40px;
+        font-size: 13px;
+    }
+
+    .mx-score {
+        padding-top: 2px;
+    }
+
+    .mx-score__nums {
+        gap: 6px;
+        font-size: 34px;
+    }
+
+    .mx-score__ko {
+        font-size: 20px;
+    }
+
+    .mx-scorers {
+        font-size: 11.5px;
+    }
+
+    .mx-tab {
+        flex: 1 1 0;
+        justify-content: center;
+        gap: 6px;
+        padding: 0 8px;
+    }
+
+    .mx-tab__label {
+        display: none;
+    }
+
+    .mx-tab__short {
+        display: inline;
+    }
+
+    .mx-panel__head {
+        padding: 8px 12px;
+    }
+
+    .mx-seg__btn {
+        padding: 0 8px;
+    }
+
+    .mx-state {
+        padding: 10px 12px;
+    }
+
+    .mx-state__clock {
+        font-size: 22px;
+    }
+
+    .mx-rec {
+        gap: 6px;
+        padding: 10px;
+    }
+
+    .mx-lineup__body {
+        padding: 10px;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion                                                              */
+/* ------------------------------------------------------------------ */
+
+@keyframes mx-pop {
+    from {
+        opacity: 0.4;
+        transform: scale(1.35);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes mx-pulse {
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.35;
+        transform: scale(0.8);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mx-score__n,
+    .mx-pill--live::before,
+    .mx-tab__live {
+        animation: none;
+    }
+
+    .mx-rec__btn,
+    .mx-rec__btn:hover:not(:disabled) {
+        transform: none;
+        transition: none;
+    }
+}

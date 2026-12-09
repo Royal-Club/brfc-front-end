@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from "react";
-import { Empty, Segmented, Spin, Typography, message } from "antd";
+import { Spin, message } from "antd";
 import useIsMobile from "../../../hooks/useIsMobile";
 import {
     useMatchFormationsQuery,
@@ -8,19 +8,20 @@ import {
     type ITeamFormationPayload,
 } from "../../../state/features/tournaments/teamFormationSlice";
 import { normalizeErrorMessage } from "../../../utils/normalizeErrorMessage";
+import { teamInitials } from "../Fixtures/MatchScoreboard";
 import FormationBoard from "./FormationBoard";
-
-const { Text } = Typography;
 
 interface MatchFormationsPanelProps {
     matchId: number;
+    /** Puts the home side first and labels each side; without it the server's order is kept. */
+    homeTeamId?: number;
 }
 
 /**
  * Both sides' line-ups for one fixture. Each starts as a copy of that team's
  * default until its captain saves something match-specific.
  */
-const MatchFormationsPanel: React.FC<MatchFormationsPanelProps> = ({ matchId }) => {
+const MatchFormationsPanel: React.FC<MatchFormationsPanelProps> = ({ matchId, homeTeamId }) => {
     const isMobile = useIsMobile(992);
     // Re-read on open for the same reason as the team default panel: the squad
     // travels inside the line-up, so a cached one can be out of date.
@@ -32,7 +33,9 @@ const MatchFormationsPanel: React.FC<MatchFormationsPanelProps> = ({ matchId }) 
     const [resetFormation, { isLoading: resetting }] = useResetMatchTeamFormationMutation();
     const [activeTeamId, setActiveTeamId] = useState<number | null>(null);
 
-    const formations = data?.content || [];
+    const formations = [...(data?.content || [])].sort(
+        (a, b) => Number(b.teamId === homeTeamId) - Number(a.teamId === homeTeamId)
+    );
 
     const handleSave = useCallback(
         async (teamId: number, payload: ITeamFormationPayload) => {
@@ -64,58 +67,75 @@ const MatchFormationsPanel: React.FC<MatchFormationsPanelProps> = ({ matchId }) 
 
     if (isLoading) {
         return (
-            <div style={{ textAlign: "center", padding: "40px 0" }}>
-                <Spin />
-            </div>
+            <section className="mx-panel">
+                <div className="mx-empty"><Spin /></div>
+            </section>
         );
     }
 
     if (formations.length === 0) {
-        return <Empty description="No line-ups for this match yet" />;
+        return (
+            <section className="mx-panel">
+                <div className="mx-empty">
+                    <b>No line-ups yet</b>
+                    <span>Each side's line-up shows here once its team is set for this match.</span>
+                </div>
+            </section>
+        );
     }
 
-    // Two pitches side by side has room on a desktop; phones get a team switch.
-    const activeId = activeTeamId ?? formations[0].teamId;
+    // Two pitches side by side have room on a desktop; phones get a team switch.
+    const activeId = formations.some((formation) => formation.teamId === activeTeamId)
+        ? (activeTeamId as number)
+        : formations[0].teamId;
     const visible = isMobile
         ? formations.filter((formation) => formation.teamId === activeId)
         : formations;
+    const sideOf = (teamId: number) =>
+        homeTeamId == null ? null : teamId === homeTeamId ? "Home" : "Away";
 
     return (
         <Spin spinning={isFetching && !isLoading}>
             {isMobile && formations.length > 1 && (
-                <Segmented
-                    block
-                    style={{ marginBottom: 12 }}
-                    value={activeId}
-                    onChange={(value) => setActiveTeamId(Number(value))}
-                    options={formations.map((formation) => ({
-                        label: formation.teamName,
-                        value: formation.teamId,
-                    }))}
-                />
+                <div className="mx-teamswitch" role="tablist" aria-label="Team">
+                    {formations.map((formation) => (
+                        <button
+                            key={formation.teamId}
+                            type="button"
+                            role="tab"
+                            aria-selected={formation.teamId === activeId}
+                            className={`mx-teamswitch__btn${formation.teamId === activeId ? " is-on" : ""}`}
+                            onClick={() => setActiveTeamId(formation.teamId)}
+                        >
+                            <i className="mx-crest mx-crest--xs">{teamInitials(formation.teamName)}</i>
+                            <span>{formation.teamName}</span>
+                        </button>
+                    ))}
+                </div>
             )}
 
-            <div
-                style={{
-                    display: "grid",
-                    gap: 24,
-                    gridTemplateColumns: isMobile ? "1fr" : "repeat(2, minmax(0, 1fr))",
-                }}
-            >
+            <div className={`mx-lineups${visible.length === 1 ? " is-single" : ""}`}>
                 {visible.map((formation) => (
-                    <FormationBoard
-                        key={formation.teamId}
-                        formation={formation}
-                        saving={saving}
-                        resetting={resetting}
-                        onSave={(payload) => handleSave(formation.teamId, payload)}
-                        onResetToDefault={() => handleReset(formation.teamId)}
-                        title={
-                            <Text strong style={{ display: "block" }}>
+                    <section key={formation.teamId} className="mx-panel mx-lineup" aria-label={`${formation.teamName} line-up`}>
+                        <div className="mx-panel__head">
+                            <h3 className="mx-panel__title">
+                                <i className="mx-crest mx-crest--sm">{teamInitials(formation.teamName)}</i>
                                 {formation.teamName}
-                            </Text>
-                        }
-                    />
+                            </h3>
+                            <span className="mx-panel__aside">
+                                {[sideOf(formation.teamId), formation.presetName].filter(Boolean).join(" · ")}
+                            </span>
+                        </div>
+                        <div className="mx-lineup__body">
+                            <FormationBoard
+                                formation={formation}
+                                saving={saving}
+                                resetting={resetting}
+                                onSave={(payload) => handleSave(formation.teamId, payload)}
+                                onResetToDefault={() => handleReset(formation.teamId)}
+                            />
+                        </div>
+                    </section>
                 ))}
             </div>
         </Spin>

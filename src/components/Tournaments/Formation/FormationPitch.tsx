@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from "react";
+import React, { useCallback, useMemo, useRef } from "react";
 import { Avatar, Tooltip } from "antd";
 import useIsMobile from "../../../hooks/useIsMobile";
 import { club, scoreNum } from "../../../theme/clubTheme";
@@ -11,6 +11,8 @@ const MIN_COORDINATE = 4;
 const MAX_COORDINATE = 96;
 /** Pointer travel under this is a tap, not a drag. */
 const DRAG_THRESHOLD_PX = 4;
+/** Tokens closer than this in height, in pitch percent, share a line and so share its width. */
+const SAME_LINE = 10;
 
 interface FormationPitchProps {
     slots: ITeamFormationSlot[];
@@ -54,6 +56,20 @@ const FormationPitch: React.FC<FormationPitchProps> = ({
     const dragRef = useRef<{ slotIndex: number; startX: number; startY: number; moved: boolean } | null>(null);
 
     const tokenSize = isMobile ? 34 : 44;
+
+    // How wide each name may be: up to the nearest token on the same line, so a line of two gets
+    // far more of a name than a line of four, and a player alone on a line gets the most.
+    const labelRoom = useMemo(() => {
+        const starters = slots.filter((slot) => slot.isStarter);
+        const room = new Map<number, number>();
+        starters.forEach((slot) => {
+            const gaps = starters
+                .filter((other) => other !== slot && Math.abs(other.y - slot.y) < SAME_LINE)
+                .map((other) => Math.abs(other.x - slot.x));
+            room.set(slot.slotIndex, gaps.length ? Math.min(...gaps) : 100);
+        });
+        return room;
+    }, [slots]);
 
     const handlePointerDown = useCallback(
         (event: React.PointerEvent<HTMLDivElement>, slotIndex: number) => {
@@ -155,7 +171,8 @@ const FormationPitch: React.FC<FormationPitchProps> = ({
                                         display: "flex",
                                         flexDirection: "column",
                                         alignItems: "center",
-                                        width: isMobile ? 66 : 84,
+                                        width: `min(${isMobile ? 96 : 116}px, ${Math.max(16, (labelRoom.get(slot.slotIndex) ?? 30) - 4)}%)`,
+                                        minWidth: isMobile ? 56 : 72,
                                         textAlign: "center",
                                         cursor: editable ? "grab" : "default",
                                         touchAction: "none",
