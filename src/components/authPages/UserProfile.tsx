@@ -1,6 +1,17 @@
 import React, { useMemo, useState } from "react";
 import { Button, Skeleton, Tooltip, Upload, message } from "antd";
-import { CameraOutlined, EditOutlined, LoadingOutlined, LockOutlined } from "@ant-design/icons";
+import {
+    AimOutlined,
+    CameraOutlined,
+    CopyOutlined,
+    EditOutlined,
+    FireOutlined,
+    LoadingOutlined,
+    LockOutlined,
+    RightOutlined,
+    SafetyCertificateOutlined,
+    TrophyOutlined,
+} from "@ant-design/icons";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import dayjs from "dayjs";
@@ -10,6 +21,7 @@ import { useGetMyGoalkeepingHistoryQuery, usePresignPlayerPhotoUploadMutation } 
 import { useGetPlayerMatchHistoryQuery, useGetPlayerStatisticsQuery } from "../../state/features/statistics/statisticsSlice";
 import { IPlayerMatchHistory } from "../../state/features/statistics/statisticsTypes";
 import { useGetPlayerPaymentsQuery } from "../../state/features/account/playerPaymentsSlice";
+import { useGetPlayerAttendanceQuery } from "../../state/features/attendance/attendanceSlice";
 import { toAbsolutePlayerPhotoUrl, validatePlayerPhoto, compressPlayerPhoto, photoChangeHint } from "../../utils/playerPhotoUtils";
 import { PositionGroup, positionCode, positionGroup, positionLabel } from "../../utils/playerStatsUtils";
 import { MatchDateParts, formatMatchDate, getMatchDateParts, serverTime } from "../../utils/matchTime";
@@ -22,27 +34,63 @@ import { RolePill, byRank } from "../Admin/roleMeta";
 import glovesImage from "../../assets/red-gloves.png";
 import PositionPitch from "./PositionPitch";
 import {
+    ALL_MATCHES,
     CareerStat,
+    CompetitionKind,
+    LogFilter,
     MIN_APPS_TO_RANK_RATES,
+    competitionsOf,
     currentRun,
+    filterMatches,
+    goalParticipation,
     highlightsOf,
+    isWeeklySession,
     ordinal,
+    performanceOf,
     rateRank,
     runLabel,
+    seasonsIn,
     totalRank,
 } from "./profileInsights";
 import "./UserProfile.css";
 
-type PanelTab = "matches" | "competitions" | "payments" | "goalkeeping";
+type PanelTab = "matches" | "performance" | "payments" | "goalkeeping";
 
 /** Matches listed before "Show all": three weekly sessions' worth. */
 const MATCHES_SHOWN = 12;
 
+/** Competitions listed under the performance summary before "Show all". */
+const COMPETITIONS_SHOWN = 8;
+
+/** Payments and turns in goal listed at first, and how many more each "Show more" adds. */
+const LIST_STEP = 10;
+
+const KINDS: Array<{ key: CompetitionKind; label: string; title: string }> = [
+    { key: "all", label: "All", title: "All competitions" },
+    { key: "weekly", label: "Weekly", title: "Weekly sessions" },
+    { key: "tournament", label: "Tournaments", title: "Tournaments" },
+];
+
+const percent = (part: number, whole: number) => (whole === 0 ? 0 : Math.round((part / whole) * 100));
+
 const RESULT_LETTER: Record<IPlayerMatchHistory["result"], string> = { WIN: "W", DRAW: "D", LOSS: "L" };
-const RESULT_WORD: Record<IPlayerMatchHistory["result"], string> = { WIN: "Won", DRAW: "Drawn", LOSS: "Lost" };
+const RESULT_WORD: Record<IPlayerMatchHistory["result"], string> = { WIN: "Won", DRAW: "Drew", LOSS: "Lost" };
 
 const plural = (count: number, word: string, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
 const matchCount = (count: number) => plural(count, "match", "matches");
+
+/** "2 goals, 1 assist", or nothing when there were neither. */
+const output = (goals: number, assists: number) =>
+    [goals > 0 && plural(goals, "goal"), assists > 0 && plural(assists, "assist")].filter(Boolean).join(", ");
+
+const contribution = (match: IPlayerMatchHistory) => output(match.goalsScored, match.assists);
+
+/** A hover card in the page's navy, quick to open: the details behind a number. */
+const Tip = ({ title, children }: { title: React.ReactNode; children: React.ReactElement }) => (
+    <Tooltip title={<div className="pf-tip">{title}</div>} color="#0E1830" mouseEnterDelay={0.08}>
+        {children}
+    </Tooltip>
+);
 
 interface FixtureSide {
     name: string;
@@ -149,16 +197,6 @@ const perMatch = (total: number | undefined, matches: number | undefined) =>
 /** An RTK Query failure, which the API layer has already reported. */
 const isApiError = (error: unknown) => typeof error === "object" && error !== null && "status" in error;
 
-interface CompetitionLine {
-    name: string;
-    apps: number;
-    w: number;
-    d: number;
-    l: number;
-    goals: number;
-    assists: number;
-}
-
 export default function UserProfile() {
     const loginInfo = useSelector(selectLoginInfo);
     const dispatch = useDispatch();
@@ -172,6 +210,10 @@ export default function UserProfile() {
     const isOwn = !routeId || viewingId === ownId;
     const profileQueryId = routeId ?? loginInfo?.userId;
     const isAdmin = (loginInfo?.roles || []).some(role => role === "ADMIN" || role === "SUPERADMIN");
+    // Your own profile talks to you ("My match log", "your team"); anyone else's talks about them.
+    const mine = (title: string) => (isOwn ? `My ${title.charAt(0).toLowerCase()}${title.slice(1)}` : title);
+    const their = isOwn ? "your" : "their";
+    const they = isOwn ? "you" : "they";
 
     const { data: profileData, isLoading, isError, refetch } = useGetUserProfileQuery(
         { id: profileQueryId },
@@ -208,6 +250,13 @@ export default function UserProfile() {
     const [photoUploading, setPhotoUploading] = useState(false);
     const [tab, setTab] = useState<PanelTab>("matches");
     const [showAllMatches, setShowAllMatches] = useState(false);
+    const [showAllCompetitions, setShowAllCompetitions] = useState(false);
+    const [paymentsShown, setPaymentsShown] = useState(LIST_STEP);
+    const [turnsShown, setTurnsShown] = useState(LIST_STEP);
+    // Season and competition type narrow the match log and the performance tab; the hero and the
+    // overview stay career-wide.
+    const [filter, setFilter] = useState<LogFilter>(ALL_MATCHES);
+    const [competitionPick, setCompetitionPick] = useState<string | null>(null);
     const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null);
 
     const name = profile?.name || (isOwn ? loginInfo.username : "");
@@ -263,25 +312,32 @@ export default function UserProfile() {
         [historyData]
     );
     const record = useMemo(() => tally(matches), [matches]);
-    const logGroups = useMemo(() => groupByCompetition(matches), [matches]);
+    const career = useMemo(() => performanceOf(matches), [matches]);
     const highlights = useMemo(() => highlightsOf(matches), [matches]);
 
-    // One line per competition, the one played most recently first.
-    const competitions = useMemo(() => {
-        const lines = new Map<string, CompetitionLine>();
-        matches.forEach(match => {
-            const key = match.tournamentName?.trim() || "Other matches";
-            const line = lines.get(key) ?? { name: key, apps: 0, w: 0, d: 0, l: 0, goals: 0, assists: 0 };
-            line.apps += 1;
-            if (match.result === "WIN") line.w += 1;
-            else if (match.result === "DRAW") line.d += 1;
-            else line.l += 1;
-            line.goals += match.goalsScored ?? 0;
-            line.assists += match.assists ?? 0;
-            lines.set(key, line);
-        });
-        return Array.from(lines.values());
+    // The filter offers only what the log has: seasons it covers, and a type when it has both.
+    const seasons = useMemo(() => seasonsIn(matches), [matches]);
+    const hasBothKinds = useMemo(() => {
+        const weekly = matches.filter(match => isWeeklySession(match.tournamentName)).length;
+        return weekly > 0 && weekly < matches.length;
     }, [matches]);
+    const filtered = useMemo(() => filterMatches(matches, filter), [matches, filter]);
+    const isFiltered = filter.season !== ALL_MATCHES.season || filter.kind !== ALL_MATCHES.kind;
+    const logGroups = useMemo(() => groupByCompetition(filtered), [filtered]);
+
+    // Performance covers the filtered log, or one competition of it.
+    const competitions = useMemo(() => competitionsOf(filtered), [filtered]);
+    const picked = competitions.find(competition => competition.name === competitionPick) ?? null;
+    const scope = picked?.matches ?? filtered;
+    const performance = useMemo(() => performanceOf(scope), [scope]);
+
+    // Turning up is counted over every matchday the club held, so it goes with all competitions only.
+    const showAttendance = !picked && filter.kind === "all";
+    const { data: attendanceData, isFetching: isLoadingAttendance } = useGetPlayerAttendanceQuery(
+        { year: filter.season === "all" ? undefined : Number(filter.season), activeOnly: false },
+        { skip: !showAttendance || !viewingId }
+    );
+    const attendance = attendanceData?.content?.find(row => row.playerId === viewingId);
 
     const payments = useMemo(
         () =>
@@ -311,7 +367,7 @@ export default function UserProfile() {
     const latestTeam = matches[0]?.teamName;
     const debut = matches[matches.length - 1]?.matchDate;
     const facts = [
-        latestTeam && { label: "Team", value: latestTeam, title: `Played for ${latestTeam} in their latest match` },
+        latestTeam && { label: "Team", value: latestTeam, title: `Played for ${latestTeam} in ${their} latest match` },
         debut && { label: "Debut", value: dayLabel(debut), title: `First recorded match: ${formatMatchDate(debut)}` },
     ].filter(Boolean) as Array<{ label: string; value: string; title: string }>;
 
@@ -451,10 +507,30 @@ export default function UserProfile() {
     const played = record.w + record.d + record.l;
     const run = currentRun(matches);
 
+    // A match in the form strip, on hover: the result, who against, when, and what they did in it.
+    const formTip = (match: IPlayerMatchHistory) => {
+        const when = getMatchDateParts(match.matchDate);
+        return (
+            <>
+                <b>
+                    {RESULT_WORD[match.result]} {match.teamScore}–{match.opponentScore}{" "}
+                    <span className="pf-tip__soft">vs</span> {match.opponentTeamName || "—"}
+                </b>
+                <span className="pf-tip__soft">
+                    {when ? `${when.weekday} ${when.day} ${when.month} ${when.year}` : ""}
+                    {match.tournamentName ? ` · ${match.tournamentName}` : ""}
+                </span>
+                <span>{contribution(match) || "No goals or assists"}</span>
+            </>
+        );
+    };
+    // Goals and assists on the chips themselves, when any of the five has some.
+    const formHasOutput = lastFive.some(match => match.goalsScored > 0 || match.assists > 0);
+
     const formBlock = (
         <div className="pf-ov">
             <h2 className="pf-ov__title">
-                Form <span className="pf-ov__hint">last 5, newest on the right</span>
+                Form <span className="pf-ov__hint">last 5, newest right</span>
             </h2>
             {isLoadingHistory ? (
                 <Skeleton active title={false} paragraph={{ rows: 2 }} />
@@ -465,16 +541,24 @@ export default function UserProfile() {
                     <ol className="pf-form">
                         {lastFive.map(match => (
                             <li key={match.matchId}>
-                                <Link
-                                    to={`/fixtures/${match.matchId}`}
-                                    className="pf-form__match"
-                                    title={`${dayLabel(match.matchDate)}: ${fixtureLine(match)}`}
-                                >
-                                    <span className={`pf-res pf-res--${match.result.toLowerCase()}`}>{RESULT_LETTER[match.result]}</span>
-                                    <span className="pf-form__score">
-                                        {match.teamScore}–{match.opponentScore}
-                                    </span>
-                                </Link>
+                                <Tip title={formTip(match)}>
+                                    <Link
+                                        to={`/fixtures/${match.matchId}`}
+                                        className="pf-form__match"
+                                        aria-label={`${dayLabel(match.matchDate)}: ${fixtureLine(match)}`}
+                                    >
+                                        <span className={`pf-res pf-res--${match.result.toLowerCase()}`}>{RESULT_LETTER[match.result]}</span>
+                                        <span className="pf-form__score">
+                                            {match.teamScore}–{match.opponentScore}
+                                        </span>
+                                        {formHasOutput && (
+                                            <span className="pf-form__did">
+                                                {match.goalsScored > 0 && <b className="pf-form__g">{match.goalsScored}G</b>}
+                                                {match.assists > 0 && <b className="pf-form__a">{match.assists}A</b>}
+                                            </span>
+                                        )}
+                                    </Link>
+                                </Tip>
                             </li>
                         ))}
                     </ol>
@@ -483,11 +567,22 @@ export default function UserProfile() {
                             <b className="pf-w">{record.w}W</b> <b className="pf-d">{record.d}D</b> <b className="pf-l">{record.l}L</b>
                         </span>
                         <span className="pf-record__bar" aria-hidden>
-                            <span style={{ flex: record.w }} className="pf-record__w" />
-                            <span style={{ flex: record.d }} className="pf-record__d" />
-                            <span style={{ flex: record.l }} className="pf-record__l" />
+                            {(
+                                [
+                                    ["w", record.w, "won"],
+                                    ["d", record.d, "drawn"],
+                                    ["l", record.l, "lost"],
+                                ] as Array<[string, number, string]>
+                            ).map(
+                                ([key, count, word]) =>
+                                    count > 0 && (
+                                        <Tip key={key} title={`${count} ${word} · ${percent(count, played)}%`}>
+                                            <span style={{ flex: count }} className={`pf-record__${key}`} />
+                                        </Tip>
+                                    )
+                            )}
                         </span>
-                        <span className="pf-record__rate">{Math.round((record.w / played) * 100)}% won</span>
+                        <span className="pf-record__rate">{percent(record.w, played)}% won</span>
                     </div>
                     <ul className="pf-hls pf-form__lines">
                         {run && (
@@ -498,16 +593,7 @@ export default function UserProfile() {
                         )}
                         <li className="pf-hl">
                             <span className="pf-hl__label">Last {lastFive.length}</span>
-                            <span className="pf-hl__value">
-                                {lastFiveTally.goals || lastFiveTally.assists
-                                    ? [
-                                          lastFiveTally.goals > 0 && plural(lastFiveTally.goals, "goal"),
-                                          lastFiveTally.assists > 0 && plural(lastFiveTally.assists, "assist"),
-                                      ]
-                                          .filter(Boolean)
-                                          .join(", ")
-                                    : "No goals or assists"}
-                            </span>
+                            <span className="pf-hl__value">{output(lastFiveTally.goals, lastFiveTally.assists) || "No goals or assists"}</span>
                         </li>
                     </ul>
                 </>
@@ -519,51 +605,92 @@ export default function UserProfile() {
     // one hue, the bar filled by the share of those players they are level with or ahead of.
     const rateRows = (
         [
-            { stat: "goalsScored", label: "Goals" },
-            { stat: "assists", label: "Assists" },
-            { stat: "goalsAndAssists", label: "G+A" },
-        ] as Array<{ stat: CareerStat; label: string }>
+            { stat: "goalsScored", label: "Goals", one: "goal", unit: "goals" },
+            { stat: "assists", label: "Assists", one: "assist", unit: "assists" },
+            { stat: "goalsAndAssists", label: "G+A", one: "goal or assist", unit: "goals and assists" },
+        ] as Array<{ stat: CareerStat; label: string; one: string; unit: string }>
     ).map(row => ({ ...row, value: perMatch(stats?.[row.stat], appearances), rank: club ? rateRank(club, viewingId, row.stat) : null }));
+
+    // Each card once: a second yellow is the sending-off, not a third card.
+    const cardCounts = (from: { yellowCards: number; secondYellows: number; straightReds: number }) => (
+        <>
+            <Tip title={plural(from.yellowCards, "yellow card")}>
+                <span>
+                    <i className="pf-card-icon pf-card-icon--yellow" /> {from.yellowCards}
+                </span>
+            </Tip>
+            {from.secondYellows > 0 && (
+                <Tip title={`Sent off on a second yellow ${from.secondYellows === 1 ? "once" : `${from.secondYellows} times`}`}>
+                    <span>
+                        <i className="pf-card-icon pf-card-icon--second" /> {from.secondYellows}
+                    </span>
+                </Tip>
+            )}
+            <Tip title={plural(from.straightReds, "straight red card")}>
+                <span>
+                    <i className="pf-card-icon pf-card-icon--red" /> {from.straightReds}
+                </span>
+            </Tip>
+        </>
+    );
 
     const perMatchBlock = (
         <div className="pf-ov">
             <h2 className="pf-ov__title">
-                Per match <span className="pf-ov__hint">club rank, {MIN_APPS_TO_RANK_RATES}+ apps</span>
+                Per match <span className="pf-ov__hint">club rank</span>
             </h2>
             <ul className="pf-meters">
                 {rateRows.map(row => (
-                    <li
+                    <Tip
                         key={row.stat}
-                        className="pf-meter"
                         title={
-                            row.rank
-                                ? `${row.label} per match: ${row.value}, ${ordinal(row.rank.rank)} of the ${row.rank.of} players with ${MIN_APPS_TO_RANK_RATES} or more appearances`
-                                : `${row.label} per match: ${row.value}. Ranked from ${MIN_APPS_TO_RANK_RATES} appearances.`
+                            <>
+                                <b>
+                                    {row.value} {row.unit} a match
+                                </b>
+                                <span>
+                                    {plural(stats?.[row.stat] ?? 0, row.one, row.unit)} in {plural(appearances ?? 0, "appearance")}
+                                </span>
+                                <span className="pf-tip__soft">
+                                    {row.rank
+                                        ? row.rank.rank === 1
+                                            ? `Best in the club, of ${row.rank.of} players with ${MIN_APPS_TO_RANK_RATES}+ appearances`
+                                            : `${ordinal(row.rank.rank)} of ${row.rank.of} players with ${MIN_APPS_TO_RANK_RATES}+ appearances`
+                                        : `Ranked from ${MIN_APPS_TO_RANK_RATES} appearances`}
+                                </span>
+                            </>
                         }
                     >
-                        <span className="pf-meter__label">{row.label}</span>
-                        <span className="pf-meter__value">{row.value}</span>
-                        <span className="pf-meter__rank">{row.rank ? `#${row.rank.rank}` : "–"}</span>
-                        <span className="pf-meter__track" aria-hidden>
-                            <span className="pf-meter__fill" style={{ width: `${Math.round((row.rank?.share ?? 0) * 100)}%` }} />
-                        </span>
-                    </li>
+                        <li className="pf-meter">
+                            <span className="pf-meter__label">{row.label}</span>
+                            <span className="pf-meter__value">{row.value}</span>
+                            <span className={`pf-meter__rank${row.rank?.rank === 1 ? " is-top" : ""}`}>{row.rank ? `#${row.rank.rank}` : "–"}</span>
+                            <span className="pf-meter__track" aria-hidden>
+                                <span className="pf-meter__fill" style={{ width: `${Math.round((row.rank?.share ?? 0) * 100)}%` }} />
+                            </span>
+                        </li>
+                    </Tip>
                 ))}
             </ul>
             <div className="pf-ov__discipline">
                 <span className="pf-faint">Cards</span>
-                <span title="Yellow cards">
-                    <i className="pf-card-icon pf-card-icon--yellow" /> {stats?.yellowCards ?? 0}
-                </span>
-                <span title="Red cards">
-                    <i className="pf-card-icon pf-card-icon--red" /> {stats?.redCards ?? 0}
-                </span>
+                {cardCounts(career)}
             </div>
         </div>
     );
 
+    // Contact details, each with a copy button that shows on hover.
+    const copyText = async (label: string, text: string) => {
+        try {
+            await navigator.clipboard.writeText(text);
+            messageApi.success(`${label} copied`);
+        } catch {
+            messageApi.error("Couldn't copy. Select the text instead.");
+        }
+    };
+
     const infoRows = [
-        employeeId && { label: "Employee ID", value: employeeId, title: employeeId },
+        employeeId && { label: "Employee ID", value: employeeId, text: employeeId },
         phone && {
             label: "Phone",
             value: (
@@ -571,7 +698,7 @@ export default function UserProfile() {
                     {phone}
                 </a>
             ),
-            title: phone,
+            text: phone,
         },
         email && {
             label: "Email",
@@ -580,10 +707,10 @@ export default function UserProfile() {
                     {email}
                 </a>
             ),
-            title: email,
+            text: email,
         },
-        skype && { label: "Skype", value: skype, title: skype },
-    ].filter(Boolean) as Array<{ label: string; value: React.ReactNode; title: string }>;
+        skype && { label: "Skype", value: skype, text: skype },
+    ].filter(Boolean) as Array<{ label: string; value: React.ReactNode; text: string }>;
 
     const infoBlock = (
         <div className="pf-ov">
@@ -608,7 +735,12 @@ export default function UserProfile() {
                     {infoRows.map(row => (
                         <div key={row.label} className="pf-info__row">
                             <dt>{row.label}</dt>
-                            <dd title={row.title}>{row.value}</dd>
+                            <dd title={row.text}>{row.value}</dd>
+                            <Tip title={`Copy ${row.label === "Employee ID" ? "employee ID" : row.label.toLowerCase()}`}>
+                                <button type="button" className="pf-info__copy" aria-label={`Copy ${row.label}`} onClick={() => copyText(row.label, row.text)}>
+                                    <CopyOutlined />
+                                </button>
+                            </Tip>
                         </div>
                     ))}
                 </dl>
@@ -616,11 +748,8 @@ export default function UserProfile() {
         </div>
     );
 
-    // Records from the match log: the numbers a player page puts beside the totals.
-    const contribution = (match: IPlayerMatchHistory) =>
-        [match.goalsScored > 0 && plural(match.goalsScored, "goal"), match.assists > 0 && plural(match.assists, "assist")]
-            .filter(Boolean)
-            .join(", ");
+    // Records from the match log: the numbers a player page puts beside the totals. Each is a row
+    // with an icon; one that is a single match opens it.
     const multiGoal = [
         highlights.hatTricks > 0 && plural(highlights.hatTricks, "hat-trick"),
         highlights.braces > 0 && plural(highlights.braces, "brace"),
@@ -628,27 +757,31 @@ export default function UserProfile() {
     const highlightRows = [
         highlights.bestMatch && {
             label: "Best match",
+            icon: <TrophyOutlined />,
             value: contribution(highlights.bestMatch),
             sub: `${fixtureLine(highlights.bestMatch)} · ${dayLabel(highlights.bestMatch.matchDate)}`,
             to: `/fixtures/${highlights.bestMatch.matchId}`,
         },
         highlights.biggestWin && {
             label: "Biggest win",
+            icon: <FireOutlined />,
             value: `${highlights.biggestWin.teamScore}–${highlights.biggestWin.opponentScore}`,
             sub: `vs ${highlights.biggestWin.opponentTeamName || "—"} · ${dayLabel(highlights.biggestWin.matchDate)}`,
             to: `/fixtures/${highlights.biggestWin.matchId}`,
         },
         highlights.unbeaten && {
             label: "Unbeaten run",
+            icon: <SafetyCertificateOutlined />,
             value: matchCount(highlights.unbeaten.length),
             sub: spanLabel(highlights.unbeaten.last.matchDate, highlights.unbeaten.first.matchDate),
         },
         played > 0 && {
             label: "Scored in",
+            icon: <AimOutlined />,
             value: `${highlights.scoredIn} of ${matchCount(played)}`,
-            sub: multiGoal.length > 0 ? multiGoal.join(" · ") : `${Math.round((highlights.scoredIn / played) * 100)}% of their matches`,
+            sub: multiGoal.length > 0 ? multiGoal.join(" · ") : `${percent(highlights.scoredIn, played)}% of ${their} matches`,
         },
-    ].filter(Boolean) as Array<{ label: string; value: string; sub: string; to?: string }>;
+    ].filter(Boolean) as Array<{ label: string; icon: React.ReactNode; value: string; sub: string; to?: string }>;
 
     const highlightsBlock = (
         <div className="pf-ov">
@@ -656,40 +789,57 @@ export default function UserProfile() {
             {isLoadingHistory ? (
                 <Skeleton active title={false} paragraph={{ rows: 3 }} />
             ) : highlightRows.length === 0 ? (
-                <span className="pf-faint pf-ov__empty">Records show here once they have played.</span>
+                <span className="pf-faint pf-ov__empty">Records show here once {they} have played.</span>
             ) : (
-                <ul className="pf-hls">
-                    {highlightRows.map(row => (
-                        <li key={row.label} className="pf-hl">
-                            <span className="pf-hl__label">{row.label}</span>
-                            {row.to ? (
-                                <Link to={row.to} className="pf-hl__value">
-                                    {row.value}
-                                </Link>
-                            ) : (
-                                <span className="pf-hl__value">{row.value}</span>
-                            )}
-                            <span className="pf-hl__sub" title={row.sub}>
-                                {row.sub}
-                            </span>
-                        </li>
-                    ))}
+                <ul className="pf-tiles">
+                    {highlightRows.map(row => {
+                        const inner = (
+                            <>
+                                <span className="pf-tile__icon" aria-hidden>
+                                    {row.icon}
+                                </span>
+                                <span className="pf-tile__value">{row.value}</span>
+                                <span className="pf-tile__sub">
+                                    <b>{row.label}</b> · {row.sub}
+                                </span>
+                                <span className="pf-tile__go" aria-hidden>
+                                    {row.to && <RightOutlined />}
+                                </span>
+                            </>
+                        );
+                        return (
+                            <li key={row.label}>
+                                {row.to ? (
+                                    <Link to={row.to} className="pf-tile pf-tile--link" title={`${row.label}: ${row.sub}`}>
+                                        {inner}
+                                    </Link>
+                                ) : (
+                                    <div className="pf-tile" title={`${row.label}: ${row.sub}`}>
+                                        {inner}
+                                    </div>
+                                )}
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
         </div>
     );
 
-    // ─── Tables ───────────────────────────────────────────────────────────────
+    // ─── Cards ────────────────────────────────────────────────────────────────
+    // Side by side on a wide page; on a phone they become tabs, one card at a time.
     const tabs: Array<{ key: PanelTab; label: string; count?: number }> = [
-        { key: "matches", label: "Match log", count: isLoadingHistory ? undefined : matches.length },
-        { key: "competitions", label: "Competitions", count: isLoadingHistory ? undefined : competitions.length },
+        { key: "matches", label: mine("Match log"), count: isLoadingHistory ? undefined : filtered.length },
+        { key: "performance", label: mine("Performance") },
         ...(canViewPayments
-            ? [{ key: "payments" as const, label: "Payments", count: isLoadingPayments ? undefined : payments.length }]
+            ? [{ key: "payments" as const, label: mine("Payments"), count: isLoadingPayments ? undefined : payments.length }]
             : []),
         ...(isOwn
-            ? [{ key: "goalkeeping" as const, label: "Goalkeeping", count: isLoadingGoalkeeping ? undefined : goalkeeping.length }]
+            ? [{ key: "goalkeeping" as const, label: mine("Goalkeeping"), count: isLoadingGoalkeeping ? undefined : goalkeeping.length }]
             : []),
     ];
+    // A tab this viewer can't see (say, after moving from their own profile to someone else's) falls back to the log.
+    const activeTab: PanelTab = tabs.some(entry => entry.key === tab) ? tab : "matches";
 
     const skeletonRows = (
         <div className="pf-table">
@@ -703,10 +853,26 @@ export default function UserProfile() {
 
     const empty = (text: string) => <div className="pf-empty">{text}</div>;
 
+    // What the filter is showing, in words: "Weekly sessions in 2026".
+    const kindTitle = KINDS.find(kind => kind.key === filter.kind)!.title;
+    const filterWords = `${kindTitle}${filter.season === "all" ? "" : ` in ${filter.season}`}`;
+
+    const nothingFiltered = (
+        <div className="pf-empty">
+            <span>No matches for {filterWords.charAt(0).toLowerCase() + filterWords.slice(1)}.</span>
+            <div className="pf-empty__actions">
+                <button type="button" className="pf-more__btn" onClick={() => setFilter(ALL_MATCHES)}>
+                    Show every match
+                </button>
+            </div>
+        </div>
+    );
+
     // Appearances count every completed match their team played; the log has only the matches with a
     // recorded line-up, so the two can differ. Say so rather than leave the numbers disagreeing.
+    // (When filtered, the filter bar says what is shown.)
     const logNote =
-        appearances !== undefined && appearances !== matches.length
+        !isFiltered && appearances !== undefined && appearances !== matches.length
             ? `${appearances} appearances in all. The log lists the ${matches.length} with match details recorded.`
             : null;
 
@@ -721,10 +887,33 @@ export default function UserProfile() {
         })
         .filter(group => group.rows.length > 0);
 
+    // A number in a stat column: zeros stay in the column, faint, so every row reads across the same way.
+    const statCell = (value: number, tone: string, title: string) => (
+        <span className={`pf-log__n${value ? ` is-hit ${tone}` : ""}`} title={title}>
+            {value}
+        </span>
+    );
+
+    // Each card once: two yellows are a yellow and a sending-off, the red recorded with them not another.
+    const statCells = (goals: number, assists: number, yellows: number, reds: number, secondYellows: number) => (
+        <>
+            {statCell(goals, "pf-num--goals", plural(goals, "goal"))}
+            {statCell(assists, "pf-num--assists", plural(assists, "assist"))}
+            {statCell(yellows, "pf-log__n--yc", plural(yellows, "yellow card"))}
+            {statCell(
+                reds,
+                "pf-log__n--rc",
+                secondYellows > 0
+                    ? `${plural(reds, "red card")}, ${secondYellows === reds ? (reds === 1 ? "a second yellow" : "all second yellows") : `${secondYellows} for a second yellow`}`
+                    : plural(reds, "red card")
+            )}
+        </>
+    );
+
     const logRow = (match: IPlayerMatchHistory, oneDay: boolean) => {
-        const [home, away] = fixtureSides(match);
         const when = getMatchDateParts(match.matchDate);
         const tone = match.result.toLowerCase();
+        const score = `${match.teamScore}–${match.opponentScore}`;
         // Within one day the date is already on the header, so the row names the match instead.
         const lead = oneDay
             ? match.matchOrder
@@ -734,10 +923,8 @@ export default function UserProfile() {
               ? `${when.day} ${when.month}`
               : "—";
         const time = oneDay && !match.matchOrder ? null : when?.time;
-        const cards = [
-            match.yellowCards > 0 && { tone: "yellow", count: match.yellowCards },
-            match.redCards > 0 && { tone: "red", count: match.redCards },
-        ].filter(Boolean) as Array<{ tone: string; count: number }>;
+        const secondYellow = match.yellowCards >= 2 ? 1 : 0;
+        const opponent = match.opponentTeamName || "—";
 
         return (
             <li key={match.matchId} className="pf-log__row">
@@ -750,52 +937,45 @@ export default function UserProfile() {
                     {lead}
                     {time && <span className="pf-log__time">{time}</span>}
                 </Link>
-                <span className={`pf-res pf-res--${tone}`} title={RESULT_WORD[match.result]}>
-                    {RESULT_LETTER[match.result]}
+                <span className="pf-log__opp" title={`${match.teamName || (isOwn ? "Your team" : "Their team")} vs ${opponent}`}>
+                    <span className="pf-log__vs">vs</span>
+                    {opponent}
                 </span>
-                <span className="pf-log__fixture">
-                    <span className={`pf-log__team pf-log__team--home${home.mine ? " is-mine" : ""}`} title={home.name}>
-                        {home.name}
-                    </span>
-                    <span className={`pf-score pf-score--${tone}`}>
-                        {home.score}–{away.score}
-                    </span>
-                    <span className={`pf-log__team${away.mine ? " is-mine" : ""}`} title={away.name}>
-                        {away.name}
-                    </span>
+                <span className={`pf-log__res pf-log__res--${tone}`} title={`${RESULT_WORD[match.result]} ${score}`}>
+                    <b>{RESULT_LETTER[match.result]}</b>
+                    {score}
                 </span>
-                <span className="pf-log__did">
-                    {match.goalsScored > 0 && (
-                        <span className="pf-did pf-num--goals" title={plural(match.goalsScored, "goal")}>
-                            {match.goalsScored}
-                            <small>G</small>
-                        </span>
-                    )}
-                    {match.assists > 0 && (
-                        <span className="pf-did pf-num--assists" title={plural(match.assists, "assist")}>
-                            {match.assists}
-                            <small>A</small>
-                        </span>
-                    )}
-                    {cards.map(card => (
-                        <i
-                            key={card.tone}
-                            className={`pf-card-icon pf-card-icon--${card.tone}`}
-                            title={plural(card.count, `${card.tone} card`)}
-                        />
-                    ))}
-                </span>
+                {statCells(
+                    match.goalsScored,
+                    match.assists,
+                    match.yellowCards - secondYellow,
+                    secondYellow || match.redCards,
+                    secondYellow
+                )}
             </li>
         );
     };
 
+    const noMatches = empty(isOwn ? "No matches yet. Your results show here after your first matchday." : "No matches yet.");
+
     const matchesTable = isLoadingHistory
         ? skeletonRows
         : matches.length === 0
-          ? empty(isOwn ? "No matches yet. Your results show here after your first matchday." : "No matches yet.")
-          : (
+          ? noMatches
+          : filtered.length === 0
+            ? nothingFiltered
+            : (
                 <>
                     <div className="pf-log" aria-label="Match log">
+                        <div className="pf-log__cols">
+                            <span>Match</span>
+                            <span>Opponent</span>
+                            <span>Result</span>
+                            <span title="Goals">G</span>
+                            <span title="Assists">A</span>
+                            <span title="Yellow cards">YC</span>
+                            <span title="Red cards, a second yellow included">RC</span>
+                        </div>
                         {shownGroups.map(group => {
                             const newest = group.matches[0];
                             const oldest = group.matches[group.matches.length - 1];
@@ -803,45 +983,45 @@ export default function UserProfile() {
                             const last = getMatchDateParts(newest.matchDate);
                             const oneDay = !!first && !!last && sameDay(first, last);
                             const teams = Array.from(new Set(group.matches.map(match => match.teamName).filter(Boolean))).join(", ");
-                            const sum = tally(group.matches);
+                            // The whole competition's numbers, in the same columns as its matches.
+                            const sum = performanceOf(group.matches);
                             return (
                                 <section key={group.key} className="pf-log__group" aria-label={group.name}>
                                     <header className="pf-log__head">
-                                        <h3 className="pf-log__name" title={group.name}>
-                                            {group.name}
-                                        </h3>
-                                        <span className="pf-log__meta">
-                                            {spanLabel(newest.matchDate, oldest.matchDate)}
-                                            {teams && (
-                                                <>
-                                                    {" · for "}
-                                                    <b>{teams}</b>
-                                                </>
-                                            )}
-                                        </span>
-                                        <span
-                                            className="pf-log__sum"
-                                            aria-label={`${matchCount(group.matches.length)}: ${sum.w} won, ${sum.d} drawn, ${sum.l} lost`}
-                                        >
-                                            <span className="pf-faint">{matchCount(group.matches.length)}</span>
-                                            <span>
-                                                <b className="pf-w">{sum.w}W</b> <b className="pf-d">{sum.d}D</b> <b className="pf-l">{sum.l}L</b>
+                                        <div className="pf-log__title">
+                                            <h3 className="pf-log__name" title={group.name}>
+                                                {group.name}
+                                            </h3>
+                                            <span
+                                                className="pf-log__meta"
+                                                aria-label={`${spanLabel(newest.matchDate, oldest.matchDate)}, ${matchCount(sum.apps)}: ${sum.w} won, ${sum.d} drawn, ${sum.l} lost`}
+                                            >
+                                                {spanLabel(newest.matchDate, oldest.matchDate)}
+                                                {teams && (
+                                                    <>
+                                                        {" · for "}
+                                                        <b>{teams}</b>
+                                                    </>
+                                                )}
+                                                {" · "}
+                                                <span className="pf-log__record">
+                                                    <b className="pf-w">{sum.w}W</b> <b className="pf-d">{sum.d}D</b> <b className="pf-l">{sum.l}L</b>
+                                                </span>
                                             </span>
-                                            {sum.goals > 0 && <span className="pf-did pf-num--goals">{sum.goals}<small>G</small></span>}
-                                            {sum.assists > 0 && <span className="pf-did pf-num--assists">{sum.assists}<small>A</small></span>}
-                                        </span>
+                                        </div>
+                                        {statCells(sum.goals, sum.assists, sum.yellowCards, sum.secondYellows + sum.straightReds, sum.secondYellows)}
                                     </header>
                                     <ol className="pf-log__rows">{group.rows.map(match => logRow(match, oneDay))}</ol>
                                 </section>
                             );
                         })}
                     </div>
-                    {(matches.length > MATCHES_SHOWN || logNote) && (
+                    {(filtered.length > MATCHES_SHOWN || logNote) && (
                         <div className="pf-tfoot">
                             <span className="pf-tfoot__note">{logNote}</span>
-                            {matches.length > MATCHES_SHOWN && (
+                            {filtered.length > MATCHES_SHOWN && (
                                 <button type="button" className="pf-more__btn" onClick={() => setShowAllMatches(value => !value)}>
-                                    {showAllMatches ? `Show the last ${MATCHES_SHOWN}` : `Show all ${matches.length}`}
+                                    {showAllMatches ? `Show the last ${MATCHES_SHOWN}` : `Show all ${filtered.length}`}
                                 </button>
                             )}
                         </div>
@@ -849,36 +1029,219 @@ export default function UserProfile() {
                 </>
             );
 
-    const competitionsTable = isLoadingHistory
+    // ─── Performance ──────────────────────────────────────────────────────────
+    // A summary of the filtered log or of one competition in it, picked from the list in its header
+    // or from the table under it: the totals in one strip, then the rates as meters (one hue, the
+    // value in text ink and where it comes from under the bar).
+    const participation = goalParticipation(performance);
+    const contributions = performance.goals + performance.assists;
+    const rates = [
+        {
+            key: "participation",
+            label: "Goal participation",
+            value: participation === null ? "–" : `${Math.round(participation * 100)}%`,
+            share: participation ?? 0,
+            sub:
+                performance.teamGoals === 0
+                    ? `${isOwn ? "Your" : "Their"} team didn't score`
+                    : `Scored or set up ${contributions} of ${plural(performance.teamGoals, "team goal")}`,
+            title: `Goals plus assists, as a share of the goals ${their} team scored in these matches`,
+        },
+        {
+            key: "wins",
+            label: "Win rate",
+            value: `${percent(performance.w, performance.apps)}%`,
+            share: performance.apps ? performance.w / performance.apps : 0,
+            sub: `Won ${performance.w} of ${matchCount(performance.apps)}`,
+            title: `${performance.w} won, ${performance.d} drawn, ${performance.l} lost`,
+        },
+        showAttendance && {
+            key: "attendance",
+            label: "Attendance",
+            value: isLoadingAttendance ? "…" : attendance && attendance.eligibleTournaments > 0 ? `${Math.round(attendance.attendanceRate)}%` : "–",
+            share: !isLoadingAttendance && attendance ? attendance.attendanceRate / 100 : 0,
+            sub: isLoadingAttendance
+                ? "Counting matchdays"
+                : !attendance || attendance.eligibleTournaments === 0
+                  ? "No matchdays counted yet"
+                  : `Played ${attendance.played} of ${plural(attendance.eligibleTournaments, "matchday")}` +
+                    (attendance.confirmedButNotPlayed > 0 ? ` · ${attendance.confirmedButNotPlayed} said yes, didn't play` : ""),
+            title: `Matchdays ${they} were named in a team for, out of those held since ${they} joined, leaving out months ${they} were on hold`,
+        },
+    ].filter(Boolean) as Array<{ key: string; label: string; value: string; share: number; sub: string; title: string }>;
+
+    const totals: Array<{ label: string; value: React.ReactNode; tone?: string; title?: string }> = [
+        { label: "Appearances", value: performance.apps },
+        { label: "Goals", value: performance.goals, tone: "pf-num--goals" },
+        { label: "Assists", value: performance.assists, tone: "pf-num--assists" },
+        {
+            label: "G+A per match",
+            value: perMatch(contributions, performance.apps),
+            tone: "pf-num--ga",
+            title: `${contributions} goals and assists in ${matchCount(performance.apps)}`,
+        },
+        {
+            label: "Record",
+            value: (
+                <>
+                    <b className="pf-w">{performance.w}W</b> <b className="pf-d">{performance.d}D</b> <b className="pf-l">{performance.l}L</b>
+                </>
+            ),
+            title: `${performance.w} won, ${performance.d} drawn, ${performance.l} lost`,
+        },
+        {
+            label: "Cards",
+            value: <span className="pf-cards">{cardCounts(performance)}</span>,
+            title: "Yellow cards, second yellows and straight reds, each card counted once",
+        },
+    ];
+
+    const scopeTitle = picked?.name ?? filterWords;
+    const scopeMeta = scope.length > 0 ? spanLabel(scope[0].matchDate, scope[scope.length - 1].matchDate) : "";
+    const pickedTeams = picked ? Array.from(new Set(picked.matches.map(match => match.teamName).filter(Boolean))).join(", ") : "";
+
+    // The latest few, and the picked one wherever it falls, so the pick is always marked in the table.
+    const shownCompetitions = showAllCompetitions
+        ? competitions
+        : competitions.filter((competition, index) => index < COMPETITIONS_SHOWN || competition === picked);
+    const pickCompetition = (name: string | null) => setCompetitionPick(current => (current === name ? null : name));
+
+    const competitionRow = (key: string, name: string, line: ReturnType<typeof performanceOf>, on: boolean, onPick: () => void, all = false) => (
+        <div key={key} className={`pf-tr pf-comp${on ? " is-on" : ""}${all ? " pf-comp--all" : ""}`} role="row">
+            <span role="cell" className="pf-comp__name">
+                <button type="button" className="pf-row-link pf-comp__pick" aria-pressed={on} onClick={onPick} title={name}>
+                    {name}
+                </button>
+            </span>
+            <span role="cell" className="pf-c pf-strong">{line.apps}</span>
+            <span role="cell" className="pf-c pf-w">{line.w}</span>
+            <span role="cell" className="pf-c pf-d">{line.d}</span>
+            <span role="cell" className="pf-c pf-l">{line.l}</span>
+            <span role="cell" className={`pf-c${line.goals ? " pf-hit pf-num--goals" : " pf-zero"}`}>{line.goals}</span>
+            <span role="cell" className={`pf-c${line.assists ? " pf-hit pf-num--assists" : " pf-zero"}`}>{line.assists}</span>
+        </div>
+    );
+
+    const performanceTab = isLoadingHistory
         ? skeletonRows
-        : competitions.length === 0
-          ? empty("No competitions yet.")
-          : (
-                <div className="pf-table" role="table" aria-label="Competitions">
-                    <div className="pf-tr pf-thead pf-comp" role="row">
-                        <span role="columnheader">Competition</span>
-                        <span role="columnheader" className="pf-c" title="Appearances">Apps</span>
-                        <span role="columnheader" className="pf-c" title="Won">W</span>
-                        <span role="columnheader" className="pf-c" title="Drawn">D</span>
-                        <span role="columnheader" className="pf-c" title="Lost">L</span>
-                        <span role="columnheader" className="pf-c" title="Goals">G</span>
-                        <span role="columnheader" className="pf-c" title="Assists">A</span>
-                    </div>
-                    {competitions.map(line => (
-                        <div key={line.name} className="pf-tr pf-comp" role="row">
-                            <span role="cell" className="pf-comp__name" title={line.name}>
-                                {line.name}
-                            </span>
-                            <span role="cell" className="pf-c pf-strong">{line.apps}</span>
-                            <span role="cell" className="pf-c pf-w">{line.w}</span>
-                            <span role="cell" className="pf-c pf-d">{line.d}</span>
-                            <span role="cell" className="pf-c pf-l">{line.l}</span>
-                            <span role="cell" className={`pf-c${line.goals ? " pf-hit pf-num--goals" : " pf-zero"}`}>{line.goals}</span>
-                            <span role="cell" className={`pf-c${line.assists ? " pf-hit pf-num--assists" : " pf-zero"}`}>{line.assists}</span>
-                        </div>
-                    ))}
-                </div>
-            );
+        : matches.length === 0
+          ? empty("Numbers show here after the first matchday.")
+          : filtered.length === 0
+            ? empty("Nothing to count for this filter.")
+            : (
+                  <>
+                      <div className="pf-perf" aria-label={`Performance: ${scopeTitle}`}>
+                          <header className="pf-perf__head">
+                              <h3 className="pf-perf__name" title={scopeTitle}>
+                                  {scopeTitle}
+                              </h3>
+                              <span className="pf-perf__meta">
+                                  {scopeMeta}
+                                  {pickedTeams && (
+                                      <>
+                                          {scopeMeta && " · "}
+                                          {"for "}
+                                          <b>{pickedTeams}</b>
+                                      </>
+                                  )}
+                              </span>
+                              {competitions.length > 1 && (
+                                  <select
+                                      className="pf-select pf-perf__pick"
+                                      aria-label="Competition"
+                                      value={picked?.name ?? ""}
+                                      onChange={event => setCompetitionPick(event.target.value || null)}
+                                  >
+                                      <option value="">{filter.kind === "all" ? "All competitions" : `All ${kindTitle.toLowerCase()}`}</option>
+                                      {competitions.map(competition => (
+                                          <option key={competition.name} value={competition.name}>
+                                              {competition.name} ({competition.matches.length})
+                                          </option>
+                                      ))}
+                                  </select>
+                              )}
+                          </header>
+
+                          <dl className="pf-totals">
+                              {totals.map(total => (
+                                  <div key={total.label} className={`pf-total${total.tone ? ` ${total.tone}` : ""}`} title={total.title}>
+                                      <dt>{total.label}</dt>
+                                      <dd>{total.value}</dd>
+                                  </div>
+                              ))}
+                          </dl>
+
+                          <ul className="pf-rates">
+                              {rates.map(rate => (
+                                  <li key={rate.key} className="pf-rate" title={rate.title}>
+                                      <span className="pf-rate__label">{rate.label}</span>
+                                      <span className="pf-rate__value">{rate.value}</span>
+                                      <span className="pf-meter__track" aria-hidden>
+                                          <span className="pf-meter__fill" style={{ width: `${Math.round(rate.share * 100)}%` }} />
+                                      </span>
+                                      <span className="pf-rate__sub">{rate.sub}</span>
+                                  </li>
+                              ))}
+                          </ul>
+                      </div>
+
+                      {competitions.length > 1 && (
+                          <>
+                              <div className="pf-table pf-table--comps" role="table" aria-label="By competition">
+                                  <div className="pf-tr pf-thead pf-comp" role="row">
+                                      <span role="columnheader">By competition</span>
+                                      <span role="columnheader" className="pf-c" title="Appearances">Apps</span>
+                                      <span role="columnheader" className="pf-c" title="Won">W</span>
+                                      <span role="columnheader" className="pf-c" title="Drawn">D</span>
+                                      <span role="columnheader" className="pf-c" title="Lost">L</span>
+                                      <span role="columnheader" className="pf-c" title="Goals">G</span>
+                                      <span role="columnheader" className="pf-c" title="Assists">A</span>
+                                  </div>
+                                  {competitionRow("all", filter.kind === "all" ? "All competitions" : `All ${kindTitle.toLowerCase()}`, performanceOf(filtered), !picked, () => setCompetitionPick(null), true)}
+                                  {shownCompetitions.map(competition =>
+                                      competitionRow(
+                                          competition.name,
+                                          competition.name,
+                                          performanceOf(competition.matches),
+                                          picked?.name === competition.name,
+                                          () => pickCompetition(competition.name)
+                                      )
+                                  )}
+                              </div>
+                              {competitions.length > COMPETITIONS_SHOWN && (
+                                  <div className="pf-tfoot">
+                                      <span className="pf-tfoot__note">Pick a competition to see its numbers above.</span>
+                                      <button type="button" className="pf-more__btn" onClick={() => setShowAllCompetitions(value => !value)}>
+                                          {showAllCompetitions ? `Show the latest ${COMPETITIONS_SHOWN}` : `Show all ${competitions.length}`}
+                                      </button>
+                                  </div>
+                              )}
+                          </>
+                      )}
+                  </>
+              );
+
+    // Ten at a time: "Show 10 more" until the end, and "Show less" back to ten once opened. On its own
+    // row under the list, so the footer keeps its count and total on one line.
+    const moreRow = (total: number, shown: number, setShown: (update: (shown: number) => number) => void) =>
+        total > LIST_STEP && (
+            <div className="pf-more-row">
+                {shown < total && (
+                    <button type="button" className="pf-more__btn" onClick={() => setShown(current => current + LIST_STEP)}>
+                        Show {Math.min(LIST_STEP, total - shown)} more
+                    </button>
+                )}
+                {shown > LIST_STEP && (
+                    <button type="button" className="pf-more__btn" onClick={() => setShown(() => LIST_STEP)}>
+                        Show less
+                    </button>
+                )}
+            </div>
+        );
+
+    /** "Latest 10 of 34 payments", or just "4 payments" when they all fit. */
+    const shownNote = (total: number, shown: number, word: string, many?: string) =>
+        total > LIST_STEP ? `Latest ${Math.min(shown, total)} of ${plural(total, word, many)}` : plural(total, word, many);
 
     const paymentsTable = isLoadingPayments
         ? skeletonRows
@@ -893,7 +1256,7 @@ export default function UserProfile() {
                             <span role="columnheader" className="pf-pay__ref">Reference</span>
                             <span role="columnheader" className="pf-r">Amount</span>
                         </div>
-                        {payments.map(payment => (
+                        {payments.slice(0, paymentsShown).map(payment => (
                             <div key={payment.collectionId} className="pf-tr pf-pay" role="row">
                                 <span role="cell" className="pf-pay__month">
                                     <span className="pf-strong">{dayjs(payment.monthOfPayment).format("MMMM YYYY")}</span>
@@ -911,11 +1274,11 @@ export default function UserProfile() {
                             </div>
                         ))}
                     </div>
+                    {/* Newest first; the total is always every payment. */}
+                    {moreRow(payments.length, paymentsShown, setPaymentsShown)}
                     <div className="pf-tfoot">
-                        <span className="pf-tfoot__note">
-                            {payments.length} {payments.length === 1 ? "payment" : "payments"}
-                        </span>
-                        <span className="pf-tfoot__total">
+                        <span className="pf-tfoot__note">{shownNote(payments.length, paymentsShown, "payment")}</span>
+                        <span className="pf-tfoot__total" title={`All ${plural(payments.length, "payment")}`}>
                             <small>Total</small> ৳ {fmtMoney(totalPaid)}
                         </span>
                     </div>
@@ -934,7 +1297,7 @@ export default function UserProfile() {
                             <span role="columnheader">Round</span>
                             <span role="columnheader" className="pf-r">Date</span>
                         </div>
-                        {goalkeeping.map((turn, index) => (
+                        {goalkeeping.slice(0, turnsShown).map((turn, index) => (
                             <div key={`${turn.roundNumber}-${turn.playedDate}`} className="pf-tr pf-gk" role="row">
                                 <span role="cell" className="pf-faint">{goalkeeping.length - index}</span>
                                 <span role="cell" className="pf-strong">Round {turn.roundNumber}</span>
@@ -942,21 +1305,89 @@ export default function UserProfile() {
                             </div>
                         ))}
                     </div>
+                    {moreRow(goalkeeping.length, turnsShown, setTurnsShown)}
                     <div className="pf-tfoot">
                         <span className="pf-tfoot__note">
                             <img src={glovesImage} alt="" className="pf-gloves" />
-                            {goalkeeping.length} {goalkeeping.length === 1 ? "turn" : "turns"} in goal
+                            {shownNote(goalkeeping.length, turnsShown, "turn")} in goal
                         </span>
                     </div>
                 </>
             );
 
-    const panelBody = {
+    // Season and type apply to the match log and performance together; payments and turns in goal
+    // have their own dates. Offered only when the log has more than one season or both kinds.
+    const showFilters = !isLoadingHistory && (seasons.length > 1 || hasBothKinds);
+    const filterBar = showFilters && (
+        <div className={`pf-filterbar club-rise${activeTab === "matches" || activeTab === "performance" ? "" : " is-off-narrow"}`}>
+            <span className="pf-filterbar__what">
+                <b>{filterWords}</b>
+                <span className="pf-faint">
+                    {isFiltered ? `${filtered.length} of ${matchCount(matches.length)}` : matchCount(matches.length)}
+                </span>
+            </span>
+            <div className="pf-filters" role="group" aria-label="Filter the match log and performance">
+                {seasons.length > 1 && (
+                    <select
+                        className="pf-select"
+                        aria-label="Season"
+                        value={filter.season}
+                        onChange={event => setFilter(current => ({ ...current, season: event.target.value }))}
+                    >
+                        <option value="all">All seasons</option>
+                        {seasons.map(season => (
+                            <option key={season} value={season}>
+                                {season}
+                            </option>
+                        ))}
+                    </select>
+                )}
+                {hasBothKinds && (
+                    <div className="pf-seg" role="radiogroup" aria-label="Competition type">
+                        {KINDS.map(kind => (
+                            <button
+                                key={kind.key}
+                                type="button"
+                                role="radio"
+                                aria-checked={filter.kind === kind.key}
+                                className={`pf-seg__btn${filter.kind === kind.key ? " is-on" : ""}`}
+                                title={kind.key === "weekly" ? "Competitions named “Weekly …”" : kind.title}
+                                onClick={() => setFilter(current => ({ ...current, kind: kind.key }))}
+                            >
+                                {kind.label}
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+
+    const bodies: Record<PanelTab, React.ReactNode> = {
         matches: matchesTable,
-        competitions: competitionsTable,
+        performance: performanceTab,
         payments: paymentsTable,
         goalkeeping: goalkeepingTable,
-    }[tab];
+    };
+
+    const card = (entry: (typeof tabs)[number]) => (
+        <section
+            key={entry.key}
+            className={`pf-panel pf-card pf-card--${entry.key} club-rise${activeTab === entry.key ? " is-active" : ""}`}
+            aria-label={entry.label}
+        >
+            <header className="pf-card__head">
+                <h2 className="pf-card__title">{entry.label}</h2>
+                {entry.count !== undefined && <span className="pf-tab__count">{entry.count}</span>}
+            </header>
+            {bodies[entry.key]}
+        </section>
+    );
+
+    // Match log and performance in the first row; payments and turns in goal, whichever this viewer
+    // may see, in the second.
+    const topCards = tabs.filter(entry => entry.key === "matches" || entry.key === "performance");
+    const bottomCards = tabs.filter(entry => entry.key === "payments" || entry.key === "goalkeeping");
 
     // ─── Page ─────────────────────────────────────────────────────────────────
     if (!isLoading && (isError || (profileQueryId && !profile))) {
@@ -993,15 +1424,16 @@ export default function UserProfile() {
                 {infoBlock}
             </section>
 
-            <section className="pf-panel club-rise">
+            {/* Only on a phone: the cards as tabs, one at a time. */}
+            <div className="pf-board__tabs pf-tabbar club-rise">
                 <div className="pf-tabs" role="tablist" aria-label="Profile">
                     {tabs.map(entry => (
                         <button
                             key={entry.key}
                             type="button"
                             role="tab"
-                            aria-selected={tab === entry.key}
-                            className={`pf-tab${tab === entry.key ? " is-on" : ""}`}
+                            aria-selected={activeTab === entry.key}
+                            className={`pf-tab${activeTab === entry.key ? " is-on" : ""}`}
                             onClick={() => setTab(entry.key)}
                         >
                             {entry.label}
@@ -1009,8 +1441,15 @@ export default function UserProfile() {
                         </button>
                     ))}
                 </div>
-                {panelBody}
-            </section>
+            </div>
+
+            {filterBar}
+
+            <div className="pf-row pf-row--top">{topCards.map(card)}</div>
+
+            {bottomCards.length > 0 && (
+                <div className={`pf-row pf-row--bottom${bottomCards.length === 1 ? " pf-row--single" : ""}`}>{bottomCards.map(card)}</div>
+            )}
 
             {isOwn && profile && (
                 <SettingsModal

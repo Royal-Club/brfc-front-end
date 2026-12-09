@@ -3,6 +3,113 @@ import {
     IPlayerStatistics,
     IPlayerStatisticsData,
 } from "../../state/features/statistics/statisticsTypes";
+import { getMatchDateParts } from "../../utils/matchTime";
+
+// ─── Filtering the match log ─────────────────────────────────────────────────
+
+/**
+ * Weekly sessions are ordinary tournaments on the server, told apart only by their names
+ * ("Weekly 08.12.2026", "Weekly - 02.02.2026"). Anything else is a tournament.
+ */
+export const isWeeklySession = (tournamentName?: string | null) => /^\s*weekly\b/i.test(tournamentName ?? "");
+
+export type CompetitionKind = "all" | "weekly" | "tournament";
+
+export interface LogFilter {
+    /** A calendar year on the club clock, as "2026", or "all". */
+    season: string;
+    kind: CompetitionKind;
+}
+
+export const ALL_MATCHES: LogFilter = { season: "all", kind: "all" };
+
+/** The calendar year a match was played in, on the club clock. */
+export const seasonOf = (match: IPlayerMatchHistory) => getMatchDateParts(match.matchDate)?.year ?? "";
+
+/** The seasons a log covers, newest first. */
+export const seasonsIn = (matches: IPlayerMatchHistory[]) =>
+    Array.from(new Set(matches.map(seasonOf).filter(Boolean))).sort((a, b) => b.localeCompare(a));
+
+export const filterMatches = (matches: IPlayerMatchHistory[], filter: LogFilter) =>
+    matches.filter(
+        match =>
+            (filter.season === "all" || seasonOf(match) === filter.season) &&
+            (filter.kind === "all" || isWeeklySession(match.tournamentName) === (filter.kind === "weekly"))
+    );
+
+export const competitionName = (match: IPlayerMatchHistory) => match.tournamentName?.trim() || "Other matches";
+
+export interface Competition {
+    name: string;
+    /** Newest first. */
+    matches: IPlayerMatchHistory[];
+}
+
+/** Every competition in a log given newest first, the one played most recently first. */
+export const competitionsOf = (newestFirst: IPlayerMatchHistory[]): Competition[] => {
+    const byName = new Map<string, Competition>();
+    for (const match of newestFirst) {
+        const name = competitionName(match);
+        const competition = byName.get(name) ?? { name, matches: [] };
+        competition.matches.push(match);
+        byName.set(name, competition);
+    }
+    return Array.from(byName.values());
+};
+
+// ─── Performance over a set of matches ───────────────────────────────────────
+
+export interface Performance {
+    apps: number;
+    w: number;
+    d: number;
+    l: number;
+    goals: number;
+    assists: number;
+    /** Yellow cards, the second of two in a match left out: that one is a second yellow. */
+    yellowCards: number;
+    /** Matches they were sent off in on two yellows. */
+    secondYellows: number;
+    /** Red cards shown straight, not after a second yellow. */
+    straightReds: number;
+    /** What their team scored in these matches. */
+    teamGoals: number;
+}
+
+/**
+ * Totals over a set of matches, each card counted once, the way player pages list them: two yellows
+ * in a match are a yellow card and a second yellow, and the red card the server records alongside
+ * them is not counted again as a straight red.
+ */
+export const performanceOf = (matches: IPlayerMatchHistory[]): Performance =>
+    matches.reduce<Performance>(
+        (acc, match) => {
+            acc.apps += 1;
+            if (match.result === "WIN") acc.w += 1;
+            else if (match.result === "DRAW") acc.d += 1;
+            else acc.l += 1;
+            acc.goals += match.goalsScored ?? 0;
+            acc.assists += match.assists ?? 0;
+            const yellows = match.yellowCards ?? 0;
+            if (yellows >= 2) {
+                acc.yellowCards += yellows - 1;
+                acc.secondYellows += 1;
+            } else {
+                acc.yellowCards += yellows;
+                acc.straightReds += match.redCards ?? 0;
+            }
+            acc.teamGoals += match.teamScore ?? 0;
+            return acc;
+        },
+        { apps: 0, w: 0, d: 0, l: 0, goals: 0, assists: 0, yellowCards: 0, secondYellows: 0, straightReds: 0, teamGoals: 0 }
+    );
+
+/**
+ * Goals and assists as a share of their team's goals, 0 to 1. Nothing when the team scored none.
+ * Capped at 1: a goal they scored and assisted cannot be recorded, but bad data should not overflow a meter.
+ */
+export const goalParticipation = (performance: Performance) =>
+    performance.teamGoals === 0 ? null : Math.min(1, (performance.goals + performance.assists) / performance.teamGoals);
 
 /**
  * Fewest appearances before a per-match rate is ranked. Below this a couple of lucky matches would

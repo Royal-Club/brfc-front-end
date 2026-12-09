@@ -1,7 +1,7 @@
 /* Profile, laid out like a player page: a hero with who they are and their career numbers, a row of
-   cards (position, form, per-match rates, contact), then the match log grouped by competition and
-   tables for competitions, payments and turns in goal. Everything stays navy in both themes, like
-   the other club pages. */
+   cards (form, per-match rates, highlights, player info), then the match log beside performance and
+   payments beside turns in goal (tabs on a phone). Everything stays
+   navy in both themes, like the other club pages. */
 
 .pf-page {
     container: pf-page / inline-size;
@@ -362,7 +362,7 @@
 
 .pf-overview {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 1.1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr) minmax(0, 1.2fr) minmax(0, 1.05fr);
 }
 
 .pf-ov {
@@ -383,26 +383,29 @@
     justify-content: space-between;
     gap: 8px;
     margin: 0;
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 800;
     letter-spacing: 1.2px;
+    white-space: nowrap;
     text-transform: uppercase;
     color: #D8BC84;
 }
 
+/* One type scale across the strip: labels 12.5px in soft ink, values 13.5–14px bold in full ink, the
+   line under a value 11.5px. */
 .pf-ov__hint {
     overflow: hidden;
-    font-size: 10.5px;
+    font-size: 11px;
     font-weight: 500;
     letter-spacing: 0;
     white-space: nowrap;
     text-overflow: ellipsis;
     text-transform: none;
-    color: rgba(245, 247, 250, 0.42);
+    color: rgba(245, 247, 250, 0.5);
 }
 
 .pf-ov__empty {
-    font-size: 12.5px;
+    font-size: 13px;
 }
 
 /* Position: a small pitch with the position beside it, over the contact details. */
@@ -470,13 +473,16 @@
     gap: 3px;
     padding: 5px 0 4px;
     color: inherit;
-    border-radius: 7px;
-    background: rgba(255, 255, 255, 0.04);
-    transition: background 0.15s ease;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
 }
 
 .pf-ov .pf-form__match:hover {
     background: rgba(198, 161, 91, 0.14);
+    border-color: rgba(198, 161, 91, 0.5);
+    transform: translateY(-2px);
 }
 
 .pf-form__match:focus-visible {
@@ -485,17 +491,32 @@
 }
 
 .pf-form__score {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
-    color: rgba(245, 247, 250, 0.75);
+    color: rgba(245, 247, 250, 0.88);
     font-variant-numeric: tabular-nums;
 }
+
+.pf-form__did {
+    display: flex;
+    gap: 3px;
+    min-height: 13px;
+    font-size: 10.5px;
+    line-height: 13px;
+}
+
+.pf-form__did b {
+    font-weight: 800;
+}
+
+.pf-form__g { color: #3DBE74; }
+.pf-form__a { color: #6E9BFF; }
 
 .pf-record {
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 12px;
+    font-size: 12.5px;
     font-variant-numeric: tabular-nums;
 }
 
@@ -512,10 +533,18 @@
     flex: 1;
     gap: 2px;
     min-width: 30px;
-    height: 5px;
+    height: 7px;
     overflow: hidden;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.06);
+}
+
+.pf-record__bar > span {
+    transition: filter 0.15s ease;
+}
+
+.pf-record__bar > span:hover {
+    filter: brightness(1.3);
 }
 
 .pf-record__w { background: #2E9E5B; }
@@ -524,7 +553,7 @@
 
 .pf-record__rate {
     white-space: nowrap;
-    color: rgba(245, 247, 250, 0.55);
+    color: rgba(245, 247, 250, 0.62);
 }
 
 /* Per match: a meter list. Each row is the stat, its rate and their club rank, with a thin bar under
@@ -533,8 +562,8 @@
 .pf-meters {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    margin: 0;
+    gap: 2px;
+    margin: 0 -8px;
     padding: 0;
     list-style: none;
 }
@@ -543,12 +572,19 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto 30px;
     align-items: baseline;
-    gap: 3px 8px;
+    gap: 4px 8px;
+    padding: 4px 8px 5px;
+    border-radius: 8px;
+    transition: background 0.15s ease;
+}
+
+.pf-meter:hover {
+    background: rgba(198, 161, 91, 0.08);
 }
 
 .pf-meter__label {
-    font-size: 12px;
-    color: rgba(245, 247, 250, 0.7);
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.78);
 }
 
 .pf-meter__value {
@@ -559,11 +595,15 @@
 }
 
 .pf-meter__rank {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 700;
     text-align: right;
-    color: rgba(245, 247, 250, 0.6);
+    color: rgba(245, 247, 250, 0.65);
     font-variant-numeric: tabular-nums;
+}
+
+.pf-meter__rank.is-top {
+    color: #E2C275;
 }
 
 .pf-meter__track {
@@ -579,6 +619,14 @@
     height: 100%;
     border-radius: 999px;
     background: #C6A15B;
+    transform-origin: left center;
+    animation: pf-fill 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pf-fill {
+    from {
+        transform: scaleX(0);
+    }
 }
 
 /* Highlights: a label and the record in bold on one line (a link when it is one match), and where it
@@ -600,14 +648,14 @@
 }
 
 .pf-hl__label {
-    font-size: 11.5px;
+    font-size: 12.5px;
     white-space: nowrap;
-    color: rgba(245, 247, 250, 0.55);
+    color: rgba(245, 247, 250, 0.72);
 }
 
 .pf-ov .pf-hl__value {
     overflow: hidden;
-    font-size: 13px;
+    font-size: 13.5px;
     font-weight: 800;
     text-align: right;
     white-space: nowrap;
@@ -615,9 +663,90 @@
     color: #F5F7FA;
 }
 
-.pf-ov a.pf-hl__value:hover {
+/* Highlights: one row each: an icon, the record's value in bold, and under it what the record is and
+   where it came from. A record that is one match opens it, with an arrow that moves on hover. */
+.pf-tiles {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0 -8px;
+    padding: 0;
+    list-style: none;
+}
+
+.pf-ov .pf-tile {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) 10px;
+    grid-template-areas:
+        "icon value go"
+        "icon sub go";
+    align-items: center;
+    gap: 1px 10px;
+    padding: 5px 8px;
+    color: #F5F7FA;
+    border-radius: 8px;
+    transition: background 0.15s ease;
+}
+
+.pf-ov .pf-tile--link:hover {
+    background: rgba(198, 161, 91, 0.1);
+}
+
+.pf-tile--link:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: -2px;
+}
+
+.pf-tile__icon {
+    display: grid;
+    grid-area: icon;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
     color: #D8BC84;
-    text-decoration: underline;
+    border-radius: 8px;
+    background: rgba(198, 161, 91, 0.12);
+}
+
+.pf-tile__value {
+    grid-area: value;
+    overflow: hidden;
+    font-size: 13.5px;
+    font-weight: 800;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    transition: color 0.15s ease;
+}
+
+.pf-tile__sub {
+    grid-area: sub;
+    overflow: hidden;
+    font-size: 11.5px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: rgba(245, 247, 250, 0.58);
+}
+
+.pf-tile__sub b {
+    font-weight: 700;
+    color: #D8BC84;
+}
+
+.pf-tile__go {
+    grid-area: go;
+    font-size: 10px;
+    color: rgba(245, 247, 250, 0.35);
+    transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.pf-ov .pf-tile--link:hover .pf-tile__value,
+.pf-ov .pf-tile--link:hover .pf-tile__go {
+    color: #D8BC84;
+}
+
+.pf-ov .pf-tile--link:hover .pf-tile__go {
+    transform: translateX(2px);
 }
 
 /* Under the form: the current run and the last five's output, set apart by a hairline. */
@@ -629,20 +758,11 @@
 .pf-ov .pf-run--unbeaten { color: #3DBE74; }
 .pf-ov .pf-run--losing { color: #E0736B; }
 
-.pf-hl__sub {
-    grid-column: 1 / -1;
-    overflow: hidden;
-    font-size: 11.5px;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    color: rgba(245, 247, 250, 0.5);
-}
-
 .pf-ov__discipline {
     display: flex;
     align-items: center;
     gap: 12px;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
 }
@@ -665,24 +785,35 @@
     margin: 0;
 }
 
+.pf-info {
+    margin: 0 -6px;
+}
+
 .pf-info__row {
     display: grid;
-    grid-template-columns: 78px minmax(0, 1fr);
-    align-items: baseline;
+    grid-template-columns: 74px minmax(0, 1fr) 22px;
+    align-items: center;
     gap: 8px;
-    line-height: 18px;
+    padding: 1px 2px 1px 6px;
+    line-height: 20px;
+    border-radius: 6px;
+    transition: background 0.15s ease;
+}
+
+.pf-info__row:hover {
+    background: rgba(255, 255, 255, 0.04);
 }
 
 .pf-info dt {
-    font-size: 11.5px;
-    color: rgba(245, 247, 250, 0.5);
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.6);
 }
 
 .pf-info dd {
     min-width: 0;
     margin: 0;
     overflow: hidden;
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -699,19 +830,276 @@
     text-decoration: underline;
 }
 
-/* ── Tabbed tables ─────────────────────────────────────────────────────── */
+.pf-info__copy {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.6);
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.pf-info__row:hover .pf-info__copy,
+.pf-info__copy:focus-visible {
+    opacity: 1;
+}
+
+.pf-info__copy:hover {
+    color: #D8BC84;
+    background: rgba(198, 161, 91, 0.14);
+}
+
+.pf-info__copy:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 1px;
+}
+
+/* No pointer to hover with: the copy buttons stay in view. */
+@media (hover: none) {
+    .pf-info__copy {
+        opacity: 0.7;
+    }
+}
+
+/* Hover cards, opened over the strip and the tables. */
+.pf-tip {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #F5F7FA;
+}
+
+.pf-tip b {
+    font-weight: 700;
+}
+
+.pf-tip__soft {
+    font-weight: 500;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pf-meter__fill {
+        animation: none;
+    }
+
+    .pf-ov .pf-form__match,
+    .pf-tile__go {
+        transition: none;
+    }
+
+    .pf-ov .pf-form__match:hover,
+    .pf-ov .pf-tile--link:hover .pf-tile__go {
+        transform: none;
+    }
+}
+
+/* ── Cards ─────────────────────────────────────────────────────────────── */
+/* Under the overview: one filter bar for the match log and performance, then two rows of cards, the
+   match log beside performance and payments beside turns in goal. On a narrower page they stack; on
+   a phone they turn into tabs, one card at a time. */
+.pf-filterbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    padding: 7px 12px 7px 16px;
+    color: #F5F7FA;
+    border-radius: 12px;
+    background: linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+    border: 1px solid rgba(198, 161, 91, 0.22);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.pf-filterbar__what {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    min-width: 0;
+    font-size: 13px;
+}
+
+.pf-filterbar__what b {
+    font-weight: 700;
+}
+
+.pf-filterbar__what .pf-faint {
+    font-size: 12px;
+}
+
+/* Cards side by side share a height, so a row ends in one line; the shorter card keeps its footer
+   at its foot and the spare room sits inside it, not as a gap under it. */
+.pf-row {
+    display: grid;
+    align-items: stretch;
+    gap: 10px;
+}
+
+.pf-card {
+    display: flex;
+    flex-direction: column;
+}
+
+.pf-card > .pf-tfoot {
+    margin-top: auto;
+}
+
+/* The log a little wider than performance: it has more columns. */
+.pf-row--top {
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+}
+
+.pf-row--bottom {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pf-row--single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.pf-card__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 16px;
+    background: rgba(0, 0, 0, 0.22);
+    border-bottom: 1px solid rgba(198, 161, 91, 0.25);
+}
+
+.pf-card .pf-card__title {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #D8BC84;
+}
+
+/* The tabs are for phones only. */
+.pf-board__tabs.pf-tabbar {
+    display: none;
+    border: 1px solid rgba(198, 161, 91, 0.22);
+    border-radius: 12px;
+    background: linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+}
+
+/* ── Tables ────────────────────────────────────────────────────────────── */
 .pf-panel {
     container: pf-panel / inline-size;
     overflow: hidden;
 }
 
-.pf-tabs {
+/* Tabs on the left, the season and type filter on the right; the filter drops under the tabs when
+   they don't fit side by side. */
+.pf-tabbar {
     display: flex;
-    gap: 4px;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
     padding: 8px 12px;
-    overflow-x: auto;
     background: rgba(0, 0, 0, 0.22);
     border-bottom: 1px solid rgba(198, 161, 91, 0.25);
+}
+
+.pf-tabs {
+    display: flex;
+    flex: 1 1 auto;
+    gap: 4px;
+    min-width: 0;
+    overflow-x: auto;
+}
+
+.pf-filters {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+}
+
+/* A native list, drawn dark so its options open dark too. */
+.pf-select {
+    height: 30px;
+    max-width: 100%;
+    padding: 0 28px 0 10px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #F5F7FA;
+    color-scheme: dark;
+    text-overflow: ellipsis;
+    border: 1px solid rgba(198, 161, 91, 0.35);
+    border-radius: 8px;
+    background:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23D8BC84' stroke-width='1.5'/%3E%3C/svg%3E")
+            no-repeat right 10px center,
+        rgba(255, 255, 255, 0.05);
+    appearance: none;
+    cursor: pointer;
+}
+
+.pf-select:hover {
+    border-color: #C6A15B;
+}
+
+.pf-select:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 1px;
+}
+
+.pf-select option {
+    color: #F5F7FA;
+    background: #14213D;
+}
+
+/* All | Weekly | Tournaments */
+.pf-seg {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pf-seg__btn {
+    height: 24px;
+    padding: 0 10px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.6);
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease;
+}
+
+.pf-seg__btn:hover {
+    color: #F5F7FA;
+}
+
+.pf-seg__btn.is-on {
+    color: #0E1830;
+    background: #C6A15B;
+}
+
+.pf-seg__btn:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 1px;
 }
 
 .pf-tab {
@@ -833,22 +1221,63 @@
 
 .pf-card-icon--yellow { background: #F5B841; }
 .pf-card-icon--red { background: #E0473E; }
+/* Second yellow: the card split yellow and red, as player pages draw it. */
+.pf-card-icon--second { background: linear-gradient(135deg, #F5B841 0 50%, #E0473E 50% 100%); }
 
-/* Match log: the matches in runs by competition, newest first, so a weekly session is one block.
-   Each run has a header line (name, dates, their team, the record) over one row per match: when,
-   the result, the fixture as listed with their side in gold, and what they did in it. */
+/* Match log: a table, like the last-matches table on a player page. Column labels once at the top,
+   then the matches in runs by competition, newest first, so a weekly session is one block. A run's
+   header row carries its name, dates, team and record, and its totals under the same columns as
+   its matches: when, opponent, result and score, goals, assists, yellow and red cards. */
+.pf-log {
+    --log-cols: 132px minmax(0, 1fr) 76px repeat(4, 44px);
+}
+
+.pf-log__cols,
+.pf-log__head,
+.pf-log__row {
+    display: grid;
+    grid-template-columns: var(--log-cols);
+    align-items: center;
+    column-gap: 12px;
+    padding: 0 16px;
+}
+
+.pf-log__cols {
+    min-height: 30px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.5);
+    background: rgba(0, 0, 0, 0.14);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* The stat columns are centred, labels and numbers alike. */
+.pf-log__cols > :nth-child(n + 4),
+.pf-log__n {
+    text-align: center;
+}
+
 .pf-log__group + .pf-log__group {
     border-top: 1px solid rgba(198, 161, 91, 0.2);
 }
 
 .pf-log__head {
+    min-height: 40px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    background: rgba(198, 161, 91, 0.05);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.pf-log__title {
     display: flex;
     flex-wrap: wrap;
+    grid-column: 1 / 4;
     align-items: baseline;
     gap: 2px 12px;
-    padding: 8px 16px;
-    background: rgba(0, 0, 0, 0.16);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    min-width: 0;
 }
 
 .pf-log__head .pf-log__name {
@@ -864,26 +1293,19 @@
 
 .pf-log__meta {
     font-size: 12px;
-    white-space: nowrap;
     color: rgba(245, 247, 250, 0.55);
 }
 
-.pf-log__meta b {
+.pf-log__meta > b {
     font-weight: 700;
     color: #D8BC84;
 }
 
-.pf-log__sum {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 12px;
-    margin-left: auto;
-    font-size: 12px;
+.pf-log__record {
     white-space: nowrap;
-    font-variant-numeric: tabular-nums;
 }
 
-.pf-log__sum b {
+.pf-log__record b {
     font-weight: 800;
 }
 
@@ -895,12 +1317,7 @@
 
 .pf-log__row {
     position: relative;
-    display: grid;
-    grid-template-columns: 112px 22px minmax(0, 440px) minmax(0, 1fr);
-    align-items: center;
-    gap: 12px;
     min-height: 40px;
-    padding: 4px 16px;
     font-size: 13px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
     transition: background 0.15s ease;
@@ -927,53 +1344,53 @@
     color: rgba(245, 247, 250, 0.45);
 }
 
-/* Home name right-aligned against the score, away name left-aligned, in a fixed-width block so the
-   scores line up down the list; what they did follows straight after, not across an empty gap. */
-.pf-log__fixture {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
-    gap: 10px;
-}
-
-.pf-log__team {
+.pf-log__opp {
     min-width: 0;
     overflow: hidden;
+    font-weight: 600;
     white-space: nowrap;
     text-overflow: ellipsis;
-    color: rgba(245, 247, 250, 0.75);
+    color: #F5F7FA;
 }
 
-.pf-log__team--home {
-    text-align: right;
+.pf-log__vs {
+    margin-right: 6px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: rgba(245, 247, 250, 0.45);
 }
 
-.pf-log__team.is-mine {
+/* "W 7–0": the letter in the result's colour, the score (their side first) in text ink. */
+.pf-log__res {
     font-weight: 700;
-    color: #D8BC84;
-}
-
-/* Goals, assists and cards in the match, only when there were any. */
-.pf-log__did {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding-left: 6px;
-}
-
-.pf-did {
-    font-size: 13px;
-    font-weight: 800;
-    color: var(--tone);
+    white-space: nowrap;
+    color: #F5F7FA;
     font-variant-numeric: tabular-nums;
 }
 
-.pf-did small {
-    margin-left: 2px;
-    font-size: 10px;
-    font-weight: 700;
-    opacity: 0.75;
+.pf-log__res b {
+    display: inline-block;
+    width: 14px;
+    margin-right: 4px;
+    font-weight: 800;
 }
+
+.pf-log__res--win b { color: #3DBE74; }
+.pf-log__res--draw b { color: #A3ACC0; }
+.pf-log__res--loss b { color: #E0736B; }
+
+.pf-log__n {
+    font-variant-numeric: tabular-nums;
+    color: rgba(245, 247, 250, 0.3);
+}
+
+.pf-log__n.is-hit {
+    font-weight: 800;
+    color: var(--tone, #F5F7FA);
+}
+
+.pf-log__n--yc { --tone: #F5B841; }
+.pf-log__n--rc { --tone: #E0736B; }
 
 .pf-panel .pf-row-link {
     font-weight: 600;
@@ -1001,31 +1418,202 @@
     outline-offset: -2px;
 }
 
-.pf-score {
-    flex-shrink: 0;
-    min-width: 46px;
-    padding: 1px 8px;
-    font-size: 13.5px;
-    font-weight: 800;
-    text-align: center;
-    border-radius: 6px;
-    font-variant-numeric: tabular-nums;
+/* Performance: what is shown on one line (name, dates, the competition list), the totals in one
+   strip, then the rates as meters: label and value, the bar, and what it is out of. */
+.pf-perf {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 16px 14px;
+    border-bottom: 1px solid rgba(198, 161, 91, 0.2);
 }
 
-.pf-score--win { color: #3DBE74; background: rgba(46, 158, 91, 0.14); }
-.pf-score--draw { color: #A3ACC0; background: rgba(135, 146, 168, 0.14); }
-.pf-score--loss { color: #E0736B; background: rgba(224, 115, 107, 0.14); }
+.pf-perf__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    min-width: 0;
+}
 
-/* Competitions: name, then apps and the record. */
+.pf-perf .pf-perf__name {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 800;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #F5F7FA;
+}
+
+.pf-perf__meta {
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.pf-perf__meta b {
+    font-weight: 600;
+    color: #D8BC84;
+}
+
+.pf-perf__pick {
+    width: 280px;
+    margin-left: auto;
+}
+
+.pf-totals {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    margin: 0;
+}
+
+.pf-total {
+    min-width: 0;
+    padding: 0 14px;
+    border-left: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.pf-total:first-child {
+    padding-left: 0;
+    border-left: 0;
+}
+
+.pf-total dt {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.9px;
+    white-space: nowrap;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.pf-total dt::before {
+    content: "";
+    flex-shrink: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--tone, rgba(245, 247, 250, 0.55));
+}
+
+.pf-total dd {
+    margin: 3px 0 0;
+    overflow: hidden;
+    font-size: 21px;
+    font-weight: 800;
+    line-height: 1.25;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: #F5F7FA;
+}
+
+.pf-total dd b {
+    font-size: 16px;
+}
+
+.pf-cards {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 16px;
+}
+
+.pf-cards > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.pf-rates {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px 28px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pf-rate {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 4px 8px;
+    min-width: 0;
+}
+
+.pf-rate__label {
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.7);
+}
+
+.pf-rate__value {
+    font-size: 15px;
+    font-weight: 800;
+    color: #F5F7FA;
+}
+
+.pf-rate .pf-meter__track {
+    grid-column: 1 / -1;
+}
+
+.pf-rate__sub {
+    grid-column: 1 / -1;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+/* By competition: name, then apps and the record. A row picks that competition for the summary. */
 .pf-comp {
     grid-template-columns: minmax(0, 1fr) repeat(6, 44px);
 }
 
+.pf-comp:not(.pf-thead) {
+    min-height: 38px;
+}
+
 .pf-comp__name {
+    min-width: 0;
     overflow: hidden;
     font-weight: 700;
     white-space: nowrap;
     text-overflow: ellipsis;
+}
+
+.pf-panel .pf-comp__pick {
+    display: block;
+    width: 100%;
+    padding: 0;
+    overflow: hidden;
+    font: inherit;
+    font-weight: 700;
+    white-space: nowrap;
+    text-align: left;
+    text-overflow: ellipsis;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+.pf-comp:hover .pf-comp__pick {
+    color: #D8BC84;
+}
+
+.pf-comp--all {
+    background: rgba(255, 255, 255, 0.025);
+}
+
+.pf-comp.is-on {
+    background: rgba(198, 161, 91, 0.1);
+    box-shadow: inset 3px 0 0 #C6A15B;
+}
+
+.pf-panel .pf-comp.is-on .pf-comp__pick {
+    color: #D8BC84;
 }
 
 .pf-comp .pf-w,
@@ -1098,6 +1686,20 @@
     gap: 6px;
 }
 
+/* "Show more" and "Show less" on their own row under a list, on the right like "Show all" in the
+   match log. */
+.pf-more-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 8px 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.pf-more-row .pf-more__btn {
+    margin-left: 0;
+}
+
 .pf-tfoot__total {
     font-size: 15px;
     font-weight: 800;
@@ -1168,6 +1770,43 @@
 }
 
 /* ── Narrower pages ────────────────────────────────────────────────────── */
+/* Too narrow for two cards side by side: one under the other. */
+@container pf-page (max-width: 860px) {
+    .pf-row--top,
+    .pf-row--bottom {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* A phone: the cards become tabs. The rows step aside so a hidden card leaves no gap, and the filter
+   bar shows only with the log or performance. */
+@container pf-page (max-width: 640px) {
+    .pf-board__tabs.pf-tabbar {
+        display: flex;
+    }
+
+    .pf-row {
+        display: contents;
+    }
+
+    .pf-card:not(.is-active),
+    .pf-filterbar.is-off-narrow {
+        display: none;
+    }
+
+    .pf-card .pf-card__head {
+        display: none;
+    }
+
+    .pf-filterbar {
+        padding: 7px 12px;
+    }
+
+    .pf-filterbar .pf-filters {
+        margin-left: 0;
+    }
+}
+
 /* The numbers drop under the name, spread across the hero. */
 @container pf-page (max-width: 900px) {
     .club-hero.pf-hero {
@@ -1251,49 +1890,82 @@
     }
 }
 
-/* Narrow tables: the log drops the time and the result letter (the score keeps its colour), and the
-   run's record moves under its name. */
+/* Narrow tables. */
 @container pf-panel (max-width: 640px) {
     .pf-tr {
         gap: 8px;
         padding: 6px 12px;
     }
 
-    .pf-log__head {
-        padding: 7px 12px;
+    /* The log keeps every column; the time goes and the columns tighten. */
+    .pf-log {
+        --log-cols: 60px minmax(0, 1fr) 56px repeat(4, 20px);
     }
 
-    .pf-log__sum {
-        margin-left: 0;
-    }
-
+    .pf-log__cols,
+    .pf-log__head,
     .pf-log__row {
-        grid-template-columns: 62px minmax(0, 1fr) auto;
-        gap: 8px;
-        padding: 4px 12px;
+        column-gap: 6px;
+        padding: 0 12px;
     }
 
-    .pf-log__row .pf-res,
-    .pf-log__time {
+    .pf-log__head {
+        padding-top: 6px;
+        padding-bottom: 6px;
+    }
+
+    .pf-log__cols {
+        letter-spacing: 0.4px;
+    }
+
+    .pf-log__vs {
         display: none;
     }
 
-    .pf-log__fixture {
-        gap: 6px;
+    /* The time under the match instead of beside it. */
+    .pf-log__when {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+        font-size: 12.5px;
+        line-height: 1.25;
     }
 
-    .pf-log__fixture .pf-score {
-        min-width: 40px;
-        padding: 1px 6px;
+    .pf-log__time {
+        font-size: 10.5px;
     }
 
-    .pf-log__did {
-        gap: 6px;
-        padding-left: 0;
+    .pf-log__res b {
+        width: 15px;
+        margin-right: 2px;
     }
 
     .pf-comp {
         grid-template-columns: minmax(0, 1fr) repeat(6, 26px);
+    }
+
+    .pf-perf {
+        padding: 10px 12px 12px;
+    }
+
+    .pf-perf__pick {
+        width: 100%;
+        margin-left: 0;
+    }
+
+    /* Totals in two rows of three. */
+    .pf-totals {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        row-gap: 10px;
+    }
+
+    .pf-total {
+        padding: 0 10px;
+    }
+
+    .pf-total:nth-child(3n + 1) {
+        padding-left: 0;
+        border-left: 0;
     }
 
     .pf-pay {

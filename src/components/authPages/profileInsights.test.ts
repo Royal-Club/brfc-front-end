@@ -1,5 +1,19 @@
 import { IPlayerMatchHistory, IPlayerStatisticsData } from "../../state/features/statistics/statisticsTypes";
-import { currentRun, highlightsOf, ordinal, rankAmong, rateRank, runLabel, totalRank } from "./profileInsights";
+import {
+    competitionsOf,
+    currentRun,
+    filterMatches,
+    goalParticipation,
+    highlightsOf,
+    isWeeklySession,
+    ordinal,
+    performanceOf,
+    rankAmong,
+    rateRank,
+    runLabel,
+    seasonsIn,
+    totalRank,
+} from "./profileInsights";
 
 const player = (playerId: number, matchesPlayed: number, goalsScored: number, assists = 0): IPlayerStatisticsData => ({
     playerId,
@@ -112,5 +126,62 @@ describe("ordinal", () => {
         [112, "112th"],
     ])("%i is %s", (n, expected) => {
         expect(ordinal(n)).toBe(expected);
+    });
+});
+
+describe("filtering the log", () => {
+    const at = (matchDate: string, tournamentName: string): IPlayerMatchHistory => ({ ...match("DRAW", 0, 0), matchDate, tournamentName });
+    // Newest first. 31 Dec 2025 20:00 UTC is already 1 Jan 2026 in Dhaka.
+    const log = [
+        at("2026-12-08T13:00:00", "Weekly 08.12.2026"),
+        at("2026-06-14T13:00:00", "Summer Cup"),
+        at("2025-12-31T20:00:00", "Weekly 01.01.2026"),
+        at("2025-11-02T13:00:00", "weekly - 02.11.2025"),
+        at("2025-03-01T13:00:00", "Winter League"),
+    ];
+
+    it("tells weekly sessions from tournaments by name", () => {
+        expect(isWeeklySession("Weekly 08.12.2026")).toBe(true);
+        expect(isWeeklySession("  weekly - 02.11.2025")).toBe(true);
+        expect(isWeeklySession("Weeklyish Cup")).toBe(false);
+        expect(isWeeklySession("Summer Cup")).toBe(false);
+        expect(isWeeklySession(undefined)).toBe(false);
+    });
+
+    it("lists seasons by the year on the club clock, newest first", () => {
+        expect(seasonsIn(log)).toEqual(["2026", "2025"]);
+    });
+
+    it("filters by season and by kind together", () => {
+        expect(filterMatches(log, { season: "2026", kind: "all" })).toEqual([log[0], log[1], log[2]]);
+        expect(filterMatches(log, { season: "all", kind: "weekly" })).toEqual([log[0], log[2], log[3]]);
+        expect(filterMatches(log, { season: "2025", kind: "tournament" })).toEqual([log[4]]);
+    });
+
+    it("groups competitions, the most recent first, wherever their matches fall", () => {
+        const interleaved = [at("2026-12-08T13:00:00", "A"), at("2026-12-01T13:00:00", "B"), at("2026-11-24T13:00:00", "A")];
+        expect(competitionsOf(interleaved).map(c => [c.name, c.matches.length])).toEqual([
+            ["A", 2],
+            ["B", 1],
+        ]);
+    });
+});
+
+describe("performanceOf", () => {
+    const carded = (yellowCards: number, redCards: number): IPlayerMatchHistory => ({ ...match("LOSS", 1, 2), yellowCards, redCards });
+
+    it("adds up the record, goals and assists", () => {
+        const performance = performanceOf([match("WIN", 3, 1, 2), match("DRAW", 1, 1, 0, 1), match("LOSS", 0, 2)]);
+        expect(performance).toMatchObject({ apps: 3, w: 1, d: 1, l: 1, goals: 2, assists: 1, teamGoals: 4 });
+        expect(goalParticipation(performance)).toBe(0.75);
+    });
+
+    it("counts two yellows in a match as a yellow and a second yellow, not also a straight red", () => {
+        const performance = performanceOf([carded(1, 0), carded(2, 1), carded(0, 1), carded(1, 1)]);
+        expect(performance).toMatchObject({ yellowCards: 3, secondYellows: 1, straightReds: 2 });
+    });
+
+    it("has no participation when the team never scored", () => {
+        expect(goalParticipation(performanceOf([match("LOSS", 0, 1)]))).toBeNull();
     });
 });
