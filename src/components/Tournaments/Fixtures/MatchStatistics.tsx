@@ -27,6 +27,7 @@ const EVENT_COLORS: Record<string, string> = {
   YELLOW_CARD: "orange",
   SUBSTITUTION: "purple",
   INJURY: "volcano",
+  PENALTY_SAVE: "cyan",
 };
 
 export default function MatchStatistics({ matchId }: MatchStatisticsProps) {

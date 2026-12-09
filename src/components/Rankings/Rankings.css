@@ -1,0 +1,2104 @@
+/* Rankings, a player's points and the Player of the Month award. Navy panels in either app theme,
+   like the match page and the profile. One-line header strip, then dense table rows. The page
+   takes the whole content width: wide screens get more columns, not wider gaps; phones are
+   handled by container queries on the page and on each panel. */
+
+.rk-page {
+    container: rk-page / inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 8px 0 16px;
+}
+
+.rk-panel {
+    container: rk-panel / inline-size;
+    color: #F5F7FA;
+    border-radius: 14px;
+    background: linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+    border: 1px solid rgba(198, 161, 91, 0.22);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    overflow: hidden;
+}
+
+.rk-faint {
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.rk-gold {
+    color: #D8BC84;
+}
+
+/* ------------------------------------------------------------------ */
+/* Header strip                                                        */
+/* ------------------------------------------------------------------ */
+
+.rk-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 10px 14px;
+}
+
+.rk-head__title {
+    display: flex;
+    flex: 1 1 260px;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.rk-head__title > .ant-avatar {
+    flex: none;
+}
+
+.rk-head__icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    font-size: 16px;
+    color: #0E1830;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #E8CF94 0%, #C6A15B 100%);
+}
+
+.rk-head h1 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #F5F7FA;
+}
+
+.rk-head__sub {
+    display: block;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.62);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rk-head__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.rk-head__tools .ant-select {
+    min-width: 150px;
+}
+
+.rk-back {
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: #F5F7FA;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    cursor: pointer;
+}
+
+.rk-back:hover {
+    border-color: rgba(198, 161, 91, 0.6);
+}
+
+.rk-row:focus-visible,
+.rk-back:focus-visible,
+.rk-link:focus-visible,
+.rk-month:focus-visible,
+.rk-mrow:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 1px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Layout                                                              */
+/* ------------------------------------------------------------------ */
+
+.rk-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 10px;
+    align-items: start;
+}
+
+.rk-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+@container rk-page (min-width: 1400px) {
+    .rk-split {
+        grid-template-columns: minmax(0, 1fr) 340px;
+    }
+}
+
+@container rk-page (max-width: 820px) {
+    .rk-split {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* A player's page: breakdown, matches and charts side by side on a wide screen; on a mid one
+   the breakdown sits over the matches beside the charts; stacked on a narrow one. */
+.rk-pgrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    grid-template-areas:
+        "break side"
+        "match side";
+    grid-template-rows: auto 1fr;
+    gap: 10px;
+    align-items: start;
+}
+
+.rk-pgrid__break {
+    grid-area: break;
+}
+
+.rk-pgrid__match {
+    grid-area: match;
+}
+
+.rk-pgrid__side {
+    grid-area: side;
+}
+
+@container rk-page (min-width: 1320px) {
+    .rk-pgrid {
+        grid-template-columns: minmax(360px, 440px) minmax(0, 1fr) 330px;
+        grid-template-areas: "break match side";
+        grid-template-rows: auto;
+    }
+}
+
+@container rk-page (max-width: 820px) {
+    .rk-pgrid {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            "break"
+            "match"
+            "side";
+        grid-template-rows: auto;
+    }
+}
+
+/* A panel's own title row. */
+.rk-phead {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.rk-phead h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #F5F7FA;
+}
+
+.rk-phead__meta {
+    margin-left: auto;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.62);
+    white-space: nowrap;
+}
+
+.rk-note {
+    margin: 0;
+    padding: 8px 14px 0;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.rk-empty {
+    padding: 28px 16px;
+    text-align: center;
+    font-size: 13px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.rk-link {
+    padding: 0;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #D8BC84;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+.rk-link:hover {
+    text-decoration: underline;
+}
+
+/* ------------------------------------------------------------------ */
+/* Ranking rows                                                        */
+/* ------------------------------------------------------------------ */
+
+.rk-rows {
+    margin: 0;
+    padding: 4px 6px 6px;
+    list-style: none;
+}
+
+.rk-row {
+    display: grid;
+    grid-template-columns: 34px 32px minmax(0, 1fr) auto 64px;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 6px 8px;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.rk-rows > li + li > .rk-row {
+    border-top-color: rgba(255, 255, 255, 0.05);
+}
+
+.rk-row:disabled {
+    cursor: default;
+}
+
+.rk-row:hover {
+    border-color: rgba(198, 161, 91, 0.35);
+    background: rgba(198, 161, 91, 0.06);
+}
+
+.rk-row.is-me {
+    background: rgba(91, 155, 255, 0.1);
+    border-color: rgba(91, 155, 255, 0.35);
+}
+
+.rk-rank {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: rgba(245, 247, 250, 0.8);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.rk-rank--1,
+.rk-rank--2,
+.rk-rank--3 {
+    color: #0E1830;
+}
+
+.rk-rank--1 {
+    background: linear-gradient(135deg, #F3DD9B, #D4AF37);
+}
+
+.rk-rank--2 {
+    background: linear-gradient(135deg, #F1F4F7, #B8C0C8);
+}
+
+.rk-rank--3 {
+    background: linear-gradient(135deg, #E9B98A, #B87333);
+}
+
+.rk-who {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.rk-who b {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #F5F7FA;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rk-who small {
+    font-size: 11.5px;
+    color: rgba(245, 247, 250, 0.58);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rk-tie {
+    margin-left: 6px;
+    padding: 0 5px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #F5C842;
+    border: 1px solid rgba(245, 200, 66, 0.45);
+    border-radius: 5px;
+}
+
+.rk-chips {
+    display: flex;
+    gap: 4px;
+    justify-content: flex-end;
+}
+
+.rk-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 22px;
+    padding: 0 7px;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: rgba(245, 247, 250, 0.82);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    white-space: nowrap;
+}
+
+.rk-chip--muted {
+    color: rgba(245, 247, 250, 0.5);
+}
+
+.rk-val {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    line-height: 1.05;
+}
+
+.rk-val b {
+    font-size: 19px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #D8BC84;
+}
+
+.rk-val small {
+    font-size: 10.5px;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+@container rk-panel (max-width: 540px) {
+    .rk-row {
+        grid-template-columns: 30px 30px minmax(0, 1fr) 54px;
+        gap: 8px;
+    }
+
+    .rk-chips {
+        display: none;
+    }
+
+    .rk-rank {
+        width: 28px;
+        height: 28px;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Award headings, statuses, the photo ring and panel footers         */
+/* ------------------------------------------------------------------ */
+
+.rk-award__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px 6px;
+}
+
+.rk-award__kicker {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #D8BC84;
+}
+
+.rk-award__title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.15;
+    color: #F5F7FA;
+}
+
+.rk-award__status {
+    display: inline-block;
+    margin-top: 2px;
+    padding: 1px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 999px;
+}
+
+.rk-status--DRAFT {
+    color: #9CC2FF;
+    background: rgba(91, 155, 255, 0.14);
+}
+
+.rk-status--NEEDS_DECISION {
+    color: #F5C842;
+    background: rgba(245, 200, 66, 0.14);
+}
+
+.rk-status--PUBLISHED {
+    color: #7EE2A2;
+    background: rgba(67, 196, 111, 0.14);
+}
+
+.rk-status--NONE {
+    color: rgba(245, 247, 250, 0.62);
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.rk-place__photo {
+    position: relative;
+    border-radius: 50%;
+    padding: 3px;
+    background: var(--medal);
+    box-shadow: 0 0 0 4px rgba(0, 0, 0, 0.15), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.rk-place__photo .ant-avatar {
+    border: 2px solid #0E1830;
+    background: #24365C;
+}
+
+.rk-award__foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    padding: 10px 16px 12px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.62);
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.rk-award__foot .rk-link {
+    margin-left: auto;
+}
+
+@container rk-panel (max-width: 520px) {
+    .rk-award__head {
+        flex-wrap: wrap;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Award archive and admin rows                                        */
+/* ------------------------------------------------------------------ */
+
+.rk-months {
+    margin: 0;
+    padding: 4px 6px 6px;
+    list-style: none;
+}
+
+.rk-month {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 100%;
+    padding: 8px 10px;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.rk-month:hover,
+.rk-month.is-on {
+    border-color: rgba(198, 161, 91, 0.4);
+    background: rgba(198, 161, 91, 0.08);
+}
+
+.rk-month__top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.rk-month__names {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.72);
+}
+
+.rk-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 4px;
+    border-radius: 50%;
+    background: var(--medal);
+}
+
+.rk-admin {
+    border-color: rgba(91, 155, 255, 0.3);
+}
+
+/* One month: its name, state and actions on a line, the podium under them. */
+.rk-arow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 10px;
+    padding: 8px 14px;
+    font-size: 13px;
+}
+
+.rk-arow + .rk-arow {
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.rk-arow__month {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    min-width: 0;
+}
+
+.rk-arow__month .rk-award__status {
+    margin-top: 0;
+}
+
+.rk-arow__summary {
+    grid-column: 1 / -1;
+}
+
+.rk-arow__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+@container rk-panel (max-width: 420px) {
+    .rk-arow__actions {
+        grid-column: 1 / -1;
+        order: 3;
+        justify-content: flex-start;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* A player's points                                                   */
+/* ------------------------------------------------------------------ */
+
+.rk-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.rk-neg {
+    color: #FF8C8F;
+}
+
+.rk-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 14px;
+    min-width: 0;
+}
+
+.rk-kpi + .rk-kpi {
+    border-left: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.rk-kpi small {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.rk-kpi b {
+    font-size: 20px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #F5F7FA;
+}
+
+.rk-kpi span {
+    font-size: 11.5px;
+    color: rgba(245, 247, 250, 0.62);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The strip is its own panel, so it answers to the page width. */
+@container rk-page (max-width: 620px) {
+    .rk-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .rk-kpi + .rk-kpi {
+        border-left: 0;
+    }
+
+    .rk-kpi {
+        border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .rk-kpi:nth-child(-n + 2) {
+        border-top: 0;
+    }
+
+    .rk-kpi:nth-child(even) {
+        border-left: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .rk-kpi:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+}
+
+/* The point breakdown table. */
+.rk-break {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+
+.rk-break th,
+.rk-break td {
+    padding: 7px 14px;
+    text-align: left;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.rk-break th {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+.rk-break td.num,
+.rk-break th.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.rk-break .pos {
+    color: #7EE2A2;
+    font-weight: 700;
+}
+
+.rk-break .neg {
+    color: #FF8C8F;
+    font-weight: 700;
+}
+
+.rk-break .zero {
+    color: rgba(245, 247, 250, 0.45);
+}
+
+.rk-break tfoot td {
+    font-size: 14px;
+    font-weight: 800;
+    border-bottom: 0;
+}
+
+.rk-break__motm {
+    margin-left: 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #D8BC84;
+}
+
+.rk-break__note {
+    display: block;
+    font-size: 11px;
+    font-weight: 400;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+/* Match-by-match rows. */
+.rk-mrow {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr) auto 56px;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 50px;
+    padding: 6px 12px;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    border: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    background: transparent;
+    cursor: pointer;
+}
+
+.rk-mrow__more {
+    padding: 0 0 6px;
+    background: rgba(0, 0, 0, 0.16);
+}
+
+.rk-mrow:hover {
+    background: rgba(198, 161, 91, 0.06);
+}
+
+.rk-mrow__date {
+    display: flex;
+    flex-direction: column;
+    font-size: 11.5px;
+    line-height: 1.2;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.rk-mrow__date b {
+    font-size: 13px;
+    color: #F5F7FA;
+}
+
+.rk-res {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    margin-right: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    border-radius: 5px;
+}
+
+.rk-res--WIN {
+    color: #0E1830;
+    background: #43C46F;
+}
+
+.rk-res--DRAW {
+    color: #0E1830;
+    background: #C9D1D9;
+}
+
+.rk-res--LOSS {
+    color: #FFFFFF;
+    background: #E5484D;
+}
+
+.rk-motm-star {
+    color: #F3DD9B;
+}
+
+@container rk-panel (max-width: 520px) {
+    .rk-mrow {
+        grid-template-columns: 52px minmax(0, 1fr) 48px;
+    }
+
+    .rk-mrow .rk-chips {
+        display: none;
+    }
+}
+
+/* Lists inside modals (tie ordering, audit). */
+.rk-order {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.rk-order li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+}
+
+.rk-order li b {
+    flex: 1;
+}
+
+.rk-audit {
+    max-height: 420px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.rk-audit li {
+    padding: 8px 2px;
+    font-size: 12.5px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.rk-audit li b {
+    display: block;
+    font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rk-row,
+    .rk-month {
+        transition: none;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Leaderboard tables                                                 */
+/* ------------------------------------------------------------------ */
+
+/* RankTable sets --c0, --c1 and --c2: how many number columns a narrow, a mid and a wide panel
+   shows. Columns of a higher tier are hidden below their width, so the grid always matches. */
+.rk-tb {
+    padding: 0 6px 6px;
+}
+
+.rk-tb__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.rk-tb__row {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) repeat(var(--c2), 60px) 84px;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 46px;
+    padding: 5px 8px;
+    font: inherit;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    color: inherit;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+}
+
+.rk-tb__row > :nth-child(2) {
+    text-align: left;
+}
+
+button.rk-tb__row {
+    cursor: pointer;
+}
+
+button.rk-tb__row:hover {
+    border-color: rgba(198, 161, 91, 0.35);
+    background: rgba(198, 161, 91, 0.06);
+}
+
+button.rk-tb__row:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 1px;
+}
+
+button.rk-tb__row:disabled {
+    cursor: default;
+}
+
+.rk-tb__list > li + li > .rk-tb__row {
+    border-top-color: rgba(255, 255, 255, 0.05);
+}
+
+.rk-tb__row.is-me {
+    background: rgba(91, 155, 255, 0.1);
+    border-color: rgba(91, 155, 255, 0.35);
+}
+
+.rk-tb__head {
+    min-height: 30px;
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.55);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 0;
+}
+
+.rk-tb__head > span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rk-tb__who {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.rk-tb__who > .ant-avatar {
+    flex: none;
+}
+
+.rk-tb__n {
+    font-weight: 700;
+    color: rgba(245, 247, 250, 0.8);
+}
+
+.rk-tb__zero {
+    color: rgba(245, 247, 250, 0.38);
+}
+
+/* The number that decides the order, lit like the reference table. */
+.rk-tb__main {
+    align-self: stretch;
+    display: grid;
+    align-items: center;
+    justify-content: end;
+    padding-right: 12px;
+    font-size: 17px;
+    font-weight: 900;
+    color: #F3DD9B;
+    background: rgba(198, 161, 91, 0.08);
+}
+
+.rk-tb__head .rk-tb__main {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.55);
+    background: transparent;
+}
+
+@container rk-panel (max-width: 760px) {
+    .rk-tb__row {
+        grid-template-columns: 40px minmax(0, 1fr) repeat(var(--c1), 56px) 76px;
+    }
+
+    .rk-tb__t2 {
+        display: none;
+    }
+}
+
+@container rk-panel (max-width: 520px) {
+    .rk-tb__row {
+        grid-template-columns: 30px minmax(0, 1fr) repeat(var(--c0), 38px) 54px;
+        gap: 4px;
+        padding: 5px 4px;
+    }
+
+    .rk-tb__t1,
+    .rk-tb__t2 {
+        display: none;
+    }
+
+    .rk-tb__main {
+        padding-right: 8px;
+        font-size: 15px;
+    }
+}
+
+/* Beside the podium: who is next, and how far behind third place. */
+.rk-chase {
+    margin: 0;
+    padding: 0 8px 4px;
+    list-style: none;
+}
+
+.rk-chase li + li {
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.rk-chase li.is-gap {
+    border-top: 1px dashed rgba(255, 255, 255, 0.2);
+}
+
+.rk-chase button {
+    display: grid;
+    grid-template-columns: 18px 26px minmax(0, 1fr) auto 40px;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 5px 6px;
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    color: inherit;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.rk-chase button:hover b {
+    color: #F3DD9B;
+}
+
+.rk-chase button:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 1px;
+}
+
+.rk-chase button.is-me {
+    background: rgba(91, 155, 255, 0.14);
+}
+
+.rk-chase__n {
+    font-weight: 700;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    color: rgba(245, 247, 250, 0.7);
+}
+
+.rk-chase b {
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rk-chase strong {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.rk-chase small {
+    font-size: 11.5px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+/* ------------------------------------------------------------------ */
+/* A player's numbers, month by month and by source                    */
+/* ------------------------------------------------------------------ */
+
+.rk-tiles {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+@container rk-page (max-width: 820px) {
+    .rk-tiles {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+}
+
+@container rk-page (max-width: 480px) {
+    .rk-tiles {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+.rk-tile {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: 1px;
+    padding: 8px 4px;
+    text-align: center;
+}
+
+.rk-tile b {
+    font-size: 18px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #F5F7FA;
+}
+
+.rk-tile small {
+    font-size: 11px;
+    color: rgba(245, 247, 250, 0.6);
+    white-space: nowrap;
+}
+
+.rk-tile--zero b {
+    color: rgba(245, 247, 250, 0.38);
+}
+
+/* Points per month: one column a month, the chosen one brightest. */
+.rk-chart {
+    padding: 10px 14px 12px;
+}
+
+.rk-chart__plot {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 120px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.rk-chart__grid {
+    position: absolute;
+    inset: 0 0 auto;
+    border-top: 1px dashed rgba(255, 255, 255, 0.12);
+    pointer-events: none;
+}
+
+.rk-chart__grid span {
+    position: absolute;
+    top: -8px;
+    right: 0;
+    padding-left: 4px;
+    font-size: 10px;
+    color: rgba(245, 247, 250, 0.55);
+    background: #16233F;
+}
+
+.rk-chart__col {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    height: 100%;
+    min-width: 0;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.rk-chart__bar {
+    width: 100%;
+    max-width: 26px;
+    min-height: 2px;
+    border-radius: 4px 4px 0 0;
+    background: rgba(255, 255, 255, 0.24);
+    transition: background 0.15s ease;
+}
+
+.rk-chart__col:hover .rk-chart__bar,
+.rk-chart__col:focus-visible .rk-chart__bar {
+    background: rgba(255, 255, 255, 0.4);
+}
+
+.rk-chart__col.is-on .rk-chart__bar {
+    background: #D8BC84;
+}
+
+.rk-chart__col:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 2px;
+}
+
+.rk-chart__val {
+    margin-bottom: 3px;
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #F5F7FA;
+}
+
+.rk-chart__axis {
+    display: flex;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+.rk-chart__axis span {
+    flex: 1;
+    min-width: 0;
+    font-size: 10px;
+    text-align: center;
+    color: rgba(245, 247, 250, 0.55);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.rk-chart__axis span.is-on {
+    font-weight: 700;
+    color: #D8BC84;
+}
+
+/* Where the points come from: one stacked bar, a legend that doubles as the table. */
+.rk-share {
+    padding: 10px 14px 12px;
+}
+
+.rk-share__bar {
+    display: flex;
+    gap: 2px;
+    height: 14px;
+    overflow: hidden;
+    border-radius: 4px;
+}
+
+.rk-share__seg {
+    min-width: 3px;
+    height: 100%;
+}
+
+.rk-share__legend {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.rk-share__legend li {
+    display: grid;
+    grid-template-columns: 12px minmax(0, 1fr) auto 44px;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+    font-size: 12.5px;
+}
+
+.rk-share__legend li + li {
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.rk-share__swatch {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+.rk-share__legend b {
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+
+.rk-share__legend .rk-faint {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The Man of the Match sum: the individual rules that decided it. */
+.rk-calc {
+    margin: 6px 14px 2px;
+    padding: 4px 10px;
+    border: 1px solid rgba(198, 161, 91, 0.25);
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.14);
+}
+
+.rk-calc div {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 0;
+    font-size: 12.5px;
+}
+
+.rk-calc div + div {
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.rk-calc__total {
+    font-weight: 800;
+    color: #D8BC84;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rk-chart__bar {
+        transition: none;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Player of the Month on a stage                                      */
+/* ------------------------------------------------------------------ */
+
+.rk-hero {
+    container: rk-hero / inline-size;
+    position: relative;
+    overflow: hidden;
+    color: #F5F7FA;
+    border-radius: 14px;
+    border: 1px solid rgba(198, 161, 91, 0.42);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+    background:
+        radial-gradient(ellipse 20% 34% at 6% 0%, rgba(255, 255, 255, 0.34), transparent 70%),
+        radial-gradient(ellipse 20% 34% at 94% 0%, rgba(255, 255, 255, 0.34), transparent 70%),
+        radial-gradient(ellipse 42% 60% at 50% 42%, rgba(216, 188, 132, 0.22), transparent 72%),
+        linear-gradient(180deg, #0A1330 0%, #14244C 46%, #102C3A 76%, #0B2A1C 100%);
+}
+
+/* The stands: a faint crowd of lights under the floodlights. */
+.rk-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 48%;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.6) 0.8px, transparent 1.4px);
+    background-size: 11px 9px;
+    opacity: 0.2;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
+    pointer-events: none;
+}
+
+/* The pitch: mown stripes fading up into the stands. */
+.rk-hero::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 40%;
+    background: repeating-linear-gradient(90deg, rgba(46, 125, 70, 0.34) 0 56px, rgba(30, 98, 54, 0.34) 56px 112px);
+    -webkit-mask-image: linear-gradient(0deg, #000 0%, transparent 100%);
+    mask-image: linear-gradient(0deg, #000 0%, transparent 100%);
+    pointer-events: none;
+}
+
+.rk-hero__stage {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 14px 18px 0;
+}
+
+.rk-hero--aside .rk-hero__stage {
+    grid-template-columns: minmax(0, 1fr) 270px;
+}
+
+.rk-hero__main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.rk-hero__aside {
+    align-self: start;
+    padding: 8px 0 16px;
+}
+
+/* The award months beside the stage: the list scrolls rather than stretch the stage. */
+.rk-archive .rk-months {
+    max-height: 330px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+.rk-glass {
+    background: rgba(9, 16, 38, 0.8);
+    border-color: rgba(198, 161, 91, 0.55);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+/* The pennant: only where the stage has room for it. */
+.rk-hero__ribbon {
+    display: none;
+    align-self: start;
+    margin-top: 40px;
+    padding: 2px;
+    background: linear-gradient(160deg, #F3DD9B, #A8823F);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 90%, 0 100%);
+}
+
+.rk-hero__ribbon-in {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 16px 12px 40px;
+    text-align: center;
+    background: linear-gradient(170deg, #24365F 0%, #121D3C 100%);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 90%, 0 100%);
+}
+
+.rk-hero__ribbon-cup {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-bottom: 4px;
+    font-size: 28px;
+    color: #F3DD9B;
+}
+
+.rk-hero__ribbon-in b {
+    font-size: 19px;
+    font-weight: 800;
+    line-height: 1.15;
+}
+
+.rk-hero__ribbon-in span:not(.rk-hero__ribbon-cup) {
+    font-size: 14px;
+    color: rgba(245, 247, 250, 0.85);
+}
+
+.rk-hero__ribbon-in small {
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.6);
+}
+
+@container rk-hero (min-width: 1060px) {
+    .rk-hero--ribbon .rk-hero__ribbon {
+        display: block;
+    }
+
+    .rk-hero--ribbon.rk-hero--aside .rk-hero__stage {
+        grid-template-columns: 190px minmax(0, 1fr) 270px;
+    }
+}
+
+@container rk-hero (min-width: 1300px) {
+    .rk-hero--aside .rk-hero__stage {
+        grid-template-columns: minmax(0, 1fr) 300px;
+    }
+
+    .rk-hero--ribbon.rk-hero--aside .rk-hero__stage {
+        grid-template-columns: 210px minmax(0, 1fr) 300px;
+    }
+}
+
+@container rk-hero (max-width: 700px) {
+    .rk-hero--aside .rk-hero__stage {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .rk-hero__aside {
+        padding-top: 0;
+    }
+
+    /* The dashboard keeps a narrow stage to the podium alone. */
+    .rk-hero--aside-wide .rk-hero__aside {
+        display: none;
+    }
+}
+
+.rk-hero__title {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.rk-hero__crown {
+    margin-bottom: -4px;
+    font-size: 28px;
+    color: #F3DD9B;
+    filter: drop-shadow(0 2px 8px rgba(212, 175, 55, 0.65));
+}
+
+.rk-hero__heading {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.rk-hero__club {
+    display: block;
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: transparent;
+    background: linear-gradient(180deg, #FBE7AE 0%, #C9A24E 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+}
+
+.rk-hero__heading h2 {
+    margin: 0;
+    font-size: 29px;
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: #FFFFFF;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
+}
+
+.rk-hero__banner {
+    margin-top: 6px;
+    padding: 5px 36px;
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #1A1406;
+    background: linear-gradient(180deg, #F6E3A6 0%, #D4AF37 55%, #B38A2E 100%);
+    clip-path: polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%, 6% 50%);
+}
+
+.rk-hero__state {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.78);
+}
+
+.rk-hero__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #43C46F;
+    box-shadow: 0 0 0 3px rgba(67, 196, 111, 0.25);
+    animation: rk-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes rk-pulse {
+    50% {
+        opacity: 0.35;
+    }
+}
+
+.rk-hero__empty {
+    margin: 0;
+    padding: 34px 12px 40px;
+    text-align: center;
+    font-size: 13.5px;
+    color: rgba(245, 247, 250, 0.78);
+}
+
+/* One podium: the pedestals stand side by side, the winner's in front and a step up. */
+.rk-hero__podium {
+    container: rk-podium / inline-size;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 0;
+    width: 100%;
+    max-width: 880px;
+    margin: 10px auto 0;
+}
+
+.rk-hero__foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 14px;
+    padding: 8px 0 10px;
+    font-size: 12px;
+}
+
+/* One place: the photo in a laurel wreath and a ring of its metal, the place on a medal, then a
+   plinth edged in the same metal. Sizes follow the podium's width (cqw), so a wide stage gets
+   big photos instead of empty sides. --ph is the photo, --badge the medal. */
+.rk-hp {
+    --ph: clamp(54px, 14.5cqw, 118px);
+    --badge: clamp(26px, 4.4cqw, 34px);
+    --metal: linear-gradient(145deg, #FFF2BF 0%, #E2C15A 28%, #A8822A 52%, #F6E3A1 74%, #B8902F 100%);
+    /* The pedestal's front. */
+    --front: linear-gradient(180deg, #4C3B12 0%, #2C220A 52%, #17120A 100%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 0;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+.rk-hp--1 {
+    --ph: clamp(68px, 19cqw, 156px);
+    --badge: clamp(30px, 5.2cqw, 42px);
+    position: relative;
+    z-index: 3;
+    order: 2;
+}
+
+.rk-hp--2 {
+    --metal: linear-gradient(145deg, #FFFFFF 0%, #DCE1E7 28%, #8D96A3 52%, #F1F4F7 74%, #A3ACB8 100%);
+    --front: linear-gradient(180deg, #26385F 0%, #16223F 56%, #0D152C 100%);
+    order: 1;
+}
+
+.rk-hp--3 {
+    --metal: linear-gradient(145deg, #FFD7AE 0%, #DE9152 28%, #8C4F22 52%, #F3BE8C 74%, #A2602C 100%);
+    --front: linear-gradient(180deg, #7A4722 0%, #4C2C13 55%, #2A170B 100%);
+    order: 3;
+}
+
+.rk-hp--vacant {
+    opacity: 0.5;
+    cursor: default;
+}
+
+.rk-hp:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 2px;
+    border-radius: 12px;
+}
+
+/* The wreath's box: the photo sits in its middle; the plinth tucks under its lower edge. */
+.rk-hp__photo {
+    position: relative;
+    z-index: 2;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    width: calc(var(--ph) * 1.52);
+    height: calc(var(--ph) * 1.52);
+}
+
+.rk-hp--vacant .rk-hp__photo {
+    height: calc(var(--ph) * 1.3);
+}
+
+/* A spotlight behind the winner. */
+.rk-hp--1 .rk-hp__photo::before {
+    content: "";
+    position: absolute;
+    inset: -22%;
+    z-index: -1;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 226, 140, 0.45) 0%, rgba(255, 226, 140, 0.14) 36%, transparent 66%);
+    pointer-events: none;
+}
+
+.rk-hp__wreath {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+    pointer-events: none;
+}
+
+.rk-hp__face {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    display: grid;
+    width: var(--ph);
+    height: var(--ph);
+    padding: max(3px, calc(var(--ph) * 0.055));
+    border-radius: 50%;
+    background: var(--metal);
+    box-shadow:
+        0 0 0 3px rgba(5, 10, 25, 0.55),
+        0 10px 26px rgba(0, 0, 0, 0.45),
+        0 0 40px -6px var(--medal);
+    transition: transform 0.18s ease;
+}
+
+.rk-hp__face > img,
+.rk-hp__face > span {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    border: 2px solid #0E1830;
+    border-radius: 50%;
+    background: #1C2B50;
+    object-fit: cover;
+}
+
+.rk-hp__face > span {
+    display: grid;
+    place-items: center;
+    font-size: calc(var(--ph) * 0.34);
+    font-weight: 800;
+    color: #D8BC84;
+}
+
+.rk-hp:hover .rk-hp__face {
+    transform: translateY(-3px);
+}
+
+/* The medal straddles the photo's foot and the plinth's top. */
+.rk-hp__badge {
+    position: absolute;
+    z-index: 2;
+    left: 50%;
+    bottom: calc(var(--ph) * 0.26 - var(--badge) / 2);
+    display: grid;
+    place-items: center;
+    width: var(--badge);
+    height: var(--badge);
+    font-size: calc(var(--badge) * 0.5);
+    font-weight: 900;
+    color: #111A33;
+    border: 2px solid #0E1830;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.75), transparent 42%), var(--metal);
+    box-shadow:
+        0 0 0 2px var(--medal),
+        0 4px 10px rgba(0, 0, 0, 0.5);
+    transform: translateX(-50%);
+}
+
+.rk-hp--vacant .rk-hp__badge {
+    bottom: calc(var(--ph) * 0.15 - var(--badge) / 2);
+}
+
+/* A solid pedestal: a front edged in the place's metal, shaded at the sides, under a top face. */
+.rk-hp__base {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    margin-top: calc(var(--ph) * -0.28 + 12px);
+    padding: calc(var(--badge) / 2 + var(--ph) * 0.02 - 2px) 8px 12px;
+    border: 2px solid transparent;
+    border-top: 0;
+    border-bottom: 0;
+    background:
+        linear-gradient(90deg, rgba(0, 0, 0, 0.32), transparent 16%, transparent 84%, rgba(0, 0, 0, 0.32)) padding-box,
+        linear-gradient(180deg, rgba(255, 255, 255, 0.1), transparent 38%) padding-box,
+        var(--front) padding-box,
+        var(--metal) border-box;
+    box-shadow: 0 -16px 40px -22px var(--medal);
+}
+
+.rk-hp__base::before {
+    content: "";
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    bottom: 100%;
+    height: 12px;
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(0, 0, 0, 0.42)),
+        var(--metal);
+    clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%);
+}
+
+/* The top face's edge, in the metal. */
+.rk-hp__base::after {
+    content: "";
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    top: -1px;
+    height: 2px;
+    background: var(--metal);
+}
+
+/* The winner's pedestal is wider than its column, overlapping its neighbours in front. */
+.rk-hp--1 .rk-hp__base {
+    width: 108%;
+    padding-bottom: 22px;
+    box-shadow:
+        0 -18px 50px -18px rgba(243, 221, 155, 0.8),
+        0 0 18px rgba(0, 0, 0, 0.55);
+}
+
+.rk-hp--vacant .rk-hp__base {
+    margin-top: calc(var(--ph) * -0.08 + 12px);
+}
+
+/* Under the side pedestals, their shadow on the pitch; under the winner's, a lit gold step. */
+.rk-hp__floor {
+    position: relative;
+    z-index: 0;
+    width: 112%;
+    height: 14px;
+    margin-top: -7px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), transparent);
+}
+
+.rk-hp--1 .rk-hp__floor {
+    z-index: 1;
+    width: 118%;
+    height: clamp(12px, 2.6cqw, 22px);
+    margin-top: 0;
+    border-radius: 3px 3px 50% 50% / 3px 3px 100% 100%;
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0 2px, transparent 2px),
+        linear-gradient(180deg, #F6E3A1 0%, #D4AF37 32%, #9C7826 70%, #5E4612 100%);
+    box-shadow:
+        0 0 40px rgba(243, 221, 155, 0.5),
+        0 8px 16px rgba(0, 0, 0, 0.55);
+}
+
+.rk-hp__base b {
+    max-width: 100%;
+    font-size: clamp(11.5px, 2.3cqw, 17px);
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rk-hp__pts {
+    font-size: clamp(11px, 1.7cqw, 13px);
+    color: rgba(245, 247, 250, 0.82);
+}
+
+.rk-hp__pts strong {
+    margin-right: 3px;
+    font-size: clamp(16px, 3.6cqw, 28px);
+    font-weight: 900;
+    color: var(--medal);
+}
+
+@container rk-hero (max-width: 560px) {
+    .rk-hero__stage {
+        padding: 12px 10px 0;
+    }
+
+    .rk-hero__crown {
+        font-size: 22px;
+    }
+
+    .rk-hero__club {
+        font-size: 11px;
+    }
+
+    .rk-hero__heading h2 {
+        font-size: 19px;
+    }
+
+    .rk-hero__laurel {
+        height: 40px;
+        width: auto;
+    }
+
+    .rk-hero__banner {
+        padding: 4px 26px;
+        font-size: 12.5px;
+    }
+
+    .rk-hero__state {
+        font-size: 11px;
+    }
+
+    .rk-hp__base {
+        padding-left: 4px;
+        padding-right: 4px;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* The month in six numbers                                            */
+/* ------------------------------------------------------------------ */
+
+.rk-kpit {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.rk-kpit__tile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 12px 14px;
+}
+
+.rk-kpit__icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    font-size: 20px;
+    color: var(--tone);
+    border: 1px solid var(--tone);
+    border-radius: 11px;
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.rk-kpit__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.rk-kpit__text small {
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.72);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rk-kpit__text b {
+    font-size: 24px;
+    font-weight: 900;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The number and its note share a line while they fit; a narrow tile drops the note under the number. */
+.rk-kpit__value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 6px;
+}
+
+.rk-kpit__delta {
+    font-size: 11.5px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.rk-kpit__delta.is-up {
+    color: #53C556;
+}
+
+.rk-kpit__delta.is-down {
+    color: #FF8C8F;
+}
+
+/* Six tiles in a row on a mid-width page: smaller icons leave the labels their room. */
+@container rk-page (max-width: 1100px) {
+    .rk-kpit__tile {
+        gap: 8px;
+        padding: 10px;
+    }
+
+    .rk-kpit__icon {
+        width: 34px;
+        height: 34px;
+        font-size: 16px;
+    }
+}
+
+@container rk-page (max-width: 900px) {
+    .rk-kpit {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@container rk-page (max-width: 560px) {
+    .rk-kpit {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .rk-kpit__tile {
+        padding: 10px;
+        gap: 10px;
+    }
+
+    .rk-kpit__icon {
+        width: 36px;
+        height: 36px;
+        font-size: 17px;
+    }
+
+    .rk-kpit__text b {
+        font-size: 20px;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* Medals, and the best three of a list                                */
+/* ------------------------------------------------------------------ */
+
+.rk-medal-badge {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+    font-weight: 900;
+    color: #10182E;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.55), transparent 45%), var(--medal);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.rk-medal-badge--lg {
+    width: 28px;
+    height: 28px;
+    font-size: 13px;
+}
+
+.rk-phead--big h2 {
+    font-size: 15.5px;
+}
+
+.rk-top3 {
+    margin: 0;
+    padding: 2px 14px 8px;
+    list-style: none;
+}
+
+.rk-top3 button {
+    display: grid;
+    grid-template-columns: 24px 30px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 5px 0;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+.rk-top3 li + li button {
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.rk-top3 button:hover b {
+    color: #D8BC84;
+}
+
+.rk-top3 button:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 1px;
+}
+
+.rk-top3 b {
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rk-top3 strong {
+    font-size: 16px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rk-hero__dot {
+        animation: none;
+    }
+
+    .rk-hp__face {
+        transition: none;
+    }
+}

@@ -25,6 +25,7 @@ const EVENT_TYPES = [
   { value: "YELLOW_CARD", label: "Yellow card", hint: "Booked" },
   { value: "RED_CARD", label: "Red card", hint: "Sent off" },
   { value: "SUBSTITUTION", label: "Substitution", hint: "Player change" },
+  { value: "PENALTY_SAVE", label: "Penalty save", hint: "Keeper stops a penalty" },
   { value: "INJURY", label: "Injury", hint: "Player hurt" },
 ];
 
@@ -199,6 +200,7 @@ export default function QuickEventRecorder({
   const isScheduled = recordingClosedReason !== null;
   const correctingCompletedMatch = fixture.matchStatus === "COMPLETED" && canEditCompleted;
   const isOwnGoal = selectedEventType === "OWN_GOAL";
+  const isPenaltySave = selectedEventType === "PENALTY_SAVE";
   const minuteNow = calculateElapsedTime();
 
   const pickTeam = (teamId: number) => {
@@ -273,7 +275,13 @@ export default function QuickEventRecorder({
         <div className="mx-recmodal">
           {/* Team Selection */}
           <div className="mx-recmodal__step">
-            <Text strong>{isOwnGoal ? "Team of the player who scored it" : "Team"}</Text>
+            <Text strong>
+              {isOwnGoal
+                ? "Team of the player who scored it"
+                : isPenaltySave
+                ? "Goalkeeper's team"
+                : "Team"}
+            </Text>
             <div className="mx-pickgrid mx-pickgrid--teams">
               {[
                 { id: fixture.homeTeamId, name: fixture.homeTeamName },
@@ -306,6 +314,8 @@ export default function QuickEventRecorder({
                   ? "Who scored?"
                   : isOwnGoal
                   ? "Who scored it?"
+                  : isPenaltySave
+                  ? "Who saved it?"
                   : "Player"}
               </Text>
               {currentTeamPlayers.length === 0 ? (

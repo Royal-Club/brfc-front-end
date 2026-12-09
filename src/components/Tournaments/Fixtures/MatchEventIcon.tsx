@@ -8,6 +8,7 @@ export const EVENT_INK = {
     red: "#E5484D",
     on: "#43C46F",
     injury: "#FF8A3D",
+    glove: "#38BDF8",
 };
 
 /** What each event is called in the timeline and on the recorder. */
@@ -19,6 +20,7 @@ export const EVENT_LABEL: Record<string, string> = {
     RED_CARD: "Red card",
     SUBSTITUTION: "Substitution",
     INJURY: "Injury",
+    PENALTY_SAVE: "Penalty save",
     MATCH_STARTED: "Kick-off",
     MATCH_COMPLETED: "Full time",
 };
@@ -61,6 +63,18 @@ const SHAPES: Record<string, React.ReactNode> = {
             <path d="M10 6.5h4v3.5h3.5v4H14v3.5h-4V14H6.5v-4H10z" fill="#FFFFFF" />
         </>
     ),
+    // A goalkeeper's glove, fingers up: the save.
+    PENALTY_SAVE: (
+        <g fill={EVENT_INK.glove}>
+            <rect x="7.4" y="5.2" width="2.5" height="9" rx="1.25" />
+            <rect x="10.2" y="3.4" width="2.5" height="10.5" rx="1.25" />
+            <rect x="13" y="4.2" width="2.5" height="9.8" rx="1.25" />
+            <rect x="15.8" y="6.4" width="2.3" height="8" rx="1.15" />
+            <rect x="3.6" y="10.4" width="2.5" height="6.4" rx="1.25" transform="rotate(-38 4.85 13.6)" />
+            <rect x="7.2" y="10.6" width="10.9" height="7.6" rx="3" />
+            <rect x="7.8" y="18.6" width="9.8" height="3" rx="1" fill="#FFFFFF" />
+        </g>
+    ),
     ASSIST: (
         <g fill="none" stroke="#5B9BFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M4 17c4-1 7-4 9-9" />
@@ -76,7 +90,7 @@ interface MatchEventIconProps {
     title?: string;
 }
 
-/** A match event drawn small: ball, card, substitution arrows or an injury cross. */
+/** A match event drawn small: ball, card, substitution arrows, an injury cross or a keeper's glove. */
 export default function MatchEventIcon({ type, size = 18, title }: MatchEventIconProps) {
     const shape = SHAPES[type] ?? SHAPES.GOAL;
     return (

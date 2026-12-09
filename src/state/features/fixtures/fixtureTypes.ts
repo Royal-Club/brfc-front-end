@@ -19,6 +19,8 @@ export enum MatchEventType {
   YELLOW_CARD = "YELLOW_CARD",
   SUBSTITUTION = "SUBSTITUTION",
   INJURY = "INJURY",
+  /** A goalkeeper stops a penalty during play; never moves the score. */
+  PENALTY_SAVE = "PENALTY_SAVE",
   MATCH_STARTED = "MATCH_STARTED",
   MATCH_COMPLETED = "MATCH_COMPLETED",
 }

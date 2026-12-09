@@ -9,6 +9,7 @@ import {
     LoadingOutlined,
     LockOutlined,
     RightOutlined,
+    RiseOutlined,
     SafetyCertificateOutlined,
     TrophyOutlined,
 } from "@ant-design/icons";
@@ -459,10 +460,15 @@ export default function UserProfile() {
                 )}
             </div>
 
-            {(isOwn || isAdmin) && (
-                <div className="pf-hero__actions">
-                    {/* The edit is the main action, in gold; the password sits beside it, quieter. */}
-                    {isOwn ? (
+            <div className="pf-hero__actions">
+                {/* Points are anyone's to see: the official point system, match by match. */}
+                <button type="button" className="pf-hbtn" onClick={() => navigate(`/rankings/players/${viewingId}`)}>
+                    <RiseOutlined />
+                    <span>Points</span>
+                </button>
+                {(isOwn || isAdmin) && (
+                    /* The edit is the main action, in gold; the password sits beside it, quieter. */
+                    isOwn ? (
                         <>
                             <button type="button" className="pf-hbtn pf-hbtn--main" onClick={() => setSettingsTab("details")} disabled={!profile}>
                                 <EditOutlined />
@@ -478,9 +484,9 @@ export default function UserProfile() {
                             <EditOutlined />
                             <span>Edit player</span>
                         </button>
-                    )}
-                </div>
-            )}
+                    )
+                )}
+            </div>
 
             <dl className="pf-hero__numbers" aria-label="Career totals">
                 {numbers.map(number => {

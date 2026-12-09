@@ -15,6 +15,7 @@ import QuickEventRecorder from "./QuickEventRecorder";
 import MatchScoreboard, { statusInfo } from "./MatchScoreboard";
 import MatchLivePanel from "./MatchLivePanel";
 import MatchFormationsPanel from "../Formation/MatchFormationsPanel";
+import MotmPanel from "./MotmPanel";
 import "./MatchDetailsPage.css";
 
 type MatchTab = "events" | "lineups" | "control";
@@ -85,6 +86,14 @@ export default function MatchDetailsPage() {
     (event) => event.eventType !== "MATCH_STARTED" && event.eventType !== "MATCH_COMPLETED"
   ).length;
   const live = match.matchStatus === "ONGOING";
+  // Man of the Match once the match has kicked off: a live race, then the decision.
+  const showMotm = ["ONGOING", "PAUSED", "COMPLETED"].includes(String(match.matchStatus));
+  const eventsKey = [
+    match.matchStatus,
+    ...(eventsData?.content || []).map(
+      (event) => `${event.id}:${event.eventType}:${event.playerId ?? ""}:${event.relatedPlayerId ?? ""}:${event.teamId ?? ""}`
+    ),
+  ].join("|");
 
   // Live control is for whoever runs matches; everyone else sees the match and its line-ups.
   const tabs: Array<{ key: MatchTab; label: string; short: string; icon: React.ReactNode; count?: number; dot?: boolean }> = [
@@ -152,7 +161,15 @@ export default function MatchDetailsPage() {
         </div>
 
         <div className="mx-view" role="tabpanel" id={`mx-view-${activeTab}`} aria-labelledby={`mx-tab-${activeTab}`}>
-          {activeTab === "events" && <MatchEventTimeline {...timelineProps} />}
+          {activeTab === "events" &&
+            (showMotm ? (
+              <div className={`mx-eventsview${match.matchStatus === "COMPLETED" ? " mx-eventsview--done" : ""}`}>
+                <MatchEventTimeline {...timelineProps} />
+                <MotmPanel matchId={match.id} eventsKey={eventsKey} canConduct={canConduct} />
+              </div>
+            ) : (
+              <MatchEventTimeline {...timelineProps} />
+            ))}
 
           {/* Read-only unless you captain one of the teams or run the tournament. */}
           {activeTab === "lineups" && (

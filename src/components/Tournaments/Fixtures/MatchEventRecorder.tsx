@@ -216,6 +216,7 @@ export default function MatchEventRecorder({
                     <Select.Option value="RED_CARD">🟥 Red Card</Select.Option>
                     <Select.Option value="SUBSTITUTION">🔄 Substitution</Select.Option>
                     <Select.Option value="INJURY">🤕 Injury</Select.Option>
+                    <Select.Option value="PENALTY_SAVE">🧤 Penalty save</Select.Option>
                   </Select>
                 </Form.Item>
               </Col>
@@ -390,6 +391,8 @@ function getEventIcon(eventType: string): string {
       return "🔄";
     case "INJURY":
       return "🤕";
+    case "PENALTY_SAVE":
+      return "🧤";
     default:
       return "📝";
   }

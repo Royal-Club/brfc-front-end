@@ -16,6 +16,7 @@ import PlayerCollectionMetrics from "./PlayerCollectionMetricsTable";
 import LatestTournamentCard from "./LatestTournamentCard";
 import AnalyticsCard from "./AnalyticsCard";
 import { SectionHeader } from "../CommonAtoms/ClubUI";
+import PlayerOfMonthAnnouncement from "../Rankings/PlayerOfMonthAnnouncement";
 
 interface DashboardProps {
   isDarkMode?: boolean;
@@ -52,6 +53,9 @@ const Dashboard: React.FC<DashboardProps> = ({ isDarkMode = false }) => {
           <LatestTournamentCard />
         </div>
       )}
+
+      {/* Last month's Player of the Month, through the month after it. */}
+      <PlayerOfMonthAnnouncement style={{ marginBottom: 24 }} />
 
       {/* Account Summary Section */}
       <div style={{ marginBottom: 28 }}>

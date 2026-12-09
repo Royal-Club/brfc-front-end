@@ -48,6 +48,7 @@ const LEGEND = [
   { key: "red", icon: "RED_CARD", types: ["RED_CARD"], one: "red card", many: "red cards" },
   { key: "subs", icon: "SUBSTITUTION", types: ["SUBSTITUTION"], one: "substitution", many: "substitutions" },
   { key: "injury", icon: "INJURY", types: ["INJURY"], one: "injury", many: "injuries" },
+  { key: "saves", icon: "PENALTY_SAVE", types: ["PENALTY_SAVE"], one: "penalty save", many: "penalty saves" },
 ];
 
 export default function MatchEventTimeline({

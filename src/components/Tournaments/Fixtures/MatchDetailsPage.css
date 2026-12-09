@@ -965,6 +965,14 @@
     align-items: start;
 }
 
+/* The events beside Man of the Match. */
+.mx-eventsview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 400px);
+    gap: 10px;
+    align-items: start;
+}
+
 .mx-control__main {
     display: flex;
     flex-direction: column;
@@ -1034,7 +1042,9 @@
     transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
+/* Goals are what gets recorded most: a row of their own, so the other six sit three by three. */
 .mx-rec__btn--goal {
+    grid-column: 1 / -1;
     border-color: rgba(198, 161, 91, 0.4);
     background: rgba(198, 161, 91, 0.08);
 }
@@ -1105,6 +1115,11 @@
 
     .mx-rec__text b {
         font-size: 12.5px;
+    }
+
+    .mx-rec__btn--goal {
+        flex-direction: row;
+        min-height: 56px;
     }
 }
 
@@ -1225,6 +1240,15 @@
 /* ------------------------------------------------------------------ */
 
 @container mx-page (max-width: 860px) {
+    .mx-eventsview {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Once decided, the award leads; during the match the events do. */
+    .mx-eventsview--done > :last-child {
+        order: -1;
+    }
+
     .mx-control {
         grid-template-columns: minmax(0, 1fr);
     }

@@ -63,6 +63,8 @@ const PlayerStatistics = lazy(() => import("../Player/PlayerStatistics"));
 const PlayerComparison = lazy(() => import("../Player/PlayerComparison"));
 const PlayerAttendance = lazy(() => import("../Player/PlayerAttendance"));
 const HallOfFame = lazy(() => import("../Player/HallOfFame"));
+const RankingsPage = lazy(() => import("../Rankings/RankingsPage"));
+const PlayerPointsPage = lazy(() => import("../Rankings/PlayerPointsPage"));
 const JoinTournament = lazy(() => import("../Tournaments/JoinTournament"));
 const SingleTournament = lazy(() => import("../Tournaments/SingleTournament"));
 const TournamentsPage = lazy(() => import("../Tournaments/TournamentsPage"));
@@ -334,6 +336,8 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
                             <Route path="/player-comparison" element={<PlayerComparison />} />
                             <Route path="/player-attendance" element={<PlayerAttendance />} />
                             <Route path="/hall-of-fame" element={<HallOfFame />} />
+                            <Route path="/rankings" element={<RankingsPage />} />
+                            <Route path="/rankings/players/:playerId" element={<PlayerPointsPage />} />
                             <Route
                                 path="/tournaments"
                                 element={<TournamentsPage />}

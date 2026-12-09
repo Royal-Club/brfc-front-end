@@ -1,0 +1,150 @@
+import apiSlice from "../../api/apiSlice";
+import {
+  IApiEnvelope,
+  IMatchPoints,
+  IMonthlyAward,
+  IPlayerPointsSummary,
+  IPointRule,
+  IPointsAuditEntry,
+  IRankings,
+  IRecalculation,
+} from "./pointsTypes";
+
+const apiWithTags = apiSlice.enhanceEndpoints({
+  addTagTypes: ["points"],
+});
+
+const unwrap = <T,>(response: IApiEnvelope<T>): T => response.content;
+
+/** "?month=2026-11", or nothing for all time. */
+const monthQuery = (month?: string | null) => (month ? `?month=${encodeURIComponent(month)}` : "");
+
+/**
+ * Every query here reads derived data, so one tag covers them: any decision or recalculation
+ * refetches what is on screen. Match pages also refetch their points when the events change.
+ */
+export const pointsApi = apiWithTags.injectEndpoints({
+  endpoints: (builder) => ({
+    getPointRules: builder.query<IPointRule[], void>({
+      query: () => ({ url: "/points/rules" }),
+      transformResponse: unwrap<IPointRule[]>,
+      keepUnusedDataFor: 3600,
+    }),
+
+    getRankings: builder.query<IRankings, { month?: string | null }>({
+      query: ({ month }) => ({ url: `/points/rankings${monthQuery(month)}` }),
+      transformResponse: unwrap<IRankings>,
+      providesTags: ["points"],
+    }),
+
+    getPlayerPoints: builder.query<IPlayerPointsSummary, { playerId: number; month?: string | null }>({
+      query: ({ playerId, month }) => ({ url: `/points/players/${playerId}${monthQuery(month)}` }),
+      transformResponse: unwrap<IPlayerPointsSummary>,
+      providesTags: ["points"],
+    }),
+
+    getMatchPoints: builder.query<IMatchPoints, { matchId: number }>({
+      query: ({ matchId }) => ({ url: `/points/matches/${matchId}` }),
+      transformResponse: unwrap<IMatchPoints>,
+      providesTags: ["points"],
+    }),
+
+    selectMotm: builder.mutation<IMatchPoints, { matchId: number; playerId: number; note?: string }>({
+      query: ({ matchId, playerId, note }) => ({
+        url: `/points/matches/${matchId}/motm`,
+        method: "PUT",
+        body: { playerId, note: note || null },
+      }),
+      transformResponse: unwrap<IMatchPoints>,
+      invalidatesTags: ["points"],
+    }),
+
+    resetMotm: builder.mutation<IMatchPoints, { matchId: number }>({
+      query: ({ matchId }) => ({ url: `/points/matches/${matchId}/motm`, method: "DELETE" }),
+      transformResponse: unwrap<IMatchPoints>,
+      invalidatesTags: ["points"],
+    }),
+
+    recalculateMatchPoints: builder.mutation<IMatchPoints, { matchId: number }>({
+      query: ({ matchId }) => ({ url: `/points/matches/${matchId}/recalculate`, method: "POST" }),
+      transformResponse: unwrap<IMatchPoints>,
+      invalidatesTags: ["points"],
+    }),
+
+    recalculateAllPoints: builder.mutation<IRecalculation, void>({
+      query: () => ({ url: "/points/recalculate", method: "POST" }),
+      transformResponse: unwrap<IRecalculation>,
+      invalidatesTags: ["points"],
+    }),
+
+    getAwards: builder.query<IMonthlyAward[], void>({
+      query: () => ({ url: "/points/awards" }),
+      transformResponse: unwrap<IMonthlyAward[]>,
+      providesTags: ["points"],
+    }),
+
+    getLatestAward: builder.query<IMonthlyAward | null, void>({
+      query: () => ({ url: "/points/awards/latest" }),
+      transformResponse: unwrap<IMonthlyAward | null>,
+      providesTags: ["points"],
+    }),
+
+    getAward: builder.query<IMonthlyAward, { month: string }>({
+      query: ({ month }) => ({ url: `/points/awards/${month}` }),
+      transformResponse: unwrap<IMonthlyAward>,
+      providesTags: ["points"],
+    }),
+
+    calculateAward: builder.mutation<IMonthlyAward, { month: string }>({
+      query: ({ month }) => ({ url: `/points/awards/${month}/calculate`, method: "POST" }),
+      transformResponse: unwrap<IMonthlyAward>,
+      invalidatesTags: ["points"],
+    }),
+
+    publishAward: builder.mutation<IMonthlyAward, { month: string }>({
+      query: ({ month }) => ({ url: `/points/awards/${month}/publish`, method: "POST" }),
+      transformResponse: unwrap<IMonthlyAward>,
+      invalidatesTags: ["points"],
+    }),
+
+    orderAwardTie: builder.mutation<IMonthlyAward, { month: string; playerIds: number[] }>({
+      query: ({ month, playerIds }) => ({
+        url: `/points/awards/${month}/tie-order`,
+        method: "PUT",
+        body: { playerIds },
+      }),
+      transformResponse: unwrap<IMonthlyAward>,
+      invalidatesTags: ["points"],
+    }),
+
+    getPointsAudit: builder.query<IPointsAuditEntry[], { matchId?: number; month?: string }>({
+      query: ({ matchId, month }) => {
+        const params = new URLSearchParams();
+        if (matchId) params.append("matchId", String(matchId));
+        if (month) params.append("month", month);
+        const qs = params.toString();
+        return { url: `/points/audit${qs ? `?${qs}` : ""}` };
+      },
+      transformResponse: unwrap<IPointsAuditEntry[]>,
+      providesTags: ["points"],
+    }),
+  }),
+});
+
+export const {
+  useGetPointRulesQuery,
+  useGetRankingsQuery,
+  useGetPlayerPointsQuery,
+  useGetMatchPointsQuery,
+  useSelectMotmMutation,
+  useResetMotmMutation,
+  useRecalculateMatchPointsMutation,
+  useRecalculateAllPointsMutation,
+  useGetAwardsQuery,
+  useGetLatestAwardQuery,
+  useGetAwardQuery,
+  useCalculateAwardMutation,
+  usePublishAwardMutation,
+  useOrderAwardTieMutation,
+  useGetPointsAuditQuery,
+} = pointsApi;
