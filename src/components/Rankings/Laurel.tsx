@@ -22,88 +22,106 @@ const leaves = STEPS.flatMap((t, i) => {
     ];
 });
 
-/** Light, body and shade of each podium metal: the wreath and the rings take their shine from these. */
+/** Highlight, light, body and shade of each podium metal: the wreath takes its shine from these. */
 export const METALS = [
-    { light: "#FFF2BF", base: "#D4AF37", dark: "#8A6A1E" },
-    { light: "#FFFFFF", base: "#C9D1D9", dark: "#7D8794" },
-    { light: "#FFD7AE", base: "#CD7F32", dark: "#7C4318" },
+    { shine: "#FFF3C4", light: "#F5D56E", base: "#C99A2E", dark: "#6B4A0C" },
+    { shine: "#FFFFFF", light: "#EEF1F5", base: "#B5BEC9", dark: "#545E6B" },
+    { shine: "#FFE6CC", light: "#F2B47C", base: "#C77A35", dark: "#5E3110" },
 ];
 
 // The wreath, in a 200 × 200 box round a photo of radius 66: each branch climbs the circle from
-// near the bottom to near the top, leaving the top open as a laurel crown does.
-const WREATH_R = 80;
-const ARC = { from: 112, to: 242 };
-const WREATH_LEAVES = 9;
+// beside the medal at the bottom to near the top, leaving the top open as a laurel crown does.
+const WREATH_R = 81;
+const ARC = { from: 110, to: 246 };
+const NODES = 10;
 const rad = (deg: number) => (deg * Math.PI) / 180;
-const onCircle = (deg: number, r = WREATH_R) => ({ x: 100 + r * Math.cos(rad(deg)), y: 100 + r * Math.sin(rad(deg)) });
+const deg = (r: number) => (r * 180) / Math.PI;
+const onCircle = (a: number, r = WREATH_R) => ({ x: 100 + r * Math.cos(rad(a)), y: 100 + r * Math.sin(rad(a)) });
+/** Towards the branch's tip, and away from the photo, at a point of the circle. */
+const along = (a: number) => ({ x: -Math.sin(rad(a)), y: Math.cos(rad(a)) });
+const outward = (a: number) => ({ x: Math.cos(rad(a)), y: Math.sin(rad(a)) });
+const f = (n: number) => n.toFixed(2);
 
-const wreathLeaves = Array.from({ length: WREATH_LEAVES }, (_, i) => {
-    const deg = ARC.from + ((ARC.to - ARC.from) * (i + 0.5)) / WREATH_LEAVES;
-    const p = onCircle(deg);
-    // Along the branch (towards its tip) and away from the photo.
-    const along = { x: -Math.sin(rad(deg)), y: Math.cos(rad(deg)) };
-    const out = { x: Math.cos(rad(deg)), y: Math.sin(rad(deg)) };
-    const size = 1 - i * 0.045;
-    const ry = 12.5 * size;
+/** An almond leaf along +x, its base at the origin, `w` about its widest. */
+const leafPath = (l: number, w: number) =>
+    `M0 0C${f(l * 0.28)} ${f(-w * 1.4)} ${f(l * 0.7)} ${f(-w * 1.2)} ${f(l)} 0C${f(l * 0.7)} ${f(w * 1.2)} ${f(l * 0.28)} ${f(w * 1.4)} 0 0Z`;
+/** Its lower half, to darken: the leaf looks folded along its rib. */
+const leafShade = (l: number, w: number) => `M0 0C${f(l * 0.28)} ${f(w * 1.4)} ${f(l * 0.7)} ${f(w * 1.2)} ${f(l)} 0Z`;
+
+// Two leaves at each node, one leaning out and one in; the inner one a little further along so
+// they alternate. They shrink towards the tip.
+const wreathLeaves = Array.from({ length: NODES }, (_, i) => {
+    const t = (i + 0.5) / NODES;
+    const size = 1 - t * 0.36;
     return [1, -1].map((side) => {
-        // Each leaf leans 38° off the branch, outwards or inwards, its base on the stem.
-        const lean = rad(38);
-        const dir = {
-            x: along.x * Math.cos(lean) + side * out.x * Math.sin(lean),
-            y: along.y * Math.cos(lean) + side * out.y * Math.sin(lean),
-        };
-        return {
-            cx: p.x + dir.x * ry * 0.9,
-            cy: p.y + dir.y * ry * 0.9,
-            rx: 5 * size,
-            ry,
-            angle: (Math.atan2(dir.y, dir.x) * 180) / Math.PI - 90,
-            inner: side === -1,
-        };
+        const a = ARC.from + (ARC.to - ARC.from) * (t + (side === -1 ? 0.4 / NODES : 0));
+        const p = onCircle(a);
+        const lean = rad(side === 1 ? 42 : 34);
+        const u = along(a);
+        const o = outward(a);
+        const dir = { x: u.x * Math.cos(lean) + side * o.x * Math.sin(lean), y: u.y * Math.cos(lean) + side * o.y * Math.sin(lean) };
+        return { x: p.x, y: p.y, angle: deg(Math.atan2(dir.y, dir.x)), l: 28 * size, w: 7.4 * size, inner: side === -1 };
     });
 }).flat();
 
+// Berries in the crook of a few nodes, on the outside.
+const berries = [1, 4, 7].map((i) => {
+    const a = ARC.from + ((ARC.to - ARC.from) * (i + 0.15)) / NODES;
+    const p = onCircle(a, WREATH_R + 7);
+    return { x: p.x, y: p.y, r: 3 - i * 0.12 };
+});
+
 const stemStart = onCircle(ARC.from);
 const stemEnd = onCircle(ARC.to);
-const tip = onCircle(ARC.to + 6);
-const tipAngle = ARC.to + 90 + 90;
+const tipAngle = deg(Math.atan2(along(ARC.to).y, along(ARC.to).x));
 
 /** A laurel wreath round a podium photo, in the metal of its place (0 gold, 1 silver, 2 bronze). */
 export function Wreath({ metal, className }: { metal: number; className?: string }) {
     const id = `rk-wreath-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
     const tone = METALS[metal] ?? METALS[0];
+    const fill = `url(#${id})`;
     const branch = (
         <>
             <path
-                d={`M${stemStart.x} ${stemStart.y} A ${WREATH_R} ${WREATH_R} 0 0 1 ${stemEnd.x} ${stemEnd.y}`}
+                d={`M${f(stemStart.x)} ${f(stemStart.y)} A ${WREATH_R} ${WREATH_R} 0 0 1 ${f(stemEnd.x)} ${f(stemEnd.y)}`}
                 fill="none"
-                stroke={`url(#${id})`}
-                strokeWidth={3}
+                stroke={fill}
+                strokeWidth={2.6}
                 strokeLinecap="round"
             />
             {wreathLeaves.map((leaf, i) => (
-                <ellipse
-                    key={i}
-                    cx={leaf.cx}
-                    cy={leaf.cy}
-                    rx={leaf.rx}
-                    ry={leaf.ry}
-                    fill={`url(#${id})`}
-                    opacity={leaf.inner ? 0.82 : 1}
-                    transform={`rotate(${leaf.angle} ${leaf.cx} ${leaf.cy})`}
-                />
+                <g key={i} transform={`translate(${f(leaf.x)} ${f(leaf.y)}) rotate(${f(leaf.angle)})`}>
+                    <path d={leafPath(leaf.l, leaf.w)} fill={fill} stroke={tone.light} strokeOpacity={0.55} strokeWidth={0.6} />
+                    <path d={leafShade(leaf.l, leaf.w)} fill="#000" opacity={leaf.inner ? 0.34 : 0.2} />
+                    <path d={`M${f(leaf.l * 0.06)} 0L${f(leaf.l * 0.86)} 0`} stroke={tone.dark} strokeOpacity={0.6} strokeWidth={0.7} />
+                </g>
             ))}
-            <ellipse cx={tip.x} cy={tip.y} rx={4.6} ry={10} fill={`url(#${id})`} transform={`rotate(${tipAngle} ${tip.x} ${tip.y})`} />
+            {berries.map((b, i) => (
+                <circle key={i} cx={f(b.x)} cy={f(b.y)} r={b.r} fill={`url(#${id}-b)`} />
+            ))}
+            <g transform={`translate(${f(stemEnd.x)} ${f(stemEnd.y)}) rotate(${f(tipAngle)})`}>
+                <path d={leafPath(17, 5.2)} fill={fill} stroke={tone.light} strokeOpacity={0.55} strokeWidth={0.6} />
+                <path d={leafShade(17, 5.2)} fill="#000" opacity={0.25} />
+            </g>
         </>
     );
     return (
         <svg className={className} viewBox="0 0 200 200" aria-hidden focusable="false">
             <defs>
-                <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+                {/* Bands of light down the branch, as polished metal catches it. */}
+                <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="40" y1="14" x2="110" y2="196">
                     <stop offset="0%" stopColor={tone.light} />
-                    <stop offset="45%" stopColor={tone.base} />
+                    <stop offset="20%" stopColor={tone.base} />
+                    <stop offset="40%" stopColor={tone.dark} />
+                    <stop offset="58%" stopColor={tone.light} />
+                    <stop offset="78%" stopColor={tone.base} />
                     <stop offset="100%" stopColor={tone.dark} />
                 </linearGradient>
+                <radialGradient id={`${id}-b`} cx="35%" cy="32%" r="70%">
+                    <stop offset="0%" stopColor={tone.shine} />
+                    <stop offset="45%" stopColor={tone.base} />
+                    <stop offset="100%" stopColor={tone.dark} />
+                </radialGradient>
             </defs>
             {branch}
             <g transform="translate(200 0) scale(-1 1)">{branch}</g>

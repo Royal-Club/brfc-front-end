@@ -234,6 +234,7 @@ export default function RankingsOverview({ month, board, onBoard, awards, photos
                 photos={photos}
                 onPlayer={(id) => onPlayer(id, month)}
                 ribbon
+                compact
                 aside={
                     <PodiumChase
                         podium={podium}

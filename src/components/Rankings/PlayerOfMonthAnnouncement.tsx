@@ -54,6 +54,7 @@ export default function PlayerOfMonthAnnouncement({ style }: { style?: React.CSS
                     onPlayer={(id) => navigate(`/rankings/players/${id}?month=${shown}`)}
                     ribbon
                     asideWideOnly
+                    compact
                     aside={
                         <PodiumChase
                             podium={podium}

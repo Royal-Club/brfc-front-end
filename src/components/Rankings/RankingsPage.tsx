@@ -1,6 +1,7 @@
 import React, { ReactNode, useMemo, useState } from "react";
 import { Button, ConfigProvider, Modal, Select, Spin, message } from "antd";
 import {
+    CalendarOutlined,
     CrownOutlined,
     FireOutlined,
     FlagOutlined,
@@ -275,20 +276,25 @@ export default function RankingsPage() {
                                 }
                                 aria-label="Period"
                                 popupMatchSelectWidth={false}
+                                variant="borderless"
+                                prefix={<CalendarOutlined />}
                             />
                         )}
-                        <Button icon={<QuestionCircleOutlined />} onClick={() => setRulesOpen(true)}>
+                        <Button className="rk-tool" icon={<QuestionCircleOutlined />} onClick={() => setRulesOpen(true)}>
                             How points work
                         </Button>
                         {meId && (
-                            <Button icon={<UserOutlined />} onClick={() => openPlayer(meId)}>
+                            <Button className="rk-tool rk-tool--gold" icon={<UserOutlined />} onClick={() => openPlayer(meId)}>
                                 My points
                             </Button>
                         )}
+                        {/* An admin's tool, set apart from everyone's. */}
                         {admin && (
-                            <Button icon={<ReloadOutlined />} loading={recalculating} onClick={confirmRecalculateAll}>
-                                Recalculate all
-                            </Button>
+                            <span className="rk-head__admin">
+                                <Button className="rk-tool" icon={<ReloadOutlined />} loading={recalculating} onClick={confirmRecalculateAll}>
+                                    Recalculate all
+                                </Button>
+                            </span>
                         )}
                     </div>
                 </header>

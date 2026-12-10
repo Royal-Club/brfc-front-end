@@ -82,6 +82,9 @@
     text-overflow: ellipsis;
 }
 
+/* The header's tools: pills of navy glass rimmed in gold, each icon on a coin that turns to gold
+   when pointed at; the player's own points a pill of gold; an admin's tools set apart after a
+   rule. The month picker is antd's borderless Select, so the pill is drawn on its wrapper. */
 .rk-head__tools {
     display: flex;
     flex-wrap: wrap;
@@ -89,8 +92,180 @@
     gap: 8px;
 }
 
+.rk-head__tools .rk-tool.ant-btn,
 .rk-head__tools .ant-select {
-    min-width: 150px;
+    height: 34px;
+    border: 1px solid rgba(198, 161, 91, 0.38);
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(34, 52, 100, 0.92) 0%, rgba(14, 24, 52, 0.94) 100%);
+    box-shadow:
+        0 2px 8px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        color 0.2s ease,
+        transform 0.2s ease;
+}
+
+.rk-head__tools .rk-tool.ant-btn {
+    gap: 8px;
+    padding: 0 15px 0 4px;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: #F5F7FA;
+}
+
+/* The coin. */
+.rk-head__tools .rk-tool .ant-btn-icon,
+.rk-head__tools .ant-select-prefix {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+    color: #E8CF94;
+    border-radius: 50%;
+    background: rgba(198, 161, 91, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(198, 161, 91, 0.4);
+    transition:
+        background 0.2s ease,
+        color 0.2s ease;
+}
+
+.rk-head__tools .rk-tool.ant-btn:not(:disabled):hover,
+.rk-head__tools .ant-select:not(.ant-select-disabled):hover,
+.rk-head__tools .ant-select-focused {
+    color: #FFFFFF;
+    border-color: #D8BC84;
+    background: linear-gradient(180deg, rgba(34, 52, 100, 0.92) 0%, rgba(14, 24, 52, 0.94) 100%);
+    box-shadow:
+        0 4px 14px rgba(0, 0, 0, 0.35),
+        0 0 14px rgba(243, 221, 155, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.rk-head__tools .rk-tool.ant-btn:not(:disabled):hover {
+    transform: translateY(-1px);
+}
+
+.rk-head__tools .rk-tool.ant-btn:not(:disabled):active {
+    transform: none;
+}
+
+.rk-head__tools .rk-tool.ant-btn:not(:disabled):hover .ant-btn-icon,
+.rk-head__tools .ant-select:not(.ant-select-disabled):hover .ant-select-prefix,
+.rk-head__tools .ant-select-focused .ant-select-prefix {
+    color: #1A1406;
+    background: linear-gradient(145deg, #FFF2BF 0%, #E2C15A 40%, #B8902F 100%);
+    box-shadow: none;
+}
+
+.rk-head__tools .rk-tool.ant-btn:focus-visible {
+    outline: 2px solid #F3DD9B;
+    outline-offset: 2px;
+}
+
+/* The player's own points: the one gold pill, its coin navy. */
+.rk-head__tools .rk-tool--gold.ant-btn,
+.rk-head__tools .rk-tool--gold.ant-btn:not(:disabled):hover {
+    font-weight: 700;
+    color: #1A1406;
+    border-color: transparent;
+}
+
+.rk-head__tools .rk-tool--gold.ant-btn {
+    background: linear-gradient(180deg, #F6E3A6 0%, #D4AF37 55%, #B38A2E 100%);
+    box-shadow:
+        0 2px 10px rgba(212, 175, 55, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.rk-head__tools .rk-tool--gold.ant-btn:not(:disabled):hover {
+    background: linear-gradient(180deg, #FFF0C2 0%, #E2C15A 55%, #C29A3A 100%);
+    box-shadow:
+        0 4px 16px rgba(212, 175, 55, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.rk-head__tools .rk-tool--gold .ant-btn-icon,
+.rk-head__tools .rk-tool--gold.ant-btn:not(:disabled):hover .ant-btn-icon {
+    color: #F3DD9B;
+    background: #0E1830;
+    box-shadow: none;
+}
+
+.rk-head__admin {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: 2px;
+    padding-left: 10px;
+    border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+/* The month picker: the coin, the month in gold, a gold chevron. */
+.rk-head__tools .ant-select {
+    min-width: 168px;
+}
+
+.rk-head__tools .ant-select .ant-select-selector {
+    height: 100%;
+    padding: 0 30px 0 4px;
+    align-items: center;
+}
+
+.rk-head__tools .ant-select-prefix {
+    flex: none;
+    margin-right: 8px;
+}
+
+.rk-head__tools .ant-select .ant-select-selection-item {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #E8CF94;
+}
+
+.rk-head__tools .ant-select .ant-select-arrow {
+    right: 12px;
+    color: #D8BC84;
+}
+
+/* A narrow header: the tools fill their rows, the month picker a row of its own; the admin's
+   rule goes, since its tool wraps to a row of its own anyway. */
+@container rk-page (max-width: 480px) {
+    .rk-head__tools {
+        width: 100%;
+    }
+
+    .rk-head__tools .ant-select {
+        flex: 1 1 100%;
+    }
+
+    .rk-head__tools .rk-tool.ant-btn,
+    .rk-head__admin {
+        flex: 1 1 auto;
+    }
+
+    .rk-head__admin {
+        margin-left: 0;
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    .rk-head__admin .rk-tool.ant-btn {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rk-head__tools .rk-tool.ant-btn,
+    .rk-head__tools .ant-select,
+    .rk-head__tools .rk-tool .ant-btn-icon,
+    .rk-head__tools .ant-select-prefix {
+        transition: none;
+    }
 }
 
 .rk-back {
@@ -1337,42 +1512,205 @@ button.rk-tb__row:disabled {
 .rk-hero {
     container: rk-hero / inline-size;
     position: relative;
+    isolation: isolate;
     overflow: hidden;
     color: #F5F7FA;
     border-radius: 14px;
     border: 1px solid rgba(198, 161, 91, 0.42);
     box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+    /* The night over the stadium, the air above the pitch lit blue by the floodlights. */
     background:
-        radial-gradient(ellipse 20% 34% at 6% 0%, rgba(255, 255, 255, 0.34), transparent 70%),
-        radial-gradient(ellipse 20% 34% at 94% 0%, rgba(255, 255, 255, 0.34), transparent 70%),
-        radial-gradient(ellipse 42% 60% at 50% 42%, rgba(216, 188, 132, 0.22), transparent 72%),
-        linear-gradient(180deg, #0A1330 0%, #14244C 46%, #102C3A 76%, #0B2A1C 100%);
+        radial-gradient(ellipse 70% 55% at 50% 64%, rgba(58, 92, 168, 0.42), transparent 70%),
+        linear-gradient(180deg, #030716 0%, #081332 24%, #0E1D48 50%, #0A1838 70%, #050D20 100%);
 }
 
-/* The stands: a faint crowd of lights under the floodlights. */
-.rk-hero::before {
-    content: "";
+/* The stadium behind the stage, layer on layer, all in CSS: it sits under the stage and never
+   takes a click. Sizes follow the stage's width (cqw), so a phone gets a smaller stadium, not a
+   cropped one. */
+.rk-arena {
     position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.rk-arena > span {
+    position: absolute;
+    display: block;
+}
+
+/* The stands: tiers that rise towards the sides, where they are nearer, full of the crowd's
+   lights and a little out of focus, darker at the back. The crowd is three grids of points at odd
+   pitches, so they never line up into rows. */
+.rk-arena__stands {
+    inset: 7% -2% 25%;
+    background:
+        radial-gradient(circle at 8% 58%, rgba(255, 220, 160, 0.4) 0 3px, transparent 9px),
+        radial-gradient(circle at 21% 40%, rgba(170, 200, 255, 0.4) 0 3px, transparent 9px),
+        radial-gradient(circle at 36% 66%, rgba(255, 240, 210, 0.35) 0 3px, transparent 9px),
+        radial-gradient(circle at 58% 36%, rgba(255, 220, 160, 0.35) 0 3px, transparent 9px),
+        radial-gradient(circle at 72% 62%, rgba(170, 200, 255, 0.4) 0 3px, transparent 9px),
+        radial-gradient(circle at 93% 46%, rgba(255, 240, 210, 0.4) 0 3px, transparent 9px),
+        radial-gradient(circle, rgba(255, 255, 255, 0.3) 0 0.8px, transparent 1.6px) 0 0 / 7px 6px,
+        radial-gradient(circle, rgba(255, 214, 160, 0.28) 0 1px, transparent 1.9px) 3px 2px / 11px 9px,
+        radial-gradient(circle, rgba(150, 185, 255, 0.24) 0 0.9px, transparent 1.7px) 5px 4px / 13px 8px,
+        repeating-radial-gradient(circle at 50% -2400px, transparent 0 15px, rgba(0, 0, 0, 0.45) 15px 18px, rgba(255, 255, 255, 0.04) 18px 19px),
+        linear-gradient(180deg, #060D22 0%, #0C1838 55%, #13224D 100%);
+    filter: blur(1.3px);
+    opacity: 0.8;
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 86%, transparent 100%);
+    mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 86%, transparent 100%);
+}
+
+/* The roof over the far stand, lower in the middle where it is furthest, lit along its edge. */
+.rk-arena__roof {
     inset: 0 0 auto;
-    height: 48%;
-    background-image: radial-gradient(rgba(255, 255, 255, 0.6) 0.8px, transparent 1.4px);
-    background-size: 11px 9px;
-    opacity: 0.2;
-    -webkit-mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
-    mask-image: linear-gradient(180deg, #000 0%, transparent 100%);
-    pointer-events: none;
+    height: 30%;
+    background:
+        radial-gradient(ellipse 64% 62% at 50% 0%, #02050F 0 90%, rgba(150, 180, 255, 0.4) 94%, transparent 97%),
+        linear-gradient(180deg, #02050F 0%, rgba(2, 5, 15, 0) 70%);
 }
 
-/* The pitch: mown stripes fading up into the stands. */
-.rk-hero::after {
+/* The boards round the pitch, a strip of navy and gold light. */
+.rk-arena__boards {
+    left: 0;
+    right: 0;
+    top: 74%;
+    height: clamp(4px, 0.9cqw, 10px);
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.35), transparent 60%),
+        repeating-linear-gradient(90deg, #C9A24E 0 70px, #1E3A8A 70px 150px, #E8D08A 150px 190px, #14285E 190px 260px);
+    opacity: 0.6;
+    box-shadow:
+        0 0 12px rgba(120, 150, 255, 0.45),
+        0 -1px 0 rgba(0, 0, 0, 0.6);
+}
+
+/* The pitch: lit in the middle, its mown stripes running away from us. */
+.rk-arena__pitch {
+    inset: 75% 0 0;
+    overflow: hidden;
+    background:
+        radial-gradient(ellipse 46% 80% at 50% 30%, rgba(110, 200, 140, 0.24), transparent 72%),
+        linear-gradient(180deg, #11402A 0%, #0B2E1E 45%, #05160E 100%);
+}
+
+.rk-arena__pitch::before {
     content: "";
     position: absolute;
-    inset: auto 0 0;
-    height: 40%;
-    background: repeating-linear-gradient(90deg, rgba(46, 125, 70, 0.34) 0 56px, rgba(30, 98, 54, 0.34) 56px 112px);
-    -webkit-mask-image: linear-gradient(0deg, #000 0%, transparent 100%);
-    mask-image: linear-gradient(0deg, #000 0%, transparent 100%);
-    pointer-events: none;
+    left: -40%;
+    right: -40%;
+    top: 0;
+    height: 100%;
+    background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 5%, transparent 5% 10%);
+    transform: perspective(160px) rotateX(48deg);
+    transform-origin: 50% 0;
+}
+
+/* The floodlights' beams, from each top corner down to the pitch. */
+.rk-arena__beam {
+    inset: 0;
+    mix-blend-mode: screen;
+}
+
+.rk-arena__beam--l {
+    background: conic-gradient(from 106deg at 5% 3%, transparent 0deg, rgba(170, 200, 255, 0.09) 9deg, rgba(225, 235, 255, 0.15) 17deg, rgba(170, 200, 255, 0.07) 26deg, transparent 36deg);
+    -webkit-mask-image: radial-gradient(ellipse 90% 110% at 5% 3%, #000 0%, transparent 85%);
+    mask-image: radial-gradient(ellipse 90% 110% at 5% 3%, #000 0%, transparent 85%);
+}
+
+.rk-arena__beam--r {
+    background: conic-gradient(from 218deg at 95% 3%, transparent 0deg, rgba(170, 200, 255, 0.07) 10deg, rgba(225, 235, 255, 0.15) 19deg, rgba(170, 200, 255, 0.09) 27deg, transparent 36deg);
+    -webkit-mask-image: radial-gradient(ellipse 90% 110% at 95% 3%, #000 0%, transparent 85%);
+    mask-image: radial-gradient(ellipse 90% 110% at 95% 3%, #000 0%, transparent 85%);
+}
+
+/* A floodlight: a bank of lamps on a dark frame, its bloom, and a star of flare across it. */
+.rk-arena__lamp {
+    top: clamp(-4px, 0.4cqw, 6px);
+    width: clamp(46px, 7cqw, 104px);
+    aspect-ratio: 2.4;
+    border-radius: 3px;
+    background:
+        radial-gradient(circle, #FFFFFF 0 32%, rgba(214, 228, 255, 0.95) 46%, transparent 70%) 0 0 / 20% 33.34%,
+        linear-gradient(180deg, #2A3557, #10172E);
+    box-shadow:
+        0 0 0 2px rgba(8, 12, 28, 0.9),
+        0 0 14px 5px rgba(230, 240, 255, 0.8),
+        0 0 60px 24px rgba(150, 185, 255, 0.36),
+        0 0 150px 70px rgba(100, 140, 255, 0.16);
+}
+
+.rk-arena__lamp--l {
+    left: 2.5%;
+    transform: rotate(-9deg);
+}
+
+.rk-arena__lamp--r {
+    right: 2.5%;
+    transform: rotate(9deg);
+}
+
+.rk-arena__lamp::before,
+.rk-arena__lamp::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    border-radius: 50%;
+}
+
+.rk-arena__lamp::before {
+    width: 560%;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, rgba(200, 220, 255, 0.4) 35%, #FFFFFF 50%, rgba(200, 220, 255, 0.4) 65%, transparent);
+    transform: translate(-50%, -50%) rotate(var(--tilt, 9deg));
+}
+
+.rk-arena__lamp--r::before {
+    --tilt: -9deg;
+}
+
+.rk-arena__lamp::after {
+    width: 3px;
+    height: 300%;
+    background: linear-gradient(180deg, transparent, rgba(220, 232, 255, 0.7) 50%, transparent);
+    transform: translate(-50%, -50%);
+}
+
+/* Now and then, a camera flash in the crowd. */
+.rk-arena__flash {
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 0 6px 3px rgba(255, 255, 255, 0.75);
+    opacity: 0;
+    animation: rk-flash 7s ease-out infinite;
+}
+
+@keyframes rk-flash {
+    0%,
+    94%,
+    100% {
+        opacity: 0;
+        transform: scale(0.4);
+    }
+
+    95.5% {
+        opacity: 1;
+        transform: scale(1.2);
+    }
+}
+
+/* Haze in the floodlit air, and the frame's edges falling off into the dark. */
+.rk-arena__haze {
+    inset: 0;
+    background:
+        radial-gradient(ellipse 46% 34% at 50% 50%, rgba(140, 175, 255, 0.1), transparent 70%),
+        radial-gradient(ellipse 95% 95% at 50% 45%, transparent 58%, rgba(2, 5, 14, 0.62) 100%),
+        linear-gradient(180deg, transparent 72%, rgba(2, 6, 16, 0.4) 100%);
 }
 
 .rk-hero__stage {
@@ -1381,7 +1719,7 @@ button.rk-tb__row:disabled {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
-    padding: 14px 18px 0;
+    padding: 10px 18px 0;
 }
 
 .rk-hero--aside .rk-hero__stage {
@@ -1495,10 +1833,21 @@ button.rk-tb__row:disabled {
 }
 
 .rk-hero__title {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
+}
+
+.rk-hero__title::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -12% -14% -18%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(3, 7, 20, 0.72), rgba(3, 7, 20, 0.4) 60%, transparent);
+    pointer-events: none;
 }
 
 .rk-hero__crown {
@@ -1574,43 +1923,171 @@ button.rk-tb__row:disabled {
 }
 
 .rk-hero__empty {
-    margin: 0;
-    padding: 34px 12px 40px;
+    align-self: center;
+    margin: 10px 0 0;
+    padding: 6px 16px;
     text-align: center;
-    font-size: 13.5px;
-    color: rgba(245, 247, 250, 0.78);
+    font-size: 13px;
+    color: rgba(245, 247, 250, 0.85);
+    border: 1px solid rgba(198, 161, 91, 0.4);
+    border-radius: 999px;
+    background: rgba(6, 12, 30, 0.7);
 }
 
-/* One podium: the pedestals stand side by side, the winner's in front and a step up. */
+/* The podium: second, the winner and third side by side, their feet on one line, in a pool of
+   light on the pitch. */
 .rk-hero__podium {
     container: rk-podium / inline-size;
+    position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.24fr) minmax(0, 1fr);
     align-items: end;
-    gap: 0;
+    column-gap: 0;
     width: 100%;
-    max-width: 880px;
-    margin: 10px auto 0;
+    max-width: 900px;
+    margin: 2px auto 0;
+    padding-bottom: clamp(4px, 1cqw, 10px);
 }
 
+.rk-hero__podium::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    left: 4%;
+    right: 4%;
+    bottom: -4%;
+    height: 26%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255, 216, 140, 0.26), rgba(90, 130, 230, 0.12) 55%, transparent);
+    pointer-events: none;
+}
+
+/* An empty month: the places wait in the half-dark. */
+.rk-hero__podium--empty .rk-hp--vacant {
+    filter: saturate(0.3) brightness(0.45);
+}
+
+/* The stage's way on, in its bottom right corner: under the podium on a narrow stage; beside it,
+   under the side panel, on a wide one, where the panel leaves room. */
 .rk-hero__foot {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px 14px;
-    padding: 8px 0 10px;
+    align-items: center;
+    justify-content: flex-end;
+    justify-self: end;
+    gap: 6px 10px;
+    margin-top: -6px;
+    padding: 0 0 14px;
     font-size: 12px;
 }
 
-/* One place: the photo in a laurel wreath and a ring of its metal, the place on a medal, then a
-   plinth edged in the same metal. Sizes follow the podium's width (cqw), so a wide stage gets
-   big photos instead of empty sides. --ph is the photo, --badge the medal. */
+@container rk-hero (width > 700px) {
+    .rk-hero--aside .rk-hero__stage {
+        grid-template-rows: minmax(0, 1fr) auto;
+    }
+
+    .rk-hero--aside .rk-hero__main {
+        grid-column: -3 / -2;
+        grid-row: 1 / span 2;
+    }
+
+    .rk-hero--aside .rk-hero__aside {
+        grid-column: -2 / -1;
+        grid-row: 1;
+    }
+
+    .rk-hero--aside .rk-hero__foot {
+        grid-column: -2 / -1;
+        grid-row: 2;
+        align-self: end;
+        margin-top: 0;
+    }
+}
+
+/* A link there is a button: a navy pill rimmed in gold, its arrow on a gold coin that moves on
+   when pointed at. */
+.rk-hero__foot .rk-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 34px;
+    padding: 4px 4px 4px 16px;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #F3DD9B;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background:
+        linear-gradient(180deg, rgba(30, 47, 94, 0.95) 0%, rgba(10, 18, 42, 0.95) 100%) padding-box,
+        linear-gradient(135deg, #F6E3A1 0%, #A8822A 45%, #F3DD9B 75%, #8A6A1E 100%) border-box;
+    box-shadow:
+        0 6px 16px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    transition:
+        color 0.2s ease,
+        box-shadow 0.2s ease,
+        transform 0.2s ease;
+}
+
+.rk-hero__foot .rk-link .anticon {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    font-size: 12px;
+    color: #1A1406;
+    border-radius: 50%;
+    background:
+        radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.7), transparent 45%),
+        linear-gradient(145deg, #FFF2BF 0%, #E2C15A 35%, #A8822A 75%, #D9B44A 100%);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    transition: transform 0.2s ease;
+}
+
+.rk-hero__foot .rk-link:hover {
+    color: #FFFFFF;
+    text-decoration: none;
+    box-shadow:
+        0 8px 20px rgba(0, 0, 0, 0.5),
+        0 0 18px rgba(243, 221, 155, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transform: translateY(-1px);
+}
+
+.rk-hero__foot .rk-link:hover .anticon {
+    transform: translateX(3px);
+}
+
+.rk-hero__foot .rk-link:focus-visible {
+    outline: 2px solid #F3DD9B;
+    outline-offset: 3px;
+}
+
+/* One place: the photo in a laurel wreath and a ring of its metal, the place on a medal under it,
+   then a round pedestal — a navy drum on a band of the place's metal. Sizes follow the podium's
+   width (cqw). --ph is the photo, --badge the medal, --c half the height of a drum's end-on oval,
+   --band the metal band's height, --rise how much taller the winner's gold drum is than its points. */
 .rk-hp {
-    --ph: clamp(54px, 14.5cqw, 118px);
-    --badge: clamp(26px, 4.4cqw, 34px);
+    --ph: clamp(56px, 13.5cqw, 118px);
+    --badge: clamp(24px, 4.4cqw, 36px);
+    --c: clamp(5px, 1.5cqw, 12px);
+    --name: clamp(11px, 2cqw, 16px);
+    --pts: clamp(16px, 3.4cqw, 28px);
+    --band: clamp(6px, 1.4cqw, 12px);
+    /* Gold. */
+    --m-shine: #FFF6D5;
+    --m-light: #F3D98A;
+    --m-base: #D4AF37;
+    --m-dark: #7A5A14;
     --metal: linear-gradient(145deg, #FFF2BF 0%, #E2C15A 28%, #A8822A 52%, #F6E3A1 74%, #B8902F 100%);
-    /* The pedestal's front. */
-    --front: linear-gradient(180deg, #4C3B12 0%, #2C220A 52%, #17120A 100%);
+    --drum: linear-gradient(90deg, #5A420E 0%, #94701F 6%, #D9B44A 15%, #FFF1BE 24%, #F4D57C 30%, #C79D36 42%, #A47E25 54%, #D2AE47 66%, #F6E2A0 76%, #C39A35 86%, #8A6618 95%, #5A420E 100%);
+    --ink: #2A1E05;
+    --glow: rgba(255, 210, 110, 0.6);
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1621,31 +2098,58 @@ button.rk-tb__row:disabled {
     border: 0;
     background: none;
     cursor: pointer;
+    animation: rk-rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.05s both;
 }
 
+/* The winner: bigger photo and type, the tallest drum, in front of the others, and last up. */
 .rk-hp--1 {
-    --ph: clamp(68px, 19cqw, 156px);
-    --badge: clamp(30px, 5.2cqw, 42px);
-    position: relative;
+    --ph: clamp(74px, 18.5cqw, 158px);
+    --badge: clamp(28px, 5.2cqw, 44px);
+    --name: clamp(12px, 2.4cqw, 19px);
+    --pts: clamp(20px, 4.6cqw, 38px);
+    --rise: clamp(8px, 2.6cqw, 24px);
     z-index: 3;
     order: 2;
+    animation-delay: 0.45s;
 }
 
 .rk-hp--2 {
+    --band: clamp(10px, 2.6cqw, 22px);
+    --m-shine: #FFFFFF;
+    --m-light: #E8ECF1;
+    --m-base: #B5BEC9;
+    --m-dark: #5A6472;
     --metal: linear-gradient(145deg, #FFFFFF 0%, #DCE1E7 28%, #8D96A3 52%, #F1F4F7 74%, #A3ACB8 100%);
-    --front: linear-gradient(180deg, #26385F 0%, #16223F 56%, #0D152C 100%);
+    --drum: linear-gradient(90deg, #4A5361 0%, #7D8795 6%, #C3CBD5 15%, #FFFFFF 24%, #E6EAEF 30%, #AEB7C2 42%, #929CA8 54%, #BCC4CE 66%, #F2F5F8 76%, #AAB3BE 86%, #737D8B 95%, #4A5361 100%);
+    --ink: #111A2E;
+    --glow: rgba(205, 222, 245, 0.45);
     order: 1;
+    animation-delay: 0.25s;
 }
 
 .rk-hp--3 {
+    --m-shine: #FFE3C6;
+    --m-light: #F0B27A;
+    --m-base: #C77A35;
+    --m-dark: #5E3110;
     --metal: linear-gradient(145deg, #FFD7AE 0%, #DE9152 28%, #8C4F22 52%, #F3BE8C 74%, #A2602C 100%);
-    --front: linear-gradient(180deg, #7A4722 0%, #4C2C13 55%, #2A170B 100%);
+    --drum: linear-gradient(90deg, #4E270C 0%, #84471B 6%, #C97A3A 15%, #FFD2A6 24%, #EDAE74 30%, #BC7334 42%, #9C5A26 54%, #C98446 66%, #F3BE8C 76%, #B06A2E 86%, #7A4018 95%, #4E270C 100%);
+    --ink: #2A1306;
+    --glow: rgba(240, 160, 90, 0.45);
     order: 3;
 }
 
+@keyframes rk-rise {
+    from {
+        opacity: 0;
+        transform: translateY(28px) scale(0.97);
+    }
+}
+
+/* A place nobody holds yet: still solid, but unlit. */
 .rk-hp--vacant {
-    opacity: 0.5;
     cursor: default;
+    filter: saturate(0.35) brightness(0.6);
 }
 
 .rk-hp:focus-visible {
@@ -1654,30 +2158,81 @@ button.rk-tb__row:disabled {
     border-radius: 12px;
 }
 
-/* The wreath's box: the photo sits in its middle; the plinth tucks under its lower edge. */
+/* The winner's spotlight, falling from above. */
+.rk-hp--1::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    left: 50%;
+    bottom: 38%;
+    width: 120%;
+    height: 150%;
+    background: linear-gradient(180deg, transparent, rgba(255, 236, 190, 0.08) 45%, rgba(255, 236, 190, 0.2));
+    clip-path: polygon(41% 0, 59% 0, 100% 100%, 0 100%);
+    transform: translateX(-50%);
+    -webkit-mask-image: linear-gradient(180deg, transparent, #000 40%, #000 80%, transparent);
+    mask-image: linear-gradient(180deg, transparent, #000 40%, #000 80%, transparent);
+    pointer-events: none;
+}
+
+/* The wreath's box: the photo in its middle; the name drum tucks under the photo's foot. */
 .rk-hp__photo {
     position: relative;
-    z-index: 2;
+    z-index: 3;
     isolation: isolate;
     display: grid;
     place-items: center;
-    width: calc(var(--ph) * 1.52);
-    height: calc(var(--ph) * 1.52);
+    width: calc(var(--ph) * 1.5);
+    height: calc(var(--ph) * 1.5);
+    margin-bottom: calc(var(--ph) * -0.38);
 }
 
-.rk-hp--vacant .rk-hp__photo {
-    height: calc(var(--ph) * 1.3);
+/* Behind the winner: a slow turn of light rays and a glow that breathes. */
+.rk-hp__aura {
+    position: absolute;
+    z-index: -1;
+    inset: -26%;
+    border-radius: 50%;
+    pointer-events: none;
 }
 
-/* A spotlight behind the winner. */
-.rk-hp--1 .rk-hp__photo::before {
+.rk-hp__aura::before,
+.rk-hp__aura::after {
     content: "";
     position: absolute;
-    inset: -22%;
-    z-index: -1;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(255, 226, 140, 0.45) 0%, rgba(255, 226, 140, 0.14) 36%, transparent 66%);
-    pointer-events: none;
+}
+
+.rk-hp__aura::before {
+    inset: 0;
+    background: repeating-conic-gradient(from 0deg, rgba(255, 226, 150, 0.2) 0deg 3deg, transparent 3deg 12deg);
+    -webkit-mask-image: radial-gradient(circle, #000 22%, transparent 66%);
+    mask-image: radial-gradient(circle, #000 22%, transparent 66%);
+    animation: rk-spin 80s linear infinite;
+}
+
+.rk-hp__aura::after {
+    inset: 12%;
+    background: radial-gradient(circle, rgba(255, 222, 140, 0.6) 0%, rgba(255, 210, 110, 0.24) 40%, transparent 68%);
+    animation: rk-breathe 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes rk-spin {
+    to {
+        transform: rotate(1turn);
+    }
+}
+
+@keyframes rk-breathe {
+    from {
+        opacity: 0.6;
+        transform: scale(0.94);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1.05);
+    }
 }
 
 .rk-hp__wreath {
@@ -1685,8 +2240,16 @@ button.rk-tb__row:disabled {
     inset: 0;
     width: 100%;
     height: 100%;
-    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
     pointer-events: none;
+}
+
+.rk-hp--1 .rk-hp__wreath {
+    filter: drop-shadow(0 0 7px rgba(255, 205, 90, 0.5)) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+}
+
+.rk-hp--vacant .rk-hp__wreath {
+    opacity: 0.4;
 }
 
 .rk-hp__face {
@@ -1696,14 +2259,14 @@ button.rk-tb__row:disabled {
     display: grid;
     width: var(--ph);
     height: var(--ph);
-    padding: max(3px, calc(var(--ph) * 0.055));
+    padding: max(3px, calc(var(--ph) * 0.05));
     border-radius: 50%;
     background: var(--metal);
     box-shadow:
-        0 0 0 3px rgba(5, 10, 25, 0.55),
-        0 10px 26px rgba(0, 0, 0, 0.45),
-        0 0 40px -6px var(--medal);
-    transition: transform 0.18s ease;
+        0 0 0 2px rgba(5, 10, 25, 0.7),
+        0 12px 28px rgba(0, 0, 0, 0.55),
+        0 0 38px -4px var(--glow);
+    transition: transform 0.25s ease;
 }
 
 .rk-hp__face > img,
@@ -1711,154 +2274,344 @@ button.rk-tb__row:disabled {
     box-sizing: border-box;
     width: 100%;
     height: 100%;
-    border: 2px solid #0E1830;
+    border: 2px solid #0A1430;
     border-radius: 50%;
-    background: #1C2B50;
+    background: radial-gradient(circle at 50% 32%, #2E4682 0%, #182957 60%, #0E1A3C 100%);
     object-fit: cover;
 }
 
+/* No photo: the initials, engraved in the place's metal. */
 .rk-hp__face > span {
     display: grid;
     place-items: center;
     font-size: calc(var(--ph) * 0.34);
     font-weight: 800;
-    color: #D8BC84;
+    letter-spacing: 0.02em;
+    color: var(--m-light);
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
 }
 
-.rk-hp:hover .rk-hp__face {
-    transform: translateY(-3px);
+.rk-hp--vacant .rk-hp__face > span {
+    font-size: calc(var(--ph) * 0.42);
+    color: rgba(245, 247, 250, 0.4);
 }
 
-/* The medal straddles the photo's foot and the plinth's top. */
+.rk-hp:not(:disabled):not(.rk-hp--vacant):hover .rk-hp__face {
+    transform: translateY(-4px);
+}
+
+/* The medal straddles the photo's foot and the top of the name drum. */
 .rk-hp__badge {
     position: absolute;
     z-index: 2;
     left: 50%;
-    bottom: calc(var(--ph) * 0.26 - var(--badge) / 2);
+    top: calc(var(--ph) * 1.22 - var(--badge) / 2);
     display: grid;
     place-items: center;
     width: var(--badge);
     height: var(--badge);
     font-size: calc(var(--badge) * 0.5);
     font-weight: 900;
-    color: #111A33;
-    border: 2px solid #0E1830;
+    line-height: 1;
+    color: var(--ink);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
     border-radius: 50%;
-    background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.75), transparent 42%), var(--metal);
+    background:
+        radial-gradient(circle, transparent 60%, rgba(0, 0, 0, 0.28) 62%, transparent 66%),
+        radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.85), transparent 46%),
+        var(--metal);
     box-shadow:
-        0 0 0 2px var(--medal),
-        0 4px 10px rgba(0, 0, 0, 0.5);
+        0 0 0 2px #0A1430,
+        0 0 0 3.5px var(--m-base),
+        0 6px 12px rgba(0, 0, 0, 0.55);
     transform: translateX(-50%);
 }
 
-.rk-hp--vacant .rk-hp__badge {
-    bottom: calc(var(--ph) * 0.15 - var(--badge) / 2);
-}
-
-/* A solid pedestal: a front edged in the place's metal, shaded at the sides, under a top face. */
-.rk-hp__base {
+/* The pedestal, as on an award stage: one navy drum, lit from the front and shaded at its sides as
+   a cylinder is, its top an oval of navy glass rimmed in the place's metal, on a band of that
+   metal. Second and third carry name and points on the navy; the winner's points stand on a gold
+   drum of their own. A long name wraps rather than being cut off. */
+.rk-hp__plate {
     position: relative;
-    z-index: 1;
+    z-index: 2;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
-    width: 100%;
-    margin-top: calc(var(--ph) * -0.28 + 12px);
-    padding: calc(var(--badge) / 2 + var(--ph) * 0.02 - 2px) 8px 12px;
-    border: 2px solid transparent;
-    border-top: 0;
-    border-bottom: 0;
+    justify-content: center;
+    gap: 3px;
+    width: 96%;
+    padding: calc(var(--ph) * 0.1 + var(--badge) / 2 + 6px) 8px calc(var(--c) + 5px);
+    border-radius: 0 0 50% 50% / 0 0 var(--c) var(--c);
     background:
-        linear-gradient(90deg, rgba(0, 0, 0, 0.32), transparent 16%, transparent 84%, rgba(0, 0, 0, 0.32)) padding-box,
-        linear-gradient(180deg, rgba(255, 255, 255, 0.1), transparent 38%) padding-box,
-        var(--front) padding-box,
-        var(--metal) border-box;
-    box-shadow: 0 -16px 40px -22px var(--medal);
+        linear-gradient(90deg, rgba(0, 0, 0, 0.55) 0%, rgba(255, 255, 255, 0.05) 20%, rgba(255, 255, 255, 0.14) 36%, rgba(255, 255, 255, 0.04) 62%, rgba(0, 0, 0, 0.55) 100%),
+        linear-gradient(180deg, #22386E 0%, #16285A 48%, #0C1838 100%);
 }
 
-.rk-hp__base::before {
+.rk-hp__plate::before {
     content: "";
     position: absolute;
-    left: -2px;
-    right: -2px;
-    bottom: 100%;
-    height: 12px;
-    background:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(0, 0, 0, 0.42)),
-        var(--metal);
-    clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%);
-}
-
-/* The top face's edge, in the metal. */
-.rk-hp__base::after {
-    content: "";
-    position: absolute;
-    left: -2px;
-    right: -2px;
-    top: -1px;
-    height: 2px;
-    background: var(--metal);
-}
-
-/* The winner's pedestal is wider than its column, overlapping its neighbours in front. */
-.rk-hp--1 .rk-hp__base {
-    width: 108%;
-    padding-bottom: 22px;
-    box-shadow:
-        0 -18px 50px -18px rgba(243, 221, 155, 0.8),
-        0 0 18px rgba(0, 0, 0, 0.55);
-}
-
-.rk-hp--vacant .rk-hp__base {
-    margin-top: calc(var(--ph) * -0.08 + 12px);
-}
-
-/* Under the side pedestals, their shadow on the pitch; under the winner's, a lit gold step. */
-.rk-hp__floor {
-    position: relative;
-    z-index: 0;
-    width: 112%;
-    height: 14px;
-    margin-top: -7px;
+    left: 0;
+    right: 0;
+    top: calc(var(--c) * -1);
+    box-sizing: border-box;
+    height: calc(var(--c) * 2);
+    border: max(1.5px, calc(var(--c) * 0.2)) solid transparent;
     border-radius: 50%;
-    background: radial-gradient(closest-side, rgba(0, 0, 0, 0.6), transparent);
-}
-
-.rk-hp--1 .rk-hp__floor {
-    z-index: 1;
-    width: 118%;
-    height: clamp(12px, 2.6cqw, 22px);
-    margin-top: 0;
-    border-radius: 3px 3px 50% 50% / 3px 3px 100% 100%;
     background:
-        linear-gradient(180deg, rgba(255, 255, 255, 0.6) 0 2px, transparent 2px),
-        linear-gradient(180deg, #F6E3A1 0%, #D4AF37 32%, #9C7826 70%, #5E4612 100%);
-    box-shadow:
-        0 0 40px rgba(243, 221, 155, 0.5),
-        0 8px 16px rgba(0, 0, 0, 0.55);
+        radial-gradient(ellipse at 50% 75%, rgba(255, 255, 255, 0.2), transparent 70%) padding-box,
+        linear-gradient(180deg, #2C4480, #1A2C5E) padding-box,
+        var(--metal) border-box;
 }
 
-.rk-hp__base b {
+/* The three stand joined: the winner's drums are wider than its column and stand in front of the
+   others' inner edges, so the side drums keep their text clear of that edge. */
+.rk-hp--1 .rk-hp__plate {
+    width: calc(100% + 2.4cqw);
+}
+
+.rk-hp--2 .rk-hp__plate {
+    padding-right: calc(4px + 1.2cqw);
+}
+
+.rk-hp--3 .rk-hp__plate {
+    padding-left: calc(4px + 1.2cqw);
+}
+
+.rk-hp__plate b {
+    position: relative;
     max-width: 100%;
-    font-size: clamp(11.5px, 2.3cqw, 17px);
+    font-size: var(--name);
     font-weight: 800;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.2;
+    letter-spacing: 0.01em;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    color: #FFFFFF;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
+/* The metal under the navy: a band for second and third (second's a step higher), and for the
+   winner a tall gold drum with the points stamped into it. Its top shows round the navy's foot. */
+.rk-hp__body {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: calc(var(--c) * 2 + var(--band));
+    margin-top: calc(var(--c) * -1);
+    color: var(--ink);
+    border-radius: 0 0 50% 50% / 0 0 var(--c) var(--c);
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, transparent 26%, transparent 66%, rgba(0, 0, 0, 0.32) 100%),
+        var(--drum);
+    box-shadow: 0 10px 18px -8px rgba(0, 0, 0, 0.7);
+}
+
+.rk-hp--1 .rk-hp__body {
+    width: calc(100% + 4cqw);
+    min-height: calc(var(--c) * 3 + var(--pts) + var(--rise) + 6px);
+    padding: calc(var(--c) * 2) 6px calc(var(--c) + 4px);
+}
+
+.rk-hp__body::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(var(--c) * -1);
+    height: calc(var(--c) * 2);
+    border-radius: 50%;
+    background: radial-gradient(ellipse at 50% 40%, var(--m-shine), var(--m-base) 62%, var(--m-dark));
+}
+
+/* Its shadow on the pitch; under the winner, a pool of gold light. On the place, not the drum,
+   so it lies behind the metal rather than over it. */
+.rk-hp::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    left: -6%;
+    right: -6%;
+    bottom: calc(var(--c) * -1.4);
+    height: calc(var(--c) * 3);
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(0, 0, 0, 0.7), transparent);
+    pointer-events: none;
+}
+
+.rk-hp--1::after {
+    left: -18%;
+    right: -18%;
+    bottom: calc(var(--c) * -2);
+    height: calc(var(--c) * 4.4);
+    background: radial-gradient(closest-side, rgba(255, 214, 120, 0.42), rgba(255, 214, 120, 0.1) 60%, transparent);
+}
+
+/* Now and then a gleam runs across the winner's gold. */
+.rk-hp__shine {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+}
+
+.rk-hp__shine::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 34%;
+    background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+    transform: translateX(-120%) skewX(-18deg);
+    animation: rk-sheen 6.5s ease-in-out 1.8s infinite;
+}
+
+@keyframes rk-sheen {
+    0% {
+        transform: translateX(-120%) skewX(-18deg);
+    }
+
+    28%,
+    100% {
+        transform: translateX(400%) skewX(-18deg);
+    }
+}
+
+/* Points on the navy: the number in white, the word in the place's metal. */
 .rk-hp__pts {
-    font-size: clamp(11px, 1.7cqw, 13px);
-    color: rgba(245, 247, 250, 0.82);
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0 5px;
+    font-size: clamp(10.5px, 1.6cqw, 13px);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--m-light);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
 .rk-hp__pts strong {
-    margin-right: 3px;
-    font-size: clamp(16px, 3.6cqw, 28px);
+    font-size: var(--pts);
     font-weight: 900;
-    color: var(--medal);
+    line-height: 1;
+    letter-spacing: 0;
+    color: #FFFFFF;
+    font-variant-numeric: tabular-nums;
+}
+
+.rk-hp__pts .rk-tie {
+    align-self: center;
+    margin-left: 2px;
+}
+
+/* On the gold, stamped in: dark, lit along their lower edge. */
+.rk-hp__body .rk-hp__pts {
+    font-weight: 800;
+    color: var(--ink);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.rk-hp__body .rk-hp__pts strong {
+    color: inherit;
+}
+
+.rk-hp__body .rk-tie {
+    color: var(--ink);
+    border-color: currentColor;
+    text-shadow: none;
+    opacity: 0.8;
+}
+
+/* The dashboard's stage: the same award night, shorter. Smaller photos and a lower gold step,
+   the winner's wreath tucked up under the title. */
+.rk-hero--compact .rk-hp {
+    --ph: clamp(52px, 12cqw, 104px);
+}
+
+.rk-hero--compact .rk-hp--1 {
+    --ph: clamp(68px, 16.5cqw, 140px);
+    --pts: clamp(18px, 4cqw, 32px);
+    --rise: clamp(2px, 0.8cqw, 8px);
+}
+
+.rk-hero--compact .rk-hp__photo {
+    margin-top: calc(var(--ph) * -0.08);
+}
+
+/* A slimmer gold drum, so the winner's navy one is given the height instead: its name is one line
+   where the others carry their points and a name that may wrap, and it still has to stand highest. */
+.rk-hero--compact .rk-hp--1 .rk-hp__plate {
+    min-height: clamp(92px, 15cqw, 100px);
+}
+
+.rk-hero--compact .rk-hp--1 .rk-hp__body {
+    min-height: calc(var(--c) * 2.5 + var(--pts) + var(--rise));
+    padding: calc(var(--c) * 1.5) 6px calc(var(--c) + 2px);
+}
+
+/* Beside the chase panel the stage is as tall as that column, so it is kept tight, and the podium
+   stands on the bottom of the stage rather than leaving pitch below it. */
+@container rk-hero (width > 700px) {
+    .rk-hero--compact.rk-hero--aside .rk-hero__stage {
+        row-gap: 8px;
+    }
+
+    .rk-hero--compact .rk-hero__aside {
+        padding: 0;
+    }
+
+    .rk-hero--compact .rk-hero__foot {
+        padding-bottom: 10px;
+    }
+
+    .rk-hero--compact.rk-hero--aside .rk-hero__podium {
+        margin-top: auto;
+    }
+}
+
+/* And a smaller title, where the narrow stage's own smaller title does not already apply. */
+@container rk-hero (width > 560px) {
+    .rk-hero--compact .rk-hero__stage {
+        padding-top: 8px;
+    }
+
+    .rk-hero--compact .rk-hero__crown {
+        margin-bottom: -2px;
+        font-size: 20px;
+    }
+
+    .rk-hero--compact .rk-hero__club {
+        font-size: 12px;
+    }
+
+    .rk-hero--compact .rk-hero__heading h2 {
+        font-size: 23px;
+    }
+
+    .rk-hero--compact .rk-hero__laurel {
+        height: 46px;
+        width: auto;
+    }
+
+    .rk-hero--compact .rk-hero__banner {
+        margin-top: 4px;
+        padding: 3px 30px;
+        font-size: 13px;
+    }
+
+    .rk-hero--compact .rk-hero__state {
+        margin-top: 4px;
+        font-size: 11.5px;
+    }
 }
 
 @container rk-hero (max-width: 560px) {
@@ -1892,9 +2645,9 @@ button.rk-tb__row:disabled {
         font-size: 11px;
     }
 
-    .rk-hp__base {
-        padding-left: 4px;
-        padding-right: 4px;
+    .rk-hp__plate {
+        padding-left: 3px;
+        padding-right: 3px;
     }
 }
 
@@ -2094,11 +2847,21 @@ button.rk-tb__row:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .rk-hero__dot {
+    .rk-hero__dot,
+    .rk-hp,
+    .rk-hp__aura::before,
+    .rk-hp__aura::after,
+    .rk-hp__shine::before {
         animation: none;
     }
 
-    .rk-hp__face {
+    .rk-arena__flash {
+        display: none;
+    }
+
+    .rk-hp__face,
+    .rk-hero__foot .rk-link,
+    .rk-hero__foot .rk-link .anticon {
         transition: none;
     }
 }

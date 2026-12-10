@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { ConfigProvider, Segmented, Select, Spin } from "antd";
-import { ArrowLeftOutlined, StarFilled } from "@ant-design/icons";
+import { ArrowLeftOutlined, CalendarOutlined, StarFilled } from "@ant-design/icons";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useGetPlayerPointsQuery } from "../../state/features/points/pointsSlice";
 import { IMatchPointsRow, IMonthPointsRow, IPeriodPointsSummary, IPointBreakdownLine } from "../../state/features/points/pointsTypes";
@@ -221,7 +221,15 @@ export default function PlayerPointsPage() {
                     </div>
                 </div>
                 <div className="rk-head__tools">
-                    <Select value={month} options={monthOptions} onChange={setMonth} aria-label="Month" popupMatchSelectWidth={false} />
+                    <Select
+                        value={month}
+                        options={monthOptions}
+                        onChange={setMonth}
+                        aria-label="Month"
+                        popupMatchSelectWidth={false}
+                        variant="borderless"
+                        prefix={<CalendarOutlined />}
+                    />
                 </div>
             </header>
 

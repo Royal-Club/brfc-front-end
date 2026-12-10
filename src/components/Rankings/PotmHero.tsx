@@ -1,10 +1,10 @@
-import React, { CSSProperties, ReactNode } from "react";
-import { CrownFilled, TrophyFilled } from "@ant-design/icons";
+import React, { ReactNode, useState } from "react";
+import { CrownFilled, TrophyFilled, UserOutlined } from "@ant-design/icons";
 import { IMonthlyAward, IRankingRow } from "../../state/features/points/pointsTypes";
 import { formatMatchDate } from "../../utils/matchTime";
 import Laurel, { Wreath } from "./Laurel";
 import { initials } from "./RankingRows";
-import { MEDAL_COLOR, monthLabel } from "./pointsUtils";
+import { monthLabel } from "./pointsUtils";
 
 /** Final once the award is published; live while the month runs; provisional after it, until then. */
 export type HeroState = "final" | "live" | "provisional";
@@ -43,7 +43,7 @@ export const heroPodium = (
     };
 };
 
-const medal = (position: number): CSSProperties => ({ ["--medal" as string]: MEDAL_COLOR[position - 1] });
+const pointsText = (points: number) => `${points} ${points === 1 ? "point" : "points"}`;
 
 /** The numbers behind the points, for the tooltip: the pedestal itself carries name and points only. */
 const statLine = (r: IRankingRow) =>
@@ -60,18 +60,138 @@ interface Props {
     /** The pennant on the left; only where there is room for it. */
     ribbon?: boolean;
     footer?: ReactNode;
+    /** A shorter stage, for the dashboard: smaller title and photos, a lower gold step. */
+    compact?: boolean;
+}
+
+/** Camera flashes in the crowd: where (left %, top %) and when (s) each first goes off. */
+const FLASHES: Array<[number, number, number]> = [
+    [13, 44, 0.8],
+    [29, 31, 3.4],
+    [44, 52, 5.9],
+    [61, 36, 2.1],
+    [77, 49, 4.6],
+    [89, 33, 6.4],
+];
+
+/**
+ * The stadium behind the stage, all drawn in CSS: the roof and floodlights, the stands with the
+ * crowd's lights, the boards round the pitch, and the pitch. Decoration only.
+ */
+function StadiumBackdrop() {
+    return (
+        <div className="rk-arena" aria-hidden>
+            <span className="rk-arena__stands" />
+            <span className="rk-arena__roof" />
+            <span className="rk-arena__boards" />
+            <span className="rk-arena__pitch" />
+            <span className="rk-arena__beam rk-arena__beam--l" />
+            <span className="rk-arena__beam rk-arena__beam--r" />
+            <span className="rk-arena__lamp rk-arena__lamp--l" />
+            <span className="rk-arena__lamp rk-arena__lamp--r" />
+            {FLASHES.map(([left, top, delay], i) => (
+                <span key={i} className="rk-arena__flash" style={{ left: `${left}%`, top: `${top}%`, animationDelay: `${delay}s` }} />
+            ))}
+            <span className="rk-arena__haze" />
+        </div>
+    );
 }
 
 /**
- * Player of the Month as a stage: the title under a crown, the month on a ribbon, and the three
- * best on a podium, the leader in the middle. While the month runs it is the race so far.
+ * A podium photo: the player's picture in a ring of their place's metal; their initials when
+ * there is no picture or it fails to load; a silhouette for a place nobody holds yet.
  */
-/** A podium photo: the player's picture, or their initials, in a ring of their place's metal. */
-function PodiumFace({ src, name }: { src?: string; name: string }) {
-    return <span className="rk-hp__face">{src ? <img src={src} alt="" /> : <span>{initials(name)}</span>}</span>;
+function PodiumFace({ src, name }: { src?: string; name?: string }) {
+    const [broken, setBroken] = useState<string>();
+    const shown = src && src !== broken ? src : undefined;
+    return (
+        <span className="rk-hp__face">
+            {shown ? (
+                <img src={shown} alt="" draggable={false} decoding="async" onError={() => setBroken(shown)} />
+            ) : (
+                <span>{name ? initials(name) : <UserOutlined />}</span>
+            )}
+        </span>
+    );
 }
 
-export default function PotmHero({ podium, photos, onPlayer, aside, asideWideOnly, ribbon, footer }: Props) {
+/**
+ * One place on the podium, filled or not yet: the photo in a laurel wreath with the place on a
+ * medal under it, then the pedestal: a navy drum on the place's metal, the winner's on a tall
+ * gold drum.
+ */
+function Place({
+    position,
+    row,
+    photo,
+    state,
+    onPlayer,
+}: {
+    position: number;
+    row: IRankingRow | null;
+    photo?: string;
+    state: HeroState;
+    onPlayer: (playerId: number) => void;
+}) {
+    const winner = position === 1;
+    const points = row ? (
+        <span className="rk-hp__pts">
+            <strong>{row.points}</strong> {row.points === 1 ? "Point" : "Points"}
+            {row.tied && state !== "final" && <span className="rk-tie">Level</span>}
+        </span>
+    ) : (
+        <span className="rk-hp__pts">–</span>
+    );
+    const inner = (
+        <>
+            <span className="rk-hp__photo">
+                {winner && <span className="rk-hp__aura" aria-hidden />}
+                <Wreath metal={position - 1} className="rk-hp__wreath" />
+                <PodiumFace src={photo} name={row?.playerName} />
+                <span className="rk-hp__badge" aria-hidden>
+                    {position}
+                </span>
+            </span>
+            {/* Second and third: name and points on the navy, a band of metal under it. The winner:
+                the name on the navy, the points on a tall gold drum. */}
+            <span className="rk-hp__plate">
+                <b>{row ? row.playerName : "Nobody yet"}</b>
+                {!winner && points}
+            </span>
+            <span className="rk-hp__body">
+                {winner && <span className="rk-hp__shine" aria-hidden />}
+                {winner && points}
+            </span>
+        </>
+    );
+
+    if (!row) {
+        return (
+            <div className={`rk-hp rk-hp--${position} rk-hp--vacant`} role="group" aria-label={`${position}. Nobody yet`}>
+                {inner}
+            </div>
+        );
+    }
+    return (
+        <button
+            type="button"
+            className={`rk-hp rk-hp--${position}`}
+            disabled={row.playerId == null}
+            onClick={() => row.playerId != null && onPlayer(row.playerId)}
+            title={statLine(row)}
+            aria-label={`${position}. ${row.playerName}, ${pointsText(row.points)}: ${statLine(row)}`}
+        >
+            {inner}
+        </button>
+    );
+}
+
+/**
+ * Player of the Month as an award night: the title under a crown, the month on a ribbon, and the
+ * three best on a podium in a floodlit stadium, the leader in the middle. While the month runs it
+ * is the race so far.
+ */
+export default function PotmHero({ podium, photos, onPlayer, aside, asideWideOnly, ribbon, footer, compact }: Props) {
     const { month, state, places, matches } = podium;
     const empty = places.every((p) => p === null);
     const stateText =
@@ -83,9 +203,10 @@ export default function PotmHero({ podium, photos, onPlayer, aside, asideWideOnl
 
     return (
         <section
-            className={`rk-hero${aside ? " rk-hero--aside" : ""}${aside && asideWideOnly ? " rk-hero--aside-wide" : ""}${ribbon ? " rk-hero--ribbon" : ""}`}
+            className={`rk-hero${aside ? " rk-hero--aside" : ""}${aside && asideWideOnly ? " rk-hero--aside-wide" : ""}${ribbon ? " rk-hero--ribbon" : ""}${compact ? " rk-hero--compact" : ""}`}
             aria-label={`Player of the Month, ${monthLabel(month)}`}
         >
+            <StadiumBackdrop />
             <div className="rk-hero__stage">
                 {ribbon && (
                     <div className="rk-hero__ribbon" aria-hidden>
@@ -120,64 +241,28 @@ export default function PotmHero({ podium, photos, onPlayer, aside, asideWideOnl
                         </span>
                     </header>
 
-                    {empty ? (
+                    {empty && (
                         <p className="rk-hero__empty">No completed matches this month yet. The race starts with the first one.</p>
-                    ) : (
-                        <div className="rk-hero__podium">
-                            {places.map((row, i) => {
-                                const position = i + 1;
-                                if (!row) {
-                                    return (
-                                        <div key={position} className={`rk-hp rk-hp--${position} rk-hp--vacant`} style={medal(position)}>
-                                            <span className="rk-hp__photo">
-                                                <span className="rk-hp__face">
-                                                    <span>?</span>
-                                                </span>
-                                                <span className="rk-hp__badge">{position}</span>
-                                            </span>
-                                            <span className="rk-hp__base">
-                                                <b>Nobody yet</b>
-                                            </span>
-                                            <span className="rk-hp__floor" aria-hidden />
-                                        </div>
-                                    );
-                                }
-                                return (
-                                    <button
-                                        key={position}
-                                        type="button"
-                                        className={`rk-hp rk-hp--${position}`}
-                                        style={medal(position)}
-                                        disabled={row.playerId == null}
-                                        onClick={() => row.playerId != null && onPlayer(row.playerId)}
-                                        title={statLine(row)}
-                                        aria-label={`${position}. ${row.playerName}, ${row.points} points: ${statLine(row)}`}
-                                    >
-                                        <span className="rk-hp__photo">
-                                            <Wreath metal={i} className="rk-hp__wreath" />
-                                            <PodiumFace
-                                                src={row.playerId != null ? photos[row.playerId] : undefined}
-                                                name={row.playerName}
-                                            />
-                                            <span className="rk-hp__badge">{position}</span>
-                                        </span>
-                                        <span className="rk-hp__base">
-                                            <b>{row.playerName}</b>
-                                            <span className="rk-hp__pts">
-                                                <strong>{row.points}</strong> Points
-                                                {row.tied && state !== "final" && <span className="rk-tie">Level</span>}
-                                            </span>
-                                        </span>
-                                        <span className="rk-hp__floor" aria-hidden />
-                                    </button>
-                                );
-                            })}
-                        </div>
                     )}
-                    {footer && <div className="rk-hero__foot">{footer}</div>}
+                    {/* Second on the left, the winner in the middle, third on the right (CSS order). An
+                        empty month keeps the stage, its places waiting. */}
+                    <div className={`rk-hero__podium${empty ? " rk-hero__podium--empty" : ""}`}>
+                        {places.map((row, i) => (
+                            <Place
+                                key={i + 1}
+                                position={i + 1}
+                                row={row}
+                                photo={row?.playerId != null ? photos[row.playerId] : undefined}
+                                state={state}
+                                onPlayer={onPlayer}
+                            />
+                        ))}
+                    </div>
                 </div>
 
                 {aside && <div className="rk-hero__aside">{aside}</div>}
+                {/* Bottom right of the stage: under the side panel where there is one, else under the podium. */}
+                {footer && <div className="rk-hero__foot">{footer}</div>}
             </div>
         </section>
     );
