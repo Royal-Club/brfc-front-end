@@ -12,6 +12,7 @@ import { IMatchPlayerPoints, IMatchPoints, MotmStatus } from "../../../state/fea
 import usePlayerPhotos from "../../../hooks/usePlayerPhotos";
 import { formatMatchDate } from "../../../utils/matchTime";
 import { normalizeErrorMessage } from "../../../utils/normalizeErrorMessage";
+import AwardBadge from "../../Awards/AwardBadge";
 import PointsAuditModal from "../../Rankings/PointsAuditModal";
 import { Face } from "../../Rankings/RankingRows";
 import { signed } from "../../Rankings/pointsUtils";
@@ -28,6 +29,9 @@ const STATUS: Record<MotmStatus, { label: string; tone: string }> = {
 /** Individual points: the Man of the Match basis, without the bonus itself. */
 const individualOf = (p: IMatchPlayerPoints) =>
     p.breakdown.filter((l) => l.countsForMotm).reduce((sum, l) => sum + l.points, 0);
+
+/** The award's own points, from the breakdown (motmPoints is the individual total, not the bonus). */
+const motmBonus = (p: IMatchPlayerPoints) => p.breakdown.find((l) => l.key === "MOTM")?.points ?? 0;
 
 const SHOWN = 6;
 
@@ -204,12 +208,25 @@ export default function MotmPanel({ matchId, eventsKey, canConduct }: Props) {
 
             {winner ? (
                 <div className="rk-award__head" style={{ paddingBottom: 4 }}>
-                    <span className="rk-place__photo" style={{ ["--medal" as string]: "#D4AF37", flex: "none" }}>
-                        <Face src={photos[winner.playerId]} name={winner.playerName} size={52} />
-                    </span>
+                    {/* The award once it is decided; while the match runs, only the leader's face. */}
+                    {points.provisional ? (
+                        <span className="rk-place__photo" style={{ ["--medal" as string]: "#D4AF37", flex: "none" }}>
+                            <Face src={photos[winner.playerId]} name={winner.playerName} size={52} />
+                        </span>
+                    ) : (
+                        <AwardBadge
+                            type="MAN_OF_THE_MATCH"
+                            label="Man of the Match"
+                            size={92}
+                            portrait={{ src: photos[winner.playerId], name: winner.playerName }}
+                            decorative
+                        />
+                    )}
                     <div style={{ minWidth: 0 }}>
                         <span className="rk-award__kicker">
-                            {points.provisional ? "Leading now" : `Man of the Match · +${winner.motmPoints} bonus`}
+                            {points.provisional
+                                ? "Leading now"
+                                : `Man of the Match${motmBonus(winner) ? ` · ${signed(motmBonus(winner))} bonus` : ""}`}
                         </span>
                         <h3 className="rk-award__title" style={{ fontSize: 18 }}>
                             {winner.playerName}

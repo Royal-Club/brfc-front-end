@@ -1,0 +1,246 @@
+/* The trophy cabinet on a profile: earned badges on a shelf, what is left to earn in a quiet row
+   under it. A profile panel (.pf-panel): navy in either app theme. */
+
+.tc {
+    container: tc / inline-size;
+    overflow: hidden;
+}
+
+.tc__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 16px;
+    background: rgba(0, 0, 0, 0.22);
+    border-bottom: 1px solid rgba(198, 161, 91, 0.25);
+}
+
+.tc .tc__title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #D8BC84;
+}
+
+.tc__tally {
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.62);
+    white-space: nowrap;
+}
+
+.tc__tally b {
+    color: #F5D56E;
+    font-weight: 800;
+}
+
+.tc__body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px 16px 16px;
+}
+
+.tc__empty {
+    margin: 0;
+    padding: 4px 0;
+    font-size: 13px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.tc .tc__empty:only-child {
+    padding: 14px 16px;
+}
+
+/* The shelf: a row of earned badges, wrapping; a faint plank under each row. */
+.tc__shelf {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Every tile as tall as the tallest in its row. */
+.tc__shelf > li {
+    display: flex;
+}
+
+.tc__item {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 12px 8px 10px;
+    border: 1px solid rgba(198, 161, 91, 0.16);
+    border-radius: 12px;
+    background:
+        radial-gradient(ellipse 70% 55% at 50% 38%, rgba(245, 213, 110, 0.13), transparent 70%),
+        rgba(255, 255, 255, 0.03);
+    color: inherit;
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.tc__item:hover,
+.tc__item:focus-visible {
+    transform: translateY(-2px);
+    border-color: rgba(216, 188, 132, 0.55);
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.tc__item:focus-visible {
+    outline: 2px solid #D8BC84;
+    outline-offset: 2px;
+}
+
+.tc__name {
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: #F5F7FA;
+}
+
+.tc__name small,
+.tc__locked-item small {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #D8BC84;
+}
+
+.tc__meta {
+    font-size: 11.5px;
+    color: rgba(245, 247, 250, 0.62);
+}
+
+/* Still to earn: small, grey, with what each takes on hover. */
+.tc__locked {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.tc__locked-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.5);
+}
+
+.tc__locked-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tc__locked-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 6px 2px 0;
+    border-radius: 8px;
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.62);
+    cursor: help;
+}
+
+.tc__locked-item > span:last-child {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+}
+
+.tc__locked-item:focus-visible {
+    outline: 2px solid #D8BC84;
+    outline-offset: 2px;
+}
+
+/* A badge's history, opened from the shelf. */
+.tc-pop {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 300px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: #F5F7FA;
+}
+
+.tc-pop__title {
+    font-size: 13.5px;
+    color: #F5D56E;
+}
+
+.tc-pop__soft {
+    color: rgba(245, 247, 250, 0.62);
+}
+
+.tc-pop__list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 2px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tc-pop__list li {
+    display: flex;
+    flex-direction: column;
+    padding-left: 10px;
+    border-left: 2px solid rgba(216, 188, 132, 0.45);
+}
+
+.tc-pop__when {
+    font-weight: 700;
+}
+
+.tc-pop__detail {
+    color: rgba(245, 247, 250, 0.75);
+}
+
+a.tc-pop__detail {
+    color: #D8BC84;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+@container tc (max-width: 420px) {
+    .tc__shelf {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .tc__body {
+        padding: 12px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tc__item {
+        transition: none;
+    }
+
+    .tc__item:hover,
+    .tc__item:focus-visible {
+        transform: none;
+    }
+}

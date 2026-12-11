@@ -237,3 +237,70 @@ export interface IRecalculation {
   matches: number;
   failed: number;
 }
+
+// --- Player of the Day / Week ---------------------------------------------------------------------
+
+/** A match day (a session, run past midnight included) or a club week, in club time. */
+export type AwardPeriod = "DAY" | "WEEK";
+
+/** One period's award, worked out live from the stored match points. */
+export interface IPeriodAward {
+  period: AwardPeriod;
+  /** yyyy-MM-dd, club time. */
+  firstDay: string;
+  /** The same as firstDay for a day. */
+  lastDay: string;
+  timeZone: string;
+  /** Nothing left to play can change it. */
+  decided: boolean;
+  /** One of its matches is being played right now. */
+  live: boolean;
+  matchesCounted: number;
+  /** Rank 1: more than one when level on every rule; empty without points. */
+  winners: IRankingRow[];
+  /** The best few, winners first. */
+  leaders: IRankingRow[];
+}
+
+// --- Badges -------------------------------------------------------------------------------------
+
+/**
+ * The badges the server knows. A string from a newer server still renders, as a plain badge: see
+ * badgeDesigns.
+ */
+export type BadgeType = "MAN_OF_THE_MATCH" | "PLAYER_OF_THE_DAY" | "PLAYER_OF_THE_WEEK" | "PLAYER_OF_THE_MONTH";
+
+export interface IBadgeEarning {
+  /** The club-time match day, yyyy-MM-dd. */
+  earnedOn: string;
+  /** A match day or week's first day (yyyy-MM-dd), a month (yyyy-MM); null for a match. */
+  period: string | null;
+  matchId: number | null;
+  points: number | null;
+  /** Level on every rule with another winner, who earned it too. */
+  shared: boolean;
+  detail: string;
+}
+
+export interface IBadge {
+  type: BadgeType | string;
+  /** Null for a badge without tiers; a podium place for Player of the Month. */
+  tier: number | null;
+  label: string;
+  tierLabel: string | null;
+  description: string;
+  /** 0 while locked. */
+  count: number;
+  lastEarnedOn: string | null;
+  /** Newest first. */
+  earnings: IBadgeEarning[];
+}
+
+export interface IPlayerBadges {
+  playerId: number;
+  playerName: string;
+  unlocked: number;
+  total: number;
+  /** Every badge there is, earned or not, in display order. */
+  badges: IBadge[];
+}

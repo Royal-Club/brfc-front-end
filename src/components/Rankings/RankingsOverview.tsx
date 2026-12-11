@@ -12,6 +12,7 @@ import {
 import { useGetRankingsQuery } from "../../state/features/points/pointsSlice";
 import { IMonthlyAward, IRankingRow, IRankings } from "../../state/features/points/pointsTypes";
 import MatchEventIcon from "../Tournaments/Fixtures/MatchEventIcon";
+import PeriodAwards from "../Awards/PeriodAwards";
 import PotmHero, { heroPodium } from "./PotmHero";
 import PodiumChase from "./PodiumChase";
 import RankTable from "./RankTable";
@@ -213,8 +214,9 @@ interface Props {
 
 /**
  * Everything at once: Player of the Month on a stage (the race so far while the month runs, the
- * winners once they are published) with the chasers beside it, the month in numbers, then the
- * leaderboard with the best three scorers, providers and Men of the Match beside it.
+ * winners once they are published) with the chasers beside it, the latest Player of the Day and
+ * of the Week, the month in numbers, then the leaderboard with the best three scorers, providers
+ * and Men of the Match beside it.
  */
 export default function RankingsOverview({ month, board, onBoard, awards, photos, meId, onPlayer, onTab }: Props) {
     const running = month === currentClubMonth();
@@ -254,6 +256,7 @@ export default function RankingsOverview({ month, board, onBoard, awards, photos
                     </button>
                 }
             />
+            <PeriodAwards photos={photos} onPlayer={onPlayer} />
             <MonthTiles month={month} rankings={monthRankings} previous={previous} />
             <div className="rk-split">
                 <div className="rk-stack">

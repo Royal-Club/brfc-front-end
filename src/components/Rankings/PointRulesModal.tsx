@@ -57,6 +57,14 @@ export default function PointRulesModal({ open, onClose }: Props) {
                 still level, an admin decides. Monthly awards never change all-time points.
             </p>
 
+            <h4 style={{ margin: "16px 0 4px" }}>Player of the Day and of the Week</h4>
+            <p style={{ margin: 0 }}>
+                The most points across a match day's completed matches, and across a week's (Monday to Sunday). A session that
+                runs past midnight counts as one match day. Level players are separated as for Player of the Month; if they are
+                still level, they share it. A day is decided once its last match is played, a week once it is over. Neither
+                adds points; both earn a badge on the player's profile.
+            </p>
+
             <h4 style={{ margin: "16px 0 4px" }}>Good to know</h4>
             <ul style={{ margin: 0, paddingLeft: 18 }}>
                 <li>Everyone on a team's match roster earns participation, result and clean-sheet points.</li>

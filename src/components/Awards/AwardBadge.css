@@ -1,0 +1,185 @@
+/* Award badges: a medallion in a laurel wreath, as on the Player of the Month podium, with the
+   award's name on a ribbon across its foot. Everything is sized from --ab-size, so one badge reads
+   the same from the match page to the profile. Navy and metal in either app theme. */
+
+.ab {
+    --ab-size: 112px;
+    position: relative;
+    display: inline-block;
+    flex: none;
+    width: var(--ab-size);
+    height: var(--ab-size);
+    vertical-align: middle;
+    line-height: 0;
+}
+
+.ab__medal {
+    position: absolute;
+    inset: 0;
+}
+
+.ab__wreath {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+}
+
+/* The medallion: navy, ringed in the badge's metal, inside the wreath. */
+.ab__disc {
+    position: absolute;
+    left: 19%;
+    top: 17%;
+    width: 62%;
+    height: 62%;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 28%, #2E4475 0%, #1B2A4A 45%, #0B1428 100%);
+    box-shadow:
+        0 0 0 calc(var(--ab-size) * 0.022) var(--ab-metal),
+        0 0 0 calc(var(--ab-size) * 0.034) rgba(0, 0, 0, 0.35),
+        inset 0 calc(var(--ab-size) * 0.02) calc(var(--ab-size) * 0.05) rgba(0, 0, 0, 0.55),
+        0 calc(var(--ab-size) * 0.03) calc(var(--ab-size) * 0.08) rgba(0, 0, 0, 0.4);
+}
+
+/* The emblem sits high: the ribbon covers the medallion's foot. */
+.ab__emblem {
+    width: 68%;
+    height: 68%;
+    transform: translateY(-14%);
+    filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.55));
+}
+
+.ab__portrait {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    background: #24365C;
+}
+
+.ab__portrait img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 20%;
+}
+
+/* Initials sit high, like the emblem, clear of the ribbon. */
+.ab__initials {
+    transform: translateY(-16%);
+    color: #D8BC84;
+    font-size: calc(var(--ab-size) * 0.17);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 0.5px;
+}
+
+/* The ribbon: a band in front, its tails folded behind. */
+.ab__ribbon {
+    position: absolute;
+    left: -7%;
+    top: 63%;
+    width: 114%;
+    height: auto;
+    overflow: visible;
+    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5));
+}
+
+.ab__ribbon text {
+    font-family: inherit;
+    text-transform: uppercase;
+}
+
+.ab__kicker {
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: 1.4px;
+}
+
+.ab__word {
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    paint-order: stroke;
+    stroke: rgba(0, 0, 0, 0.45);
+    stroke-width: 1.6px;
+}
+
+/* Ribbon colours: each award its own, as in the club's badge set. */
+.ab--onyx { --ab-band-a: #353B48; --ab-band-b: #0B0E14; --ab-tail: #1A1E27; --ab-kicker: #F5D56E; }
+.ab--amber { --ab-band-a: #F7CE5B; --ab-band-b: #B7791F; --ab-tail: #8F5B12; --ab-kicker: #1B2A4A; }
+.ab--royal { --ab-band-a: #3D7BEA; --ab-band-b: #163B8C; --ab-tail: #102B66; --ab-kicker: #FFFFFF; }
+.ab--crimson { --ab-band-a: #D8434D; --ab-band-b: #7A1219; --ab-tail: #5A0D12; --ab-kicker: #F5D56E; }
+.ab--slate { --ab-band-a: #56617A; --ab-band-b: #262C38; --ab-tail: #1C212B; --ab-kicker: #E6EAF2; }
+
+/* The band's gradient takes the ribbon colour from the badge's class. */
+.ab__band-a {
+    stop-color: var(--ab-band-a);
+}
+
+.ab__band-b {
+    stop-color: var(--ab-band-b);
+}
+
+.ab__tail {
+    fill: var(--ab-tail);
+}
+
+.ab__fold {
+    fill: #000;
+    opacity: 0.45;
+}
+
+.ab__kicker {
+    fill: var(--ab-kicker);
+}
+
+/* On the amber ribbon the gold word would vanish: navy instead. */
+.ab--amber .ab__word {
+    fill: #14213D;
+    stroke: rgba(255, 255, 255, 0.35);
+}
+
+/* Times earned, as a gold pill on the medallion's shoulder. */
+.ab__count {
+    position: absolute;
+    right: 4%;
+    top: 4%;
+    min-width: calc(var(--ab-size) * 0.26);
+    padding: calc(var(--ab-size) * 0.018) calc(var(--ab-size) * 0.05);
+    border-radius: 999px;
+    background: linear-gradient(180deg, #F5D56E, #C99A2E);
+    color: #14213D;
+    font-size: max(10px, calc(var(--ab-size) * 0.12));
+    font-weight: 900;
+    line-height: 1.15;
+    text-align: center;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* Not earned yet: the shape is there to aim for, without its colour. */
+.ab--locked .ab__medal,
+.ab--locked .ab__ribbon {
+    filter: grayscale(1) brightness(0.55);
+    opacity: 0.6;
+}
+
+.ab__lock {
+    position: absolute;
+    left: 50%;
+    top: 40%;
+    display: grid;
+    place-items: center;
+    width: calc(var(--ab-size) * 0.26);
+    height: calc(var(--ab-size) * 0.26);
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: rgba(11, 20, 40, 0.85);
+    border: 1px solid rgba(216, 188, 132, 0.45);
+    color: #D8BC84;
+    font-size: calc(var(--ab-size) * 0.12);
+    line-height: 0;
+}

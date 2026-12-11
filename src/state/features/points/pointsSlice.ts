@@ -1,8 +1,11 @@
 import apiSlice from "../../api/apiSlice";
 import {
+  AwardPeriod,
   IApiEnvelope,
   IMatchPoints,
   IMonthlyAward,
+  IPeriodAward,
+  IPlayerBadges,
   IPlayerPointsSummary,
   IPointRule,
   IPointsAuditEntry,
@@ -117,6 +120,21 @@ export const pointsApi = apiWithTags.injectEndpoints({
       invalidatesTags: ["points"],
     }),
 
+    /** The latest days or weeks with completed matches, newest first: the running one leads. */
+    getPeriodAwards: builder.query<IPeriodAward[], { period: AwardPeriod; limit?: number }>({
+      query: ({ period, limit }) => ({
+        url: `/points/period-awards/${period.toLowerCase()}${limit ? `?limit=${limit}` : ""}`,
+      }),
+      transformResponse: unwrap<IPeriodAward[]>,
+      providesTags: ["points"],
+    }),
+
+    getPlayerBadges: builder.query<IPlayerBadges, { playerId: number }>({
+      query: ({ playerId }) => ({ url: `/points/players/${playerId}/badges` }),
+      transformResponse: unwrap<IPlayerBadges>,
+      providesTags: ["points"],
+    }),
+
     getPointsAudit: builder.query<IPointsAuditEntry[], { matchId?: number; month?: string }>({
       query: ({ matchId, month }) => {
         const params = new URLSearchParams();
@@ -146,5 +164,7 @@ export const {
   useCalculateAwardMutation,
   usePublishAwardMutation,
   useOrderAwardTieMutation,
+  useGetPeriodAwardsQuery,
+  useGetPlayerBadgesQuery,
   useGetPointsAuditQuery,
 } = pointsApi;

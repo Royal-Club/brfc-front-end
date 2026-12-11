@@ -32,6 +32,7 @@ import { normalizeErrorMessage } from "../../utils/normalizeErrorMessage";
 import PlayerAvatar from "../Util/PlayerAvatar";
 import SettingsModal, { SettingsTab } from "../CommonAtoms/SettingsModal";
 import { RolePill, byRank } from "../Admin/roleMeta";
+import TrophyCabinet from "../Awards/TrophyCabinet";
 import glovesImage from "../../assets/red-gloves.png";
 import PositionPitch from "./PositionPitch";
 import {
@@ -1436,6 +1437,8 @@ export default function UserProfile() {
                 {highlightsBlock}
                 {infoBlock}
             </section>
+
+            {viewingId > 0 && <TrophyCabinet playerId={viewingId} isOwn={isOwn} />}
 
             {/* Only on a phone: the cards as tabs, one at a time. */}
             <div className="pf-board__tabs pf-tabbar club-rise">
