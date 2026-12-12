@@ -144,9 +144,9 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
   const userImage = useSelector(selectUserImage);
   const { logout } = useAuthHook();
 
-  // Root path renders the Dashboard, so highlight the Dashboard item there.
+  // The root path opens the rankings overview, so highlight its item there.
   const currentPath =
-    location.pathname === "/" ? "/dashboard" : location.pathname;
+    location.pathname === "/" ? "/rankings" : location.pathname;
   // A detail page (a resource, a tournament's RSVP or team building) keeps its section highlighted.
   const selectedKey =
     currentPath === "/rankings"

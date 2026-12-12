@@ -168,7 +168,7 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
     };
 
     const isOnStatisticsPage = location.pathname === "/player-statistics";
-    const isOnDashboard = location.pathname === "/" || location.pathname === "/dashboard";
+    const isOnDashboard = location.pathname === "/dashboard";
     const isOnTournamentList = location.pathname === "/tournaments";
     const isOnTeamBuilding = location.pathname.startsWith("/tournaments/team-building/");
     const isOnJoinTournament = location.pathname.startsWith("/tournaments/join-tournament/");
@@ -307,7 +307,8 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
                     >
                     <Routes>
                         <Route path="/" element={<ContentOutlet />}>
-                            <Route index element={<Dashboard isDarkMode={isDarkMode} />} />
+                            {/* Home is the rankings overview; the dashboard keeps its own address. */}
+                            <Route index element={<Navigate to="/rankings" replace />} />
                             <Route
                                 path="/tournament-viewer"
                                 element={<TournamentViewerPage />}
