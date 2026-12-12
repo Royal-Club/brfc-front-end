@@ -16,6 +16,7 @@ import MatchScoreboard, { statusInfo } from "./MatchScoreboard";
 import MatchLivePanel from "./MatchLivePanel";
 import MatchFormationsPanel from "../Formation/MatchFormationsPanel";
 import MotmPanel from "./MotmPanel";
+import MatchStatsPanel from "./MatchStatsPanel";
 import "./MatchDetailsPage.css";
 
 type MatchTab = "events" | "lineups" | "control";
@@ -82,7 +83,8 @@ export default function MatchDetailsPage() {
     });
   }
 
-  const eventCount = (eventsData?.content || []).filter(
+  const events = eventsData?.content || [];
+  const eventCount = events.filter(
     (event) => event.eventType !== "MATCH_STARTED" && event.eventType !== "MATCH_COMPLETED"
   ).length;
   const live = match.matchStatus === "ONGOING";
@@ -90,7 +92,7 @@ export default function MatchDetailsPage() {
   const showMotm = ["ONGOING", "PAUSED", "COMPLETED"].includes(String(match.matchStatus));
   const eventsKey = [
     match.matchStatus,
-    ...(eventsData?.content || []).map(
+    ...events.map(
       (event) => `${event.id}:${event.eventType}:${event.playerId ?? ""}:${event.relatedPlayerId ?? ""}:${event.teamId ?? ""}`
     ),
   ].join("|");
@@ -128,43 +130,56 @@ export default function MatchDetailsPage() {
     matchStatus: match.matchStatus,
   };
 
-  // Navy panels in either app theme, so the controls inside them take the dark palette.
+  // Navy panels in either app theme, so the controls inside them take the dark palette. The
+  // scoreboard and the tabs make one header card.
   return (
     <ConfigProvider theme={PANEL_THEME}>
       <div className="mx-page">
-        <MatchScoreboard
-          match={match}
-          isAdmin={canConduct}
-          isSuperAdmin={superAdmin}
-          onRefresh={handleRefresh}
-        />
+        <div className="mx-head">
+          <MatchScoreboard
+            match={match}
+            isAdmin={canConduct}
+            isSuperAdmin={superAdmin}
+            onRefresh={handleRefresh}
+          />
 
-        <div className="mx-tabs" role="tablist" aria-label="Match">
-          {tabs.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              role="tab"
-              id={`mx-tab-${tab.key}`}
-              aria-selected={activeTab === tab.key}
-              aria-controls={`mx-view-${tab.key}`}
-              className={`mx-tab${activeTab === tab.key ? " is-on" : ""}`}
-              onClick={() => openTab(tab.key)}
-            >
-              {tab.icon}
-              <span className="mx-tab__label">{tab.label}</span>
-              <span className="mx-tab__short">{tab.short}</span>
-              {tab.count !== undefined && <span className="mx-tab__count">{tab.count}</span>}
-              {tab.dot && <span className="mx-tab__live" aria-label="Live" />}
-            </button>
-          ))}
+          <div className="mx-tabs" role="tablist" aria-label="Match">
+            {tabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                id={`mx-tab-${tab.key}`}
+                aria-selected={activeTab === tab.key}
+                aria-controls={`mx-view-${tab.key}`}
+                className={`mx-tab${activeTab === tab.key ? " is-on" : ""}`}
+                onClick={() => openTab(tab.key)}
+              >
+                {tab.icon}
+                <span className="mx-tab__label">{tab.label}</span>
+                <span className="mx-tab__short">{tab.short}</span>
+                {tab.count !== undefined && <span className="mx-tab__count">{tab.count}</span>}
+                {tab.dot && <span className="mx-tab__live" aria-label="Live" />}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="mx-view" role="tabpanel" id={`mx-view-${activeTab}`} aria-labelledby={`mx-tab-${activeTab}`}>
+          {/* Once the match is under way: the sides compared over the timeline, Man of the Match beside them. */}
           {activeTab === "events" &&
             (showMotm ? (
               <div className={`mx-eventsview${match.matchStatus === "COMPLETED" ? " mx-eventsview--done" : ""}`}>
-                <MatchEventTimeline {...timelineProps} />
+                <div className="mx-eventsview__main">
+                  <MatchStatsPanel
+                    events={events}
+                    homeTeamId={match.homeTeamId}
+                    awayTeamId={match.awayTeamId}
+                    homeTeamName={match.homeTeamName}
+                    awayTeamName={match.awayTeamName}
+                  />
+                  <MatchEventTimeline {...timelineProps} />
+                </div>
                 <MotmPanel matchId={match.id} eventsKey={eventsKey} canConduct={canConduct} />
               </div>
             ) : (
