@@ -172,7 +172,8 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
     const isOnTournamentList = location.pathname === "/tournaments";
     const isOnTeamBuilding = location.pathname.startsWith("/tournaments/team-building/");
     const isOnJoinTournament = location.pathname.startsWith("/tournaments/join-tournament/");
-    const isOnRankings = location.pathname === "/rankings";
+    // The rankings and a player's points page under it.
+    const isOnRankings = location.pathname === "/rankings" || location.pathname.startsWith("/rankings/");
     // These pages open straight onto their own full-width header. Profile and logout stay in the
     // sidebar footer, and the sidebar has the collapse button. Phones keep the bar, because its
     // button is the only way to open the menu there.
