@@ -1,150 +1,29 @@
 import React, { useMemo, useState } from "react";
 import { ConfigProvider, Segmented, Select, Spin } from "antd";
-import { ArrowLeftOutlined, CalendarOutlined, StarFilled } from "@ant-design/icons";
+import { ArrowLeftOutlined, CalendarOutlined, CrownFilled, FireFilled } from "@ant-design/icons";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useGetPlayerPointsQuery } from "../../state/features/points/pointsSlice";
-import { IMatchPointsRow, IMonthPointsRow, IPeriodPointsSummary, IPointBreakdownLine } from "../../state/features/points/pointsTypes";
+import { IMonthPointsRow, IPeriodPointsSummary } from "../../state/features/points/pointsTypes";
 import usePlayerPhotos from "../../hooks/usePlayerPhotos";
-import { getMatchDateParts } from "../../utils/matchTime";
 import { normalizeErrorMessage } from "../../utils/normalizeErrorMessage";
 import { PANEL_THEME } from "../../theme/panelTheme";
-import { Chip, Face } from "./RankingRows";
-import { MonthlyPointsChart, PointsShare, StatTiles } from "./PlayerPointsCharts";
-import { MEDAL_COLOR, PLACE_LABEL, currentClubMonth, monthLabel, recentMonths, signed } from "./pointsUtils";
+import { Face } from "./RankingRows";
+import { MatchLog } from "./MatchLog";
+import { PointBreakdown } from "./PointBreakdown";
+import LitTiles from "./LitTiles";
+import { MonthlyPointsChart, PointsShare } from "./PlayerPointsCharts";
+import PlayerStatBoard from "./PlayerStatBoard";
+import { BarsIcon, CalendarIcon } from "./SportIcons";
+import { MEDAL_COLOR, PLACE_LABEL, currentClubMonth, monthLabel, recentMonths } from "./pointsUtils";
 import "./Rankings.css";
-
-/** Short names for a match's scoring lines; the result itself is shown by the W/D/L mark. */
-const LINE_SHORT: Record<string, string> = {
-    CLEAN_SHEET: "CS",
-    GOAL: "G",
-    ASSIST: "A",
-    HAT_TRICK: "Hat-trick",
-    PENALTY_SAVE: "Pen save",
-    MOTM: "MOTM",
-    YELLOW_CARD: "YC",
-    RED_CARD: "RC",
-    OWN_GOAL: "OG",
-};
-
-const tone = (points: number) => (points > 0 ? "pos" : points < 0 ? "neg" : "zero");
 
 const rankText = (summary: IPeriodPointsSummary) =>
     summary.rank ? `${summary.tied ? "Joint " : ""}#${summary.rank} of ${summary.rankedPlayers}` : "Not ranked yet";
 
-function Breakdown({ lines, showAll }: { lines: IPointBreakdownLine[]; showAll: boolean }) {
-    const shown = showAll ? lines : lines.filter((l) => l.count !== 0 || l.points !== 0);
-    const total = lines.reduce((sum, l) => sum + l.points, 0);
-    const individual = lines.filter((l) => l.countsForMotm).reduce((sum, l) => sum + l.points, 0);
-    return (
-        <table className="rk-break">
-            <thead>
-                <tr>
-                    <th>For</th>
-                    <th className="num">Count</th>
-                    <th className="num">Each</th>
-                    <th className="num">Points</th>
-                </tr>
-            </thead>
-            <tbody>
-                {shown.length === 0 ? (
-                    <tr>
-                        <td colSpan={4} className="zero">
-                            No points in this period.
-                        </td>
-                    </tr>
-                ) : (
-                    shown.map((line) => (
-                        <tr key={line.key}>
-                            <td>
-                                {line.label}
-                                {line.countsForMotm && (
-                                    <span className="rk-break__motm" title="Counts towards Man of the Match">
-                                        MOTM
-                                    </span>
-                                )}
-                                {line.note && <span className="rk-break__note">{line.note}</span>}
-                            </td>
-                            <td className="num">{line.count}</td>
-                            <td className="num zero">{signed(line.unitPoints)}</td>
-                            <td className={`num ${tone(line.points)}`}>{signed(line.points)}</td>
-                        </tr>
-                    ))
-                )}
-            </tbody>
-            <tfoot>
-                <tr>
-                    <td colSpan={3}>
-                        Total
-                        <span className="rk-break__note">Individual points, the Man of the Match basis: {individual}</span>
-                    </td>
-                    <td className="num rk-gold">{total}</td>
-                </tr>
-            </tfoot>
-        </table>
-    );
-}
-
-function MatchRow({
-    match,
-    open,
-    onToggle,
-    onOpenMatch,
-}: {
-    match: IMatchPointsRow;
-    open: boolean;
-    onToggle: () => void;
-    onOpenMatch: () => void;
-}) {
-    const date = getMatchDateParts(match.matchDate);
-    const result = match.result === "WIN" ? "W" : match.result === "DRAW" ? "D" : "L";
-    const shootout = match.teamPenalties != null && match.opponentPenalties != null;
-    const chips = match.breakdown.filter((l) => LINE_SHORT[l.key] && l.count > 0);
-    return (
-        <li>
-            <button type="button" className="rk-mrow" aria-expanded={open} onClick={onToggle}>
-                <span className="rk-mrow__date">
-                    <b>
-                        {date?.day} {date?.month}
-                    </b>
-                    {date?.year}
-                </span>
-                <span className="rk-who">
-                    <b>
-                        <span className={`rk-res rk-res--${match.result}`} aria-label={match.result.toLowerCase()}>
-                            {result}
-                        </span>
-                        {match.teamScore}–{match.opponentScore}
-                        {shootout ? ` (${match.teamPenalties}–${match.opponentPenalties} pens)` : ""} vs {match.opponentName ?? "—"}
-                        {match.motm && <StarFilled className="rk-motm-star" style={{ marginLeft: 6 }} aria-label="Man of the Match" />}
-                    </b>
-                    <small>
-                        {[match.teamName, match.tournamentName, match.matchOrder ? `Match ${match.matchOrder}` : null]
-                            .filter(Boolean)
-                            .join(" · ")}
-                    </small>
-                </span>
-                <span className="rk-chips">
-                    {chips.map((l) => (
-                        <Chip key={l.key} label={LINE_SHORT[l.key]} value={l.key === "MOTM" || l.key === "CLEAN_SHEET" ? "✓" : l.count} />
-                    ))}
-                </span>
-                <span className="rk-val">
-                    <b>{match.totalPoints}</b>
-                    <small>pts</small>
-                </span>
-            </button>
-            {open && (
-                <div className="rk-mrow__more">
-                    <Breakdown lines={match.breakdown} showAll={false} />
-                    <div className="rk-award__foot" style={{ borderTop: 0, paddingTop: 6 }}>
-                        <button type="button" className="rk-link" onClick={onOpenMatch}>
-                            Open the match
-                        </button>
-                    </div>
-                </div>
-            )}
-        </li>
-    );
+/** Where the player stands in the period, gold on the podium. */
+function RankPill({ summary }: { summary: IPeriodPointsSummary }) {
+    const podium = summary.rank != null && summary.rank <= 3;
+    return <span className={`rk-kpit__rank${podium ? " is-podium" : ""}`}>{rankText(summary)}</span>;
 }
 
 type MatchFilter = "all" | "month" | "motm";
@@ -162,7 +41,6 @@ export default function PlayerPointsPage() {
     const [period, setPeriod] = useState<"allTime" | "month">("allTime");
     const [showAll, setShowAll] = useState(false);
     const [filter, setFilter] = useState<MatchFilter>("all");
-    const [openMatch, setOpenMatch] = useState<number | null>(null);
 
     const setMonth = (value: string) => {
         const next = new URLSearchParams(params);
@@ -233,46 +111,61 @@ export default function PlayerPointsPage() {
                 </div>
             </header>
 
-            <section className="rk-panel" aria-label="Summary">
-                <div className="rk-kpis">
-                    <div className="rk-kpi">
-                        <small>All-time points</small>
-                        <b className="rk-gold">{data.allTime.points}</b>
-                        <span>{rankText(data.allTime)}</span>
-                    </div>
-                    <div className="rk-kpi">
-                        <small>{monthLabel(month)}</small>
-                        <b>{data.monthSummary.points}</b>
-                        <span>{rankText(data.monthSummary)}</span>
-                    </div>
-                    <div className="rk-kpi">
-                        <small>Best month</small>
-                        <b>{bestMonth ? bestMonth.points : 0}</b>
-                        <span>{bestMonth ? monthLabel(bestMonth.month) : "No points yet"}</span>
-                    </div>
-                    <div className="rk-kpi">
-                        <small>Player of the Month</small>
-                        <b>{data.awards.length}</b>
-                        <span>
-                            {medals.some(Boolean)
-                                ? medals
-                                      .map((n, i) => (n ? `${n}× ${PLACE_LABEL[i]}` : null))
-                                      .filter(Boolean)
-                                      .join(" · ")
-                                : "No podium yet"}
-                        </span>
-                    </div>
-                </div>
-                {/* All-time counts: what the points are made of. */}
-                <StatTiles lines={data.allTime.breakdown} />
-            </section>
+            {/* The headline numbers on lit tiles, then the record as a stat board. */}
+            <LitTiles
+                className="rk-kpit--4"
+                label="Points in numbers"
+                tiles={[
+                    {
+                        icon: <BarsIcon />,
+                        tone: "#E2B93B",
+                        label: "All-time points",
+                        value: data.allTime.points,
+                        extra: <RankPill summary={data.allTime} />,
+                    },
+                    {
+                        icon: <CalendarIcon />,
+                        tone: "#3D8BFF",
+                        label: monthLabel(month),
+                        value: data.monthSummary.points,
+                        extra: <RankPill summary={data.monthSummary} />,
+                    },
+                    {
+                        icon: <FireFilled />,
+                        tone: "#F2763A",
+                        ink: "#FF9A5C",
+                        label: "Best month",
+                        value: bestMonth ? bestMonth.points : 0,
+                        extra: <span className="rk-kpit__delta rk-faint">{bestMonth ? monthLabel(bestMonth.month, true) : "No points yet"}</span>,
+                    },
+                    {
+                        icon: <CrownFilled />,
+                        tone: "#9B7BFF",
+                        ink: "#B9A2FF",
+                        label: "Player of the Month",
+                        value: data.awards.length,
+                        extra: (
+                            <span className="rk-kpit__delta rk-faint">
+                                {medals.some(Boolean)
+                                    ? medals
+                                          .map((n, i) => (n ? `${n}× ${PLACE_LABEL[i]}` : null))
+                                          .filter(Boolean)
+                                          .join(" · ")
+                                    : "No podium yet"}
+                            </span>
+                        ),
+                    },
+                ]}
+            />
+            <PlayerStatBoard lines={data.allTime.breakdown} points={data.allTime.points} />
 
-            {/* Breakdown, matches and charts: three columns on a wide screen, stacked on a narrow one. */}
-            <div className="rk-pgrid">
-                <section className="rk-panel rk-pgrid__break" aria-label="Point breakdown">
+            {/* What the points are made of and how they came: three panels of one height on a wide
+                screen, the breakdown beside the sources over the chart on a mid one, stacked on a narrow one. */}
+            <div className="rk-insights">
+                <section className="rk-panel rk-insights__break" aria-label="Point breakdown">
                     <div className="rk-phead">
                         <h2>Point breakdown</h2>
-                        <span className="rk-phead__meta" style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                        <span className="rk-phead__meta rk-phead__tools">
                             <button type="button" className="rk-link" onClick={() => setShowAll((v) => !v)}>
                                 {showAll ? "Hide unused rules" : "Every rule"}
                             </button>
@@ -287,57 +180,18 @@ export default function PlayerPointsPage() {
                             />
                         </span>
                     </div>
-                    <Breakdown lines={summary.breakdown} showAll={showAll} />
+                    <PointBreakdown lines={summary.breakdown} showAll={showAll} />
                 </section>
 
-                <section className="rk-panel rk-pgrid__match" aria-label="Match by match">
+                <section className="rk-panel rk-insights__trend" aria-label="Points by month">
                     <div className="rk-phead">
-                        <h2>Match by match</h2>
-                        <span className="rk-phead__meta">
-                            <Segmented
-                                size="small"
-                                value={filter}
-                                onChange={(v) => setFilter(v as MatchFilter)}
-                                options={[
-                                    { value: "all", label: `All (${data.matches.length})` },
-                                    { value: "month", label: monthLabel(month, true) },
-                                    { value: "motm", label: "MOTM" },
-                                ]}
-                            />
-                        </span>
+                        <h2>Points by month</h2>
+                        <span className="rk-phead__meta">Pick a month to open it</span>
                     </div>
-                    {matches.length === 0 ? (
-                        <div className="rk-empty">
-                            {filter === "motm"
-                                ? "No Man of the Match awards yet."
-                                : filter === "month"
-                                  ? `No completed matches in ${monthLabel(month)}.`
-                                  : "No completed matches yet."}
-                        </div>
-                    ) : (
-                        <ul className="rk-months" style={{ padding: 0 }}>
-                            {matches.map((m) => (
-                                <MatchRow
-                                    key={m.matchId}
-                                    match={m}
-                                    open={openMatch === m.matchId}
-                                    onToggle={() => setOpenMatch(openMatch === m.matchId ? null : m.matchId)}
-                                    onOpenMatch={() => navigate(`/fixtures/${m.matchId}`)}
-                                />
-                            ))}
-                        </ul>
-                    )}
+                    <MonthlyPointsChart rows={data.months} selected={month} onSelect={setMonth} />
                 </section>
 
-                <div className="rk-stack rk-pgrid__side">
-                    <section className="rk-panel" aria-label="Points by month">
-                        <div className="rk-phead">
-                            <h2>Points by month</h2>
-                            <span className="rk-phead__meta">Pick a month to open it</span>
-                        </div>
-                        <MonthlyPointsChart rows={data.months} selected={month} onSelect={setMonth} />
-                    </section>
-
+                <div className="rk-stack rk-insights__side">
                     <section className="rk-panel" aria-label="Where the points come from">
                         <div className="rk-phead">
                             <h2>Where the points come from</h2>
@@ -374,6 +228,36 @@ export default function PlayerPointsPage() {
                     </section>
                 </div>
             </div>
+
+            {/* Every match, full width, under a title row for each month. */}
+            <section className="rk-panel" aria-label="Match by match">
+                <div className="rk-phead">
+                    <h2>Match by match</h2>
+                    <span className="rk-phead__meta">
+                        <Segmented
+                            size="small"
+                            value={filter}
+                            onChange={(v) => setFilter(v as MatchFilter)}
+                            options={[
+                                { value: "all", label: `All (${data.matches.length})` },
+                                { value: "month", label: monthLabel(month, true) },
+                                { value: "motm", label: "MOTM" },
+                            ]}
+                        />
+                    </span>
+                </div>
+                <MatchLog
+                    matches={matches}
+                    emptyText={
+                        filter === "motm"
+                            ? "No Man of the Match awards yet."
+                            : filter === "month"
+                              ? `No completed matches in ${monthLabel(month)}.`
+                              : "No completed matches yet."
+                    }
+                    onOpenMatch={(matchId) => navigate(`/fixtures/${matchId}`)}
+                />
+            </section>
         </>,
     );
 }

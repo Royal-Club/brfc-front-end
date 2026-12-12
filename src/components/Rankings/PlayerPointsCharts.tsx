@@ -3,44 +3,6 @@ import { Tooltip } from "antd";
 import { IMonthPointsRow, IPointBreakdownLine } from "../../state/features/points/pointsTypes";
 import { currentClubMonth, monthLabel, shiftMonth, signed } from "./pointsUtils";
 
-const countOf = (lines: IPointBreakdownLine[], key: string) => lines.find((l) => l.key === key)?.count ?? 0;
-
-const TILES: Array<[string, string]> = [
-    ["PARTICIPATION", "Matches"],
-    ["WIN", "Wins"],
-    ["DRAW", "Draws"],
-    ["CLEAN_SHEET", "Clean sheets"],
-    ["GOAL", "Goals"],
-    ["ASSIST", "Assists"],
-    ["HAT_TRICK", "Hat-tricks"],
-    ["PENALTY_SAVE", "Pen saves"],
-    ["MOTM", "MOTM"],
-    ["YELLOW_CARD", "Yellow"],
-    ["RED_CARD", "Red"],
-    ["OWN_GOAL", "Own goals"],
-];
-
-/** Every count the points are made of, one small tile each. */
-export function StatTiles({ lines }: { lines: IPointBreakdownLine[] }) {
-    return (
-        <dl className="rk-tiles" style={{ margin: 0 }}>
-            {TILES.map(([key, label]) => {
-                const value = countOf(lines, key);
-                return (
-                    <div key={key} className={`rk-tile${value === 0 ? " rk-tile--zero" : ""}`}>
-                        <dt>
-                            <small>{label}</small>
-                        </dt>
-                        <dd style={{ margin: 0 }}>
-                            <b>{value}</b>
-                        </dd>
-                    </div>
-                );
-            })}
-        </dl>
-    );
-}
-
 const MAX_MONTHS = 12;
 const MIN_MONTHS = 6;
 
@@ -57,8 +19,9 @@ const monthRange = (rows: IMonthPointsRow[]): string[] => {
 };
 
 /**
- * Points month by month, oldest on the left: one column each, the chosen month brightest. A column
- * opens its month; hovering one gives its numbers.
+ * Points month by month, oldest on the left: one column each, the chosen month brightest. Only the
+ * chosen month and the best one carry their number; hovering any column gives its numbers, and a
+ * column opens its month. The plot takes the height its panel gives it.
  */
 export function MonthlyPointsChart({
     rows,
@@ -71,12 +34,15 @@ export function MonthlyPointsChart({
 }) {
     const byMonth = new Map(rows.map((r) => [r.month, r]));
     const months = monthRange(rows);
-    const max = Math.max(1, ...months.map((m) => byMonth.get(m)?.points ?? 0));
+    const pointsIn = (m: string) => byMonth.get(m)?.points ?? 0;
+    const max = Math.max(1, ...months.map(pointsIn));
+    const best = months.find((m) => pointsIn(m) === max && pointsIn(m) > 0);
     return (
         <div className="rk-chart">
             <div className="rk-chart__plot">
                 <div className="rk-chart__grid" aria-hidden>
-                    <span>{max}</span>
+                    <span style={{ bottom: "100%" }} />
+                    <span style={{ bottom: "50%" }} />
                 </div>
                 {months.map((m) => {
                     const row = byMonth.get(m);
@@ -94,8 +60,17 @@ export function MonthlyPointsChart({
                                 aria-label={detail}
                                 onClick={() => onSelect(m)}
                             >
-                                {on && <span className="rk-chart__val">{points}</span>}
-                                <span className="rk-chart__bar" style={{ height: `${(Math.max(0, points) / max) * 100}%` }} />
+                                <span
+                                    className="rk-chart__bar"
+                                    data-testid="chart-bar"
+                                    style={{ height: `${(Math.max(0, points) / max) * 100}%` }}
+                                >
+                                    {(on || m === best) && (
+                                        <span className="rk-chart__val" data-testid="chart-value">
+                                            {points}
+                                        </span>
+                                    )}
+                                </span>
                             </button>
                         </Tooltip>
                     );

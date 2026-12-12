@@ -1,4 +1,4 @@
-import React, { ReactNode, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Segmented, Select, Spin } from "antd";
 import { ArrowRightOutlined, TeamOutlined, TrophyFilled } from "@ant-design/icons";
 import { useGetRankingsQuery } from "../../state/features/points/pointsSlice";
@@ -7,6 +7,7 @@ import { IMonthlyAward, IRankingRow, IRankings } from "../../state/features/poin
 import { GROUP_LABEL, PositionGroup, positionGroup } from "../../utils/playerStatsUtils";
 import AwardSpotlights from "../Awards/AwardSpotlights";
 import DayAwardHistory from "../Awards/DayAwardHistory";
+import LitTiles, { LitTile } from "./LitTiles";
 import PerformanceTrend from "./PerformanceTrend";
 import PodiumChase from "./PodiumChase";
 import PotmHero, { heroPodium } from "./PotmHero";
@@ -34,7 +35,7 @@ function MonthTiles({ month, rankings, previous }: { month: string; rankings?: I
     // A running month is only part-way through: set against a whole month it would always look like a fall.
     const change = !running && before ? Math.round(((points - before) / before) * 100) : null;
     // A tile is lit in its tone; its icon may shine in a lighter ink of its own.
-    const tiles: Array<{ icon: ReactNode; tone: string; ink?: string; label: string; value: number; extra?: ReactNode }> = [
+    const tiles: LitTile[] = [
         {
             icon: <BarsIcon />,
             tone: "#3D8BFF",
@@ -57,24 +58,7 @@ function MonthTiles({ month, rankings, previous }: { month: string; rankings?: I
         { icon: <BootIcon size="1.2em" />, tone: "#3D9BFF", ink: "#3CC4FF", label: "Assists", value: sumOf(rows, (r) => r.assists) },
         { icon: <TrophyIcon />, tone: "#E2B93B", label: "MOTM", value: sumOf(rows, (r) => r.motmAwards) },
     ];
-    return (
-        <ul className="rk-kpit" aria-label={`${monthLabel(month)} in numbers`}>
-            {tiles.map((tile) => (
-                <li key={tile.label} className="rk-kpit__tile" style={{ ["--tone" as string]: tile.tone, ["--ink" as string]: tile.ink ?? tile.tone }}>
-                    <span className="rk-kpit__icon" aria-hidden>
-                        {tile.icon}
-                    </span>
-                    <span className="rk-kpit__text">
-                        <small>{tile.label}</small>
-                        <span className="rk-kpit__value">
-                            <b>{tile.value}</b>
-                            {tile.extra}
-                        </span>
-                    </span>
-                </li>
-            ))}
-        </ul>
-    );
+    return <LitTiles tiles={tiles} label={`${monthLabel(month)} in numbers`} />;
 }
 
 type PositionFilter = "ALL" | PositionGroup;

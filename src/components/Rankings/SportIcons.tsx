@@ -187,6 +187,38 @@ export function TrophyIcon(props: IconProps) {
     );
 }
 
+/** Clean sheets: a goalkeeper's glove, fingers up, the thumb out to the left and a strap at the wrist. */
+export function GloveIcon(props: IconProps) {
+    return (
+        <Icon {...props}>
+            {[
+                [9.2, 5.2, 11],
+                [13.2, 3, 13],
+                [17.2, 3.6, 12.5],
+                [21.2, 6.4, 10],
+            ].map(([x, y, h]) => (
+                <rect key={x} x={x} y={y} width={3.6} height={h} rx={1.8} />
+            ))}
+            <rect x={9.2} y={12} width={15.6} height={11.5} rx={4} />
+            <rect x={3.6} y={12.6} width={4.2} height={10} rx={2.1} transform="rotate(-32 5.7 17.6)" />
+            <rect x={10.2} y={23.2} width={13.6} height={5.8} rx={1.6} />
+            <rect x={10.2} y={23.2} width={13.6} height={1.4} fill="rgba(10, 16, 30, 0.55)" />
+            <path d="M11 7.5V14M15 5.5V13M19 6V13" fill="none" stroke="#FFFFFF" strokeWidth={1} opacity={0.35} strokeLinecap="round" />
+        </Icon>
+    );
+}
+
+/** Discipline: a card held up, another behind it. */
+export function CardsIcon(props: IconProps) {
+    return (
+        <Icon {...props}>
+            <rect x={5.5} y={5.5} width={13} height={19} rx={2.2} transform="rotate(-14 12 15)" opacity={0.5} />
+            <rect x={13} y={6.5} width={13} height={19} rx={2.2} transform="rotate(9 19.5 16)" />
+            <path d="M15.6 9.6L15 15" fill="none" stroke="#FFFFFF" strokeWidth={1.2} opacity={0.4} strokeLinecap="round" />
+        </Icon>
+    );
+}
+
 /** A match: the scoreboard on its posts. */
 export function ScoreboardIcon(props: IconProps) {
     return (
