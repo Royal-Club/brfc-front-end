@@ -9,8 +9,10 @@ import {
   IPlayerPointsSummary,
   IPointRule,
   IPointsAuditEntry,
+  IMonthTrendRow,
   IRankings,
   IRecalculation,
+  IRecentMotm,
 } from "./pointsTypes";
 
 const apiWithTags = apiSlice.enhanceEndpoints({
@@ -34,9 +36,26 @@ export const pointsApi = apiWithTags.injectEndpoints({
       keepUnusedDataFor: 3600,
     }),
 
-    getRankings: builder.query<IRankings, { month?: string | null }>({
-      query: ({ month }) => ({ url: `/points/rankings${monthQuery(month)}` }),
+    /** A month's ranking, a season's (a calendar year, "2026"), or all time with neither. */
+    getRankings: builder.query<IRankings, { month?: string | null; season?: string | null }>({
+      query: ({ month, season }) => ({
+        url: `/points/rankings${season ? `?season=${encodeURIComponent(season)}` : monthQuery(month)}`,
+      }),
       transformResponse: unwrap<IRankings>,
+      providesTags: ["points"],
+    }),
+
+    /** The club's numbers month by month, oldest first, ending with the month {@code to}. */
+    getPointsTrend: builder.query<IMonthTrendRow[], { to: string; months: number }>({
+      query: ({ to, months }) => ({ url: `/points/trend?to=${encodeURIComponent(to)}&months=${months}` }),
+      transformResponse: unwrap<IMonthTrendRow[]>,
+      providesTags: ["points"],
+    }),
+
+    /** The latest decided Men of the Match, newest first. */
+    getRecentMotm: builder.query<IRecentMotm[], { limit: number }>({
+      query: ({ limit }) => ({ url: `/points/motm/recent?limit=${limit}` }),
+      transformResponse: unwrap<IRecentMotm[]>,
       providesTags: ["points"],
     }),
 
@@ -152,6 +171,8 @@ export const pointsApi = apiWithTags.injectEndpoints({
 export const {
   useGetPointRulesQuery,
   useGetRankingsQuery,
+  useGetPointsTrendQuery,
+  useGetRecentMotmQuery,
   useGetPlayerPointsQuery,
   useGetMatchPointsQuery,
   useSelectMotmMutation,

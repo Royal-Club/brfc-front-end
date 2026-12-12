@@ -143,6 +143,31 @@
     stroke: rgba(255, 255, 255, 0.35);
 }
 
+/* A one-word tag on a small badge is read at a glance: a bigger photo in the wreath, a wider
+   ribbon, the word heavy, and white on the blue ribbon. */
+.ab--tag .ab__disc {
+    left: 15%;
+    top: 10%;
+    width: 70%;
+    height: 70%;
+}
+
+.ab--tag .ab__ribbon {
+    left: -11%;
+    top: 64%;
+    width: 122%;
+}
+
+.ab--tag .ab__word {
+    font-weight: 900;
+    letter-spacing: 0.04em;
+}
+
+.ab--tag.ab--royal .ab__word {
+    fill: #FFFFFF;
+    stroke: none;
+}
+
 /* Times earned, as a gold pill on the medallion's shoulder. */
 .ab__count {
     position: absolute;

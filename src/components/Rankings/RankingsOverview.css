@@ -1,0 +1,893 @@
+/* The rankings dashboard (RankingsOverview): a night at the stadium. Floodlit air and the pitch
+   behind glass panels; the stage, the month's tiles and the award cards across the top; the
+   leaderboard, the club's trend and season, and the award history underneath. */
+
+.rk-ov {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* Behind everything: the floodlights in the top corners, the pitch's mown stripes at the foot. */
+.rk-ov::before,
+.rk-ov::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    left: -8px;
+    right: -8px;
+    pointer-events: none;
+}
+
+.rk-ov::before {
+    top: -8px;
+    height: 70%;
+    background:
+        radial-gradient(ellipse 38% 40% at 0% 0%, rgba(110, 160, 255, 0.2), transparent 70%),
+        radial-gradient(ellipse 38% 40% at 100% 0%, rgba(110, 160, 255, 0.2), transparent 70%);
+}
+
+.rk-ov::after {
+    bottom: -16px;
+    height: 45%;
+    border-radius: 0 0 18px 18px;
+    background:
+        repeating-linear-gradient(90deg, rgba(64, 160, 84, 0.12) 0 110px, rgba(40, 120, 60, 0.05) 110px 220px),
+        radial-gradient(ellipse 80% 70% at 50% 100%, rgba(40, 140, 70, 0.32), transparent 75%);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 60%);
+    mask-image: linear-gradient(180deg, transparent 0%, #000 60%);
+}
+
+/* Panels as glass over the stadium. */
+.rk-ov .rk-panel:not(.rk-glass) {
+    background: linear-gradient(160deg, rgba(27, 42, 76, 0.86) 0%, rgba(19, 32, 62, 0.9) 55%, rgba(12, 21, 44, 0.94) 100%);
+    border-color: rgba(120, 160, 230, 0.2);
+    box-shadow:
+        0 6px 22px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+
+/* ---- The bottom row: leaderboard | trend and season | award history ---- */
+
+.rk-ov__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.85fr) minmax(260px, 1fr) minmax(260px, 1fr);
+    gap: 10px;
+    align-items: stretch;
+}
+
+.rk-ov__mid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.rk-ov__mid > .ts {
+    flex: 1;
+}
+
+@container rk-page (max-width: 1240px) {
+    .rk-ov__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .rk-ov__grid > .rk-lb {
+        grid-column: 1 / -1;
+    }
+}
+
+@container rk-page (max-width: 700px) {
+    .rk-ov__grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* ---- Leaderboard ---- */
+
+.rk-lb__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.rk-lb__position.ant-select {
+    min-width: 150px;
+}
+
+/* A narrow board: the switch and the filter share a row under the title, the switch first. */
+@container rk-panel (max-width: 560px) {
+    .rk-lb .rk-phead {
+        flex-wrap: wrap;
+        row-gap: 8px;
+    }
+
+    .rk-lb__tools {
+        width: 100%;
+        justify-content: space-between;
+    }
+}
+
+/* A phone: the switch across the panel, its three views in equal parts, the filter under it. */
+@container rk-panel (max-width: 460px) {
+    .rk-lb__tools > * {
+        flex: 1 1 100%;
+    }
+
+    .rk-lb__tools .ant-segmented-group {
+        width: 100%;
+    }
+
+    .rk-lb__tools .ant-segmented-item {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .ant-segmented.rk-pill-switch .ant-segmented-item-label {
+        padding: 0 6px;
+    }
+}
+
+/* The table as on a broadcast leaderboard: a row per player with room for the name, every other
+   row faintly lit to guide the eye along it, the movement unlabelled (its arrows say it), the
+   points on a gold pill. */
+.rk-tb--dense .rk-tb__row {
+    min-height: 40px;
+    padding: 3px 10px;
+    border-radius: 8px;
+}
+
+.rk-tb--dense .rk-tb__list > li:nth-child(even) > .rk-tb__row:not(.is-me) {
+    background: rgba(255, 255, 255, 0.025);
+}
+
+.rk-tb--dense .rk-tb__head {
+    min-height: 32px;
+}
+
+.rk-tb--dense .rk-tb__head > span {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.rk-tb--dense .rk-tb__head .rk-tb__mv {
+    visibility: hidden;
+}
+
+.rk-tb--dense .rk-tb__who {
+    gap: 11px;
+}
+
+.rk-tb--dense .rk-who {
+    gap: 2px;
+}
+
+.rk-tb--dense .rk-who b {
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0.005em;
+}
+
+.rk-tb--dense .rk-who small {
+    font-size: 11.5px;
+    line-height: 1.2;
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.rk-tb--dense .rk-medal-badge--lg {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+}
+
+.rk-tb--dense .rk-tb__list .rk-tb__main {
+    align-self: center;
+    justify-self: end;
+    justify-content: center;
+    width: 62px;
+    padding: 2px 0;
+    font-size: 16px;
+    color: #FFD45C;
+    border-radius: 8px;
+    background: linear-gradient(180deg, rgba(132, 108, 38, 0.6) 0%, rgba(78, 64, 22, 0.6) 100%);
+    box-shadow: inset 0 0 0 1px rgba(242, 201, 76, 0.25);
+}
+
+/* Panel names a size up, as headings over the board; back down where a panel is narrow. */
+.rk-ov__grid .rk-phead h2 {
+    font-size: 17px;
+    font-weight: 800;
+}
+
+@container rk-panel (max-width: 420px) {
+    .rk-ov__grid .rk-phead h2 {
+        font-size: 15px;
+    }
+}
+
+/* The board and the award history rimmed in gold; the trend and the season in blue. */
+.rk-ov .rk-ov__grid .rk-lb,
+.rk-ov .rk-ov__grid .dh {
+    border: 1.5px solid rgba(242, 201, 76, 0.7);
+    box-shadow:
+        0 0 16px -4px rgba(242, 201, 76, 0.45),
+        0 6px 22px rgba(0, 0, 0, 0.35);
+}
+
+.rk-ov .rk-ov__grid .pt,
+.rk-ov .rk-ov__grid .ts {
+    border: 1.5px solid rgba(110, 160, 255, 0.55);
+    box-shadow:
+        0 0 16px -4px rgba(80, 140, 255, 0.4),
+        0 6px 22px rgba(0, 0, 0, 0.35);
+}
+
+/* The signed-in player's row, lit in gold. */
+.rk-ov .rk-tb__row.is-me {
+    background: linear-gradient(90deg, rgba(212, 175, 55, 0.18) 0%, rgba(212, 175, 55, 0.05) 100%);
+    border-color: rgba(242, 201, 76, 0.75);
+    box-shadow: 0 0 14px -4px rgba(242, 201, 76, 0.55);
+}
+
+/* ---- Performance trend ---- */
+
+/* The title keeps its line; the measures drop under it when the panel is narrow. */
+.pt .rk-phead {
+    flex-wrap: wrap;
+    row-gap: 6px;
+}
+
+.pt .rk-phead h2 {
+    white-space: nowrap;
+}
+
+.pt__chips {
+    display: flex;
+    gap: 5px;
+    margin-left: auto;
+}
+
+/* A chip per line: lit while its line shows, dim when hidden. */
+.pt__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 22px;
+    padding: 0 10px;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    color: rgba(245, 247, 250, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.03);
+    cursor: pointer;
+}
+
+.pt__chip i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    border: 1.5px solid var(--chip);
+}
+
+.pt__chip.is-on i {
+    background: var(--chip);
+}
+
+.pt__chip:hover {
+    color: #F5F7FA;
+}
+
+.pt__chip:focus-visible {
+    outline: 2px solid #C6A15B;
+    outline-offset: 1px;
+}
+
+.pt__chip.is-on {
+    color: #F5F7FA;
+    border-color: color-mix(in srgb, var(--chip) 70%, transparent);
+    background: rgba(9, 16, 34, 0.6);
+}
+
+/* Points, the headline line, on a gold chip. */
+.pt__chip--points.is-on {
+    color: #1A1406;
+    border-color: #F2C94C;
+    background: linear-gradient(180deg, #F6D86E 0%, #D9A92E 100%);
+    box-shadow: 0 0 10px -2px rgba(242, 201, 76, 0.8);
+}
+
+.pt__chip--points.is-on i {
+    background: #1A1406;
+    border-color: #1A1406;
+}
+
+.pt__chart {
+    position: relative;
+    padding: 0 8px 8px;
+}
+
+.pt__chart svg {
+    display: block;
+    outline: none;
+}
+
+.pt__chart svg:focus-visible {
+    outline: 2px solid #C6A15B;
+    border-radius: 6px;
+}
+
+.pt__grid {
+    stroke: rgba(255, 255, 255, 0.07);
+    stroke-width: 1;
+}
+
+.pt__grid--base {
+    stroke: rgba(255, 255, 255, 0.22);
+}
+
+.pt__tick {
+    fill: rgba(245, 247, 250, 0.55);
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.pt__line {
+    fill: none;
+    stroke-width: 2;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.18));
+}
+
+/* Each month's point, ringed in the panel's navy so it stands off the line. */
+.pt__dot {
+    stroke: #14213D;
+    stroke-width: 2;
+    transition: r 0.12s ease;
+}
+
+.pt__dot--last,
+.pt__dot.is-on {
+    filter: drop-shadow(0 0 6px var(--glow));
+}
+
+.pt__cross {
+    stroke: rgba(245, 247, 250, 0.35);
+    stroke-dasharray: 3 3;
+}
+
+/* The latest headline value on a dark tag rimmed in gold. */
+.pt__callout rect {
+    fill: rgba(9, 16, 34, 0.92);
+    stroke: rgba(242, 201, 76, 0.75);
+    stroke-width: 1;
+}
+
+.pt__callout text {
+    fill: #F5F7FA;
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.pt__tick--month {
+    fill: rgba(245, 247, 250, 0.78);
+    font-size: 11px;
+}
+
+.pt__tip {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 6px 10px;
+    font-size: 11.5px;
+    white-space: nowrap;
+    color: #F5F7FA;
+    transform: translateX(-50%);
+    pointer-events: none;
+    border: 1px solid rgba(198, 161, 91, 0.45);
+    border-radius: 8px;
+    background: rgba(9, 16, 34, 0.96);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+.pt__tip i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 2px;
+    border-radius: 50%;
+}
+
+.pt__tip small {
+    color: rgba(245, 247, 250, 0.62);
+}
+
+/* ---- Team stats ---- */
+
+.ts {
+    display: flex;
+    flex-direction: column;
+}
+
+/* The ring, its three numbers, and the goal mouth fading in at the right. */
+.ts__body {
+    position: relative;
+    isolation: isolate;
+    flex: 1;
+    display: grid;
+    grid-template-columns: 112px minmax(0, 140px);
+    align-items: center;
+    gap: 18px;
+    min-height: 136px;
+    padding: 8px 14px 10px 18px;
+    overflow: hidden;
+    border-radius: 0 0 12px 12px;
+}
+
+.ts__art {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 36%;
+    height: 100%;
+    object-fit: cover;
+    object-position: right center;
+    pointer-events: none;
+    user-select: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 45%);
+    mask-image: linear-gradient(90deg, transparent 0%, #000 45%);
+}
+
+.ts__ring {
+    position: relative;
+    width: 112px;
+    height: 112px;
+}
+
+.ts__ring svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 0 10px rgba(60, 140, 255, 0.25));
+}
+
+.ts__ring circle {
+    transition:
+        stroke-width 0.15s ease,
+        opacity 0.15s ease;
+}
+
+/* The rest of the season's points, under the three arcs. */
+.ts__track {
+    stroke: rgba(160, 180, 220, 0.22);
+}
+
+.ts__total {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.ts__total b {
+    font-size: 25px;
+    font-weight: 900;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.ts__total small {
+    margin-top: 3px;
+    font-size: 10.5px;
+    color: rgba(245, 247, 250, 0.75);
+}
+
+/* Each number on its own line, ruled off from the next. */
+.ts__legend {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ts__legend li {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 9px;
+    padding: 6px 4px;
+    font-size: 13.5px;
+}
+
+.ts__legend li + li {
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ts__legend li.is-on .ts__label {
+    color: #FFFFFF;
+}
+
+.ts__icon {
+    display: grid;
+    place-items: center;
+    font-size: 18px;
+    color: var(--hl);
+    filter: drop-shadow(0 0 4px color-mix(in srgb, var(--hl) 60%, transparent));
+}
+
+.ts__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.9);
+}
+
+.ts__legend b {
+    font-size: 16px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Where the panel is too narrow for the goal mouth beside the numbers, the numbers keep the room. */
+@container rk-panel (max-width: 400px) {
+    .ts__art {
+        display: none;
+    }
+}
+
+@container rk-panel (max-width: 300px) {
+    .ts__body {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+    }
+
+    .ts__legend {
+        width: 100%;
+    }
+}
+
+/* ---- Player of the Day history ---- */
+
+.dh {
+    display: flex;
+    flex-direction: column;
+}
+
+.dh__list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 6px 10px 10px;
+    list-style: none;
+}
+
+.dh__list--all {
+    max-height: 560px;
+    overflow-y: auto;
+}
+
+.dh__row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 18px 36px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 6px 10px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+}
+
+/* The days ruled off one from the next. */
+.dh__row + .dh__row {
+    border-radius: 0;
+    border-top-color: rgba(255, 255, 255, 0.09);
+}
+
+.dh__row.is-one:hover {
+    background-color: rgba(255, 255, 255, 0.04);
+}
+
+/* The latest, in gold. */
+.dh__row.is-latest {
+    background: linear-gradient(90deg, rgba(212, 175, 55, 0.18) 0%, rgba(212, 175, 55, 0.04) 100%);
+    border-color: rgba(242, 201, 76, 0.7);
+    box-shadow: 0 0 14px -4px rgba(242, 201, 76, 0.45);
+}
+
+.dh__n {
+    font-size: 14px;
+    font-weight: 800;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    color: #F5F7FA;
+}
+
+.dh__row.is-latest .dh__n {
+    color: #F2C94C;
+}
+
+.dh__who {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.dh__who b {
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.dh__name {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    vertical-align: bottom;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+.dh__name:hover:not(:disabled),
+.dh__name:focus-visible {
+    color: #F3DD9B;
+}
+
+/* A day with one winner opens them from anywhere on its row. */
+.dh__row.is-one .dh__name::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+}
+
+.dh__who small {
+    font-size: 11.5px;
+    letter-spacing: 0.04em;
+    word-spacing: 0.12em;
+    font-variant-numeric: tabular-nums;
+    color: rgba(245, 247, 250, 0.72);
+}
+
+.dh__when {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.88);
+}
+
+.dh__when em {
+    margin-left: 4px;
+    font-size: 10px;
+    font-style: normal;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: #8EC5FF;
+}
+
+@container rk-panel (max-width: 340px) {
+    .dh__row {
+        grid-template-columns: 22px 30px minmax(0, 1fr);
+    }
+
+    .dh__when {
+        grid-column: 3;
+    }
+}
+
+/* ---- The stage as a banner over a photo of the stadium (PotmHero with a backdrop) ---- */
+
+.rk-hero--photo {
+    background: #0A1430;
+}
+
+.rk-hero__backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center bottom;
+    pointer-events: none;
+    user-select: none;
+}
+
+/* Wide: one row, as on a broadcast banner — the pennant at the left, the podium centred under its
+   title, the chase panel at the right. */
+@container rk-hero (min-width: 1060px) {
+    .rk-hero--photo.rk-hero--ribbon.rk-hero--aside .rk-hero__stage {
+        grid-template-columns: minmax(150px, 1fr) minmax(0, 720px) minmax(300px, 1fr);
+        column-gap: 16px;
+    }
+
+    .rk-hero--photo .rk-hero__ribbon {
+        justify-self: start;
+        width: 152px;
+        margin: 26px 0 0 clamp(0px, 4cqw, 70px);
+    }
+
+    .rk-hero--photo .rk-hero__aside {
+        justify-self: end;
+        width: min(100%, 412px);
+        padding-top: 26px;
+    }
+
+    .rk-hero--photo .rk-hero__foot {
+        justify-self: end;
+    }
+
+    /* The pennant already says whether it is the race so far. */
+    .rk-hero--photo.rk-hero--ribbon .rk-hero__state {
+        display: none;
+    }
+
+    .rk-hero--photo .rk-hero__crown {
+        margin-bottom: -6px;
+        font-size: 18px;
+    }
+
+    .rk-hero--photo .rk-hero__heading h2 {
+        font-size: 30px;
+        line-height: 1;
+    }
+
+    .rk-hero--photo .rk-hero__club {
+        font-size: 13px;
+    }
+
+    .rk-hero--photo .rk-hero__laurel {
+        height: 54px;
+    }
+
+    .rk-hero--photo .rk-hero__banner {
+        margin-top: 2px;
+        padding: 2px 30px;
+        font-size: 13.5px;
+    }
+}
+
+/* The podium as small as the banner's: photos in their wreaths, names and points on the drums. */
+.rk-hero--photo .rk-hero__podium {
+    max-width: 680px;
+}
+
+.rk-hero--photo .rk-hp {
+    --c: clamp(5px, 1.2cqw, 9px);
+    --ph: clamp(50px, 10.6cqw, 76px);
+    --badge: clamp(22px, 3.9cqw, 28px);
+    --name: clamp(11px, 1.85cqw, 13.5px);
+    --pts: clamp(15px, 2.8cqw, 20px);
+}
+
+.rk-hero--photo .rk-hp--1 {
+    --ph: clamp(62px, 12.8cqw, 92px);
+    --badge: clamp(24px, 4.4cqw, 32px);
+    --name: clamp(12px, 2.5cqw, 18px);
+    --pts: clamp(18px, 3.4cqw, 25px);
+}
+
+/* One line each, as on the banner: a long name is cut short rather than wrapped. */
+.rk-hero--photo .rk-hp__plate b {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.rk-hero--photo.rk-hero--compact .rk-hp--1 .rk-hp__plate {
+    min-height: 0;
+}
+
+/* The winner's gold drum just deep enough for the points. */
+.rk-hero--photo.rk-hero--compact .rk-hp--1 .rk-hp__body {
+    min-height: calc(var(--c) * 2 + var(--pts) + 6px);
+    padding: calc(var(--c) * 1.6) 6px calc(var(--c) + 3px);
+}
+
+/* Each drum in its place's colour: royal blue for second, gold for the winner, bronze for third. */
+.rk-hero--photo .rk-hp__plate {
+    --plate-shade: linear-gradient(90deg, rgba(0, 0, 0, 0.38) 0%, rgba(255, 255, 255, 0.06) 20%, rgba(255, 255, 255, 0.2) 36%, rgba(255, 255, 255, 0.05) 62%, rgba(0, 0, 0, 0.38) 100%);
+}
+
+.rk-hero--photo .rk-hp--2 .rk-hp__plate {
+    background: var(--plate-shade), linear-gradient(180deg, #3468DA 0%, #2049AC 48%, #102B6E 100%);
+}
+
+.rk-hero--photo .rk-hp--2 .rk-hp__plate::before {
+    background:
+        radial-gradient(ellipse at 50% 75%, rgba(255, 255, 255, 0.3), transparent 70%) padding-box,
+        linear-gradient(180deg, #6A97F0, #2C58BE) padding-box,
+        var(--metal) border-box;
+}
+
+.rk-hero--photo .rk-hp--1 .rk-hp__plate {
+    background: var(--plate-shade), linear-gradient(180deg, #F2CC5C 0%, #D4A637 48%, #9C7318 100%);
+}
+
+.rk-hero--photo .rk-hp--1 .rk-hp__plate::before {
+    background:
+        radial-gradient(ellipse at 50% 75%, rgba(255, 255, 255, 0.45), transparent 70%) padding-box,
+        linear-gradient(180deg, #FFE9A6, #E0B84E) padding-box,
+        var(--metal) border-box;
+}
+
+.rk-hero--photo .rk-hp--3 .rk-hp__plate {
+    background: var(--plate-shade), linear-gradient(180deg, #C67D47 0%, #9C572B 48%, #622F13 100%);
+}
+
+.rk-hero--photo .rk-hp--3 .rk-hp__plate::before {
+    background:
+        radial-gradient(ellipse at 50% 75%, rgba(255, 255, 255, 0.3), transparent 70%) padding-box,
+        linear-gradient(180deg, #ECAE7C, #B26B37) padding-box,
+        var(--metal) border-box;
+}
+
+.rk-hero--photo .rk-hp__plate b {
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+}
+
+.rk-hero--photo .rk-hp__plate .rk-hp__pts {
+    color: rgba(255, 255, 255, 0.92);
+}
+
+/* ---- The stage's props: a match ball and a corner flag either side of the podium ---- */
+
+.rk-hero__ball,
+.rk-hero__flag {
+    position: absolute;
+    height: auto;
+    pointer-events: none;
+}
+
+.rk-hero__ball {
+    z-index: 3;
+    left: -22%;
+    bottom: 0;
+    width: clamp(40px, 12cqw, 86px);
+    filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.55));
+}
+
+.rk-hero__flag {
+    z-index: 0;
+    right: -6.5%;
+    bottom: 3%;
+    width: clamp(24px, 6.4cqw, 46px);
+    filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.5));
+}
+
+@container rk-hero (max-width: 820px) {
+    .rk-hero__ball,
+    .rk-hero__flag {
+        display: none;
+    }
+}

@@ -58,14 +58,62 @@ export interface IRankingRow {
   yellowCards: number;
   redCards: number;
   ownGoals: number;
+  /**
+   * The rank this player held before the latest match day of the ranking's period; null for a
+   * player who had not played by then. Only live rankings carry it (see IRankings.movementSince).
+   */
+  previousRank?: number | null;
 }
 
+/** A season is a calendar year in club time: "2026". */
+export type RankingScope = "ALL_TIME" | "SEASON" | "MONTH";
+
 export interface IRankings {
-  scope: "ALL_TIME" | "MONTH";
+  scope: RankingScope;
   month: string | null;
+  season?: string | null;
   timeZone: string;
   matchesCounted: number;
+  /**
+   * The latest match day of the period (yyyy-MM-dd): previousRank is where each player stood
+   * before it. Null when the period has no earlier match day to compare with.
+   */
+  movementSince?: string | null;
+  /** The whole club's points over the period, rule by rule. */
+  breakdown?: IPointBreakdownLine[];
   rows: IRankingRow[];
+}
+
+/** The club's numbers for one month, for the trend over recent months. */
+export interface IMonthTrendRow {
+  month: string;
+  matches: number;
+  points: number;
+  goals: number;
+  assists: number;
+  motm: number;
+}
+
+/** A decided Man of the Match, seen from the winner's side of the match. */
+export interface IRecentMotm {
+  matchId: number;
+  matchDate: string;
+  tournamentId: number | null;
+  tournamentName: string | null;
+  teamName: string;
+  opponentName: string | null;
+  teamScore: number;
+  opponentScore: number;
+  teamPenalties: number | null;
+  opponentPenalties: number | null;
+  playerId: number;
+  playerName: string;
+  playingPosition: string | null;
+  goals: number;
+  assists: number;
+  /** The player's points for the match, the Man of the Match bonus included. */
+  points: number;
+  motmPoints: number;
 }
 
 export interface IPeriodPointsSummary {

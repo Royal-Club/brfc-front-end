@@ -1,34 +1,31 @@
-import React, { CSSProperties, ReactNode, useMemo } from "react";
-import { Segmented, Spin } from "antd";
-import {
-    ArrowRightOutlined,
-    BarChartOutlined,
-    CalendarOutlined,
-    ShareAltOutlined,
-    StarFilled,
-    TeamOutlined,
-    TrophyFilled,
-} from "@ant-design/icons";
+import React, { ReactNode, useMemo, useState } from "react";
+import { Segmented, Select, Spin } from "antd";
+import { ArrowRightOutlined, TeamOutlined, TrophyFilled } from "@ant-design/icons";
 import { useGetRankingsQuery } from "../../state/features/points/pointsSlice";
+import stadium from "../../assets/rankings/stadium.jpg";
 import { IMonthlyAward, IRankingRow, IRankings } from "../../state/features/points/pointsTypes";
-import MatchEventIcon from "../Tournaments/Fixtures/MatchEventIcon";
-import PeriodAwards from "../Awards/PeriodAwards";
-import PotmHero, { heroPodium } from "./PotmHero";
+import { GROUP_LABEL, PositionGroup, positionGroup } from "../../utils/playerStatsUtils";
+import AwardSpotlights from "../Awards/AwardSpotlights";
+import DayAwardHistory from "../Awards/DayAwardHistory";
+import PerformanceTrend from "./PerformanceTrend";
 import PodiumChase from "./PodiumChase";
-import RankTable from "./RankTable";
-import { Face } from "./RankingRows";
-import { CATEGORIES, MEDAL_COLOR, RankingCategory, currentClubMonth, monthLabel, rankFor, shiftMonth } from "./pointsUtils";
+import PotmHero, { heroPodium } from "./PotmHero";
+import RankTable, { OVERVIEW_COLUMNS } from "./RankTable";
+import { BallIcon, BarsIcon, BootIcon, CalendarIcon, PlayersIcon, TrophyIcon } from "./SportIcons";
+import TeamStats from "./TeamStats";
+import { CATEGORIES, RankingCategory, currentClubMonth, monthLabel, rankFor, shiftMonth } from "./pointsUtils";
+import "./RankingsOverview.css";
 
 type Photos = Record<number, string | undefined>;
-export type Board = "all" | "month";
+
+/** The leaderboard's period: all time, the season (the calendar year) or the month on stage. */
+export type Board = "all" | "season" | "month";
 
 const LEADERBOARD_SHOWN = 10;
 
-const medal = (rank: number): CSSProperties => ({ ["--medal" as string]: MEDAL_COLOR[rank - 1] ?? "transparent" });
-
 const sumOf = (rows: IRankingRow[], pick: (r: IRankingRow) => number) => rows.reduce((total, r) => total + pick(r), 0);
 
-/** The month's headline numbers; a finished month is compared with the one before it. */
+/** The month's headline numbers, each on its own lit tile; a finished month is compared with the one before. */
 function MonthTiles({ month, rankings, previous }: { month: string; rankings?: IRankings; previous?: IRankings }) {
     const rows = rankings?.rows ?? [];
     const running = month === currentClubMonth();
@@ -36,33 +33,35 @@ function MonthTiles({ month, rankings, previous }: { month: string; rankings?: I
     const before = previous ? sumOf(previous.rows, (r) => r.points) : null;
     // A running month is only part-way through: set against a whole month it would always look like a fall.
     const change = !running && before ? Math.round(((points - before) / before) * 100) : null;
-    const tiles: Array<{ icon: ReactNode; tone: string; label: string; value: number; extra?: ReactNode }> = [
+    // A tile is lit in its tone; its icon may shine in a lighter ink of its own.
+    const tiles: Array<{ icon: ReactNode; tone: string; ink?: string; label: string; value: number; extra?: ReactNode }> = [
         {
-            icon: <BarChartOutlined />,
-            tone: "#9887ef",
+            icon: <BarsIcon />,
+            tone: "#3D8BFF",
             label: "Points",
             value: points,
             extra:
                 change !== null ? (
                     <span className={`rk-kpit__delta ${change >= 0 ? "is-up" : "is-down"}`}>
-                        {change >= 0 ? "▲" : "▼"} {Math.abs(change)}%{" "}
-                        <span className="rk-faint">vs {monthLabel(shiftMonth(month, -1), true)}</span>
+                        {change >= 0 ? "▲" : "▼"} {change >= 0 ? "+" : "−"}
+                        {Math.abs(change)}% <span className="rk-faint">vs {monthLabel(shiftMonth(month, -1), true)}</span>
                     </span>
                 ) : running ? (
                     <span className="rk-kpit__delta rk-faint">so far</span>
                 ) : null,
         },
-        { icon: <CalendarOutlined />, tone: "#338ced", label: "Matches", value: rankings?.matchesCounted ?? 0 },
-        { icon: <TeamOutlined />, tone: "#e76624", label: "Players", value: rows.length },
-        { icon: <MatchEventIcon type="GOAL" size={20} />, tone: "#0aac23", label: "Goals", value: sumOf(rows, (r) => r.goals) },
-        { icon: <ShareAltOutlined />, tone: "#00a888", label: "Assists", value: sumOf(rows, (r) => r.assists) },
-        { icon: <TrophyFilled />, tone: "#D4AF37", label: "MOTM", value: sumOf(rows, (r) => r.motmAwards) },
+        { icon: <CalendarIcon />, tone: "#22C3E6", label: "Matches", value: rankings?.matchesCounted ?? 0 },
+        { icon: <PlayersIcon />, tone: "#F2A23A", label: "Players", value: rows.length },
+        { icon: <BallIcon />, tone: "#2BD47A", label: "Goals", value: sumOf(rows, (r) => r.goals) },
+        // The boot is wider than it is tall: a size up, it stands as tall as the icons beside it.
+        { icon: <BootIcon size="1.2em" />, tone: "#3D9BFF", ink: "#3CC4FF", label: "Assists", value: sumOf(rows, (r) => r.assists) },
+        { icon: <TrophyIcon />, tone: "#E2B93B", label: "MOTM", value: sumOf(rows, (r) => r.motmAwards) },
     ];
     return (
         <ul className="rk-kpit" aria-label={`${monthLabel(month)} in numbers`}>
             {tiles.map((tile) => (
-                <li key={tile.label} className="rk-panel rk-kpit__tile">
-                    <span className="rk-kpit__icon" style={{ ["--tone" as string]: tile.tone }} aria-hidden>
+                <li key={tile.label} className="rk-kpit__tile" style={{ ["--tone" as string]: tile.tone, ["--ink" as string]: tile.ink ?? tile.tone }}>
+                    <span className="rk-kpit__icon" aria-hidden>
                         {tile.icon}
                     </span>
                     <span className="rk-kpit__text">
@@ -78,123 +77,94 @@ function MonthTiles({ month, rankings, previous }: { month: string; rankings?: I
     );
 }
 
-/** The points table, all time or for the month, with as many of the numbers as the width shows. */
+type PositionFilter = "ALL" | PositionGroup;
+
+const POSITIONS: Array<{ value: PositionFilter; label: string }> = [
+    { value: "ALL", label: "All Positions" },
+    ...(["GK", "DEF", "MID", "FWD"] as PositionGroup[]).map((group) => ({ value: group, label: GROUP_LABEL[group] })),
+];
+
+/**
+ * The points table for all time, the season or the month, narrowed to a position if asked: games,
+ * goals, assists and Men of the Match beside the points, and how far each player moved since the
+ * last match day.
+ */
 function Leaderboard({
-    rows,
+    rankings,
     loading,
     board,
     onBoard,
     month,
+    season,
     photos,
     meId,
     onPlayer,
 }: {
-    rows: IRankingRow[];
+    rankings?: IRankings;
     loading: boolean;
     board: Board;
     onBoard: (board: Board) => void;
     month: string;
+    season: string;
     photos: Photos;
     meId?: number;
     onPlayer: (playerId: number) => void;
 }) {
-    const ranked = useMemo(() => rankFor(CATEGORIES[0], rows, 0), [rows]);
+    const [group, setGroup] = useState<PositionFilter>("ALL");
+    const ranked = useMemo(() => rankFor(CATEGORIES[0], rankings?.rows ?? [], 0), [rankings]);
+    const shown = group === "ALL" ? ranked : ranked.filter(({ row }) => positionGroup(row.playingPosition) === group);
+    const thisYear = currentClubMonth().slice(0, 4) === season;
+    const scope = board === "all" ? "All-time" : board === "season" ? `Season ${season}` : monthLabel(month);
+
     return (
-        <section className="rk-panel" id="rk-leaderboard" aria-label="Points leaderboard">
+        <section className="rk-panel rk-lb" id="rk-leaderboard" aria-label={`Points leaderboard, ${scope}`}>
             <div className="rk-phead rk-phead--big">
                 <TrophyFilled className="rk-gold" aria-hidden />
-                <h2>
-                    {board === "all" ? "Overall leaderboard" : "Monthly ranking"}{" "}
-                    <span className="rk-faint">({board === "all" ? "All-time" : monthLabel(month)})</span>
-                </h2>
-                <span className="rk-phead__meta">
+                {/* The switch beside it names the period. */}
+                <h2>Overall Leaderboard</h2>
+                <span className="rk-phead__meta rk-lb__tools">
                     <Segmented
-                        size="small"
+                        className="rk-pill-switch"
                         value={board}
                         onChange={(v) => onBoard(v as Board)}
                         options={[
                             { value: "all", label: "All-Time" },
+                            { value: "season", label: thisYear ? "This Season" : `Season ${season}` },
                             { value: "month", label: month === currentClubMonth() ? "This Month" : monthLabel(month, true) },
                         ]}
                     />
+                    <Select
+                        value={group}
+                        onChange={setGroup}
+                        options={POSITIONS}
+                        popupMatchSelectWidth={false}
+                        aria-label="Position"
+                        variant="borderless"
+                        prefix={<TeamOutlined />}
+                        className="rk-pill-select rk-lb__position"
+                    />
                 </span>
             </div>
-            {loading && rows.length === 0 ? (
+            {loading && !rankings ? (
                 <div className="rk-empty">
                     <Spin />
                 </div>
-            ) : rows.length === 0 ? (
+            ) : ranked.length === 0 ? (
                 <div className="rk-empty">No completed matches in this period yet.</div>
+            ) : shown.length === 0 ? (
+                <div className="rk-empty">No {GROUP_LABEL[group as PositionGroup].toLowerCase()} players in this period.</div>
             ) : (
-                <RankTable category={CATEGORIES[0]} rows={ranked} photos={photos} meId={meId} onOpen={onPlayer} limit={LEADERBOARD_SHOWN} />
-            )}
-        </section>
-    );
-}
-
-const TOP: Array<{ key: RankingCategory; title: string; icon: ReactNode }> = [
-    { key: "goals", title: "Top goal scorers", icon: <MatchEventIcon type="GOAL" size={16} /> },
-    { key: "assists", title: "Top assist providers", icon: <ShareAltOutlined /> },
-    { key: "motm", title: "MOTM leaderboard", icon: <StarFilled /> },
-];
-
-/** The best three of another list, with the way to the whole of it. */
-function TopThree({
-    category,
-    title,
-    icon,
-    rows,
-    photos,
-    onPlayer,
-    onAll,
-}: {
-    category: RankingCategory;
-    title: string;
-    icon: ReactNode;
-    rows: IRankingRow[];
-    photos: Photos;
-    onPlayer: (playerId: number) => void;
-    onAll: () => void;
-}) {
-    const def = CATEGORIES.find((c) => c.key === category) ?? CATEGORIES[0];
-    const ranked = rankFor(def, rows, 0).slice(0, 3);
-    return (
-        <section className="rk-panel" aria-label={title}>
-            <div className="rk-phead">
-                <span className="rk-gold" aria-hidden>
-                    {icon}
-                </span>
-                <h2>{title}</h2>
-                <span className="rk-phead__meta">
-                    <button type="button" className="rk-link" onClick={onAll}>
-                        View all <ArrowRightOutlined />
-                    </button>
-                </span>
-            </div>
-            {ranked.length === 0 ? (
-                <p className="rk-note" style={{ paddingBottom: 10 }}>
-                    {def.empty}
-                </p>
-            ) : (
-                <ol className="rk-top3">
-                    {ranked.map(({ row, rank }) => (
-                        <li key={`${row.playerId}-${row.position}`}>
-                            <button
-                                type="button"
-                                disabled={row.playerId == null}
-                                onClick={() => row.playerId != null && onPlayer(row.playerId)}
-                                aria-label={`${rank}. ${row.playerName}, ${def.value(row)} ${def.unit(row)}`}
-                            >
-                                <span className="rk-medal-badge" style={medal(rank)}>
-                                    {rank}
-                                </span>
-                                <Face src={row.playerId != null ? photos[row.playerId] : undefined} name={row.playerName} size={30} />
-                                <b>{row.playerName}</b>
-                                <strong>{def.value(row)}</strong>
-                            </button>
-                        </li>
-                    ))}
-                </ol>
+                <RankTable
+                    category={CATEGORIES[0]}
+                    rows={shown}
+                    photos={photos}
+                    meId={meId}
+                    onOpen={onPlayer}
+                    limit={LEADERBOARD_SHOWN}
+                    columns={OVERVIEW_COLUMNS}
+                    movementSince={rankings?.movementSince}
+                    dense
+                />
             )}
         </section>
     );
@@ -213,30 +183,36 @@ interface Props {
 }
 
 /**
- * Everything at once: Player of the Month on a stage (the race so far while the month runs, the
- * winners once they are published) with the chasers beside it, the latest Player of the Day and
- * of the Week, the month in numbers, then the leaderboard with the best three scorers, providers
- * and Men of the Match beside it.
+ * The club's dashboard, a night at the stadium: Player of the Month on a stage (the race so far
+ * while the month runs, the winners once published) with the chase for first beside it; the month
+ * in numbers; the latest Player of the Day, of the Week and Man of the Match; then the leaderboard,
+ * the club's trend and season, and the Players of the Day before.
  */
 export default function RankingsOverview({ month, board, onBoard, awards, photos, meId, onPlayer, onTab }: Props) {
     const running = month === currentClubMonth();
+    const season = month.slice(0, 4);
     const { data: monthRankings, isFetching: monthLoading } = useGetRankingsQuery({ month });
     const { data: previous } = useGetRankingsQuery({ month: shiftMonth(month, -1) }, { skip: running });
     const { data: allTime, isFetching: allLoading } = useGetRankingsQuery({ month: null }, { skip: board !== "all" });
+    const { data: seasonRankings, isFetching: seasonLoading } = useGetRankingsQuery({ season }, { skip: board !== "season" });
 
     const award = awards.find((a) => a.month === month && a.status === "PUBLISHED") ?? null;
     const podium = heroPodium(month, award, monthRankings?.rows, monthRankings?.matchesCounted ?? 0, running);
-    const boardRows = useMemo(() => (board === "all" ? allTime?.rows : monthRankings?.rows) ?? [], [board, allTime, monthRankings]);
+    const boardRankings = board === "all" ? allTime : board === "season" ? seasonRankings : monthRankings;
+    const boardLoading = board === "all" ? allLoading : board === "season" ? seasonLoading : monthLoading;
+    // A player's points open at the board's month; all time and the season open at the running month.
     const boardMonth = board === "month" ? month : null;
 
     return (
-        <>
+        <div className="rk-ov">
             <PotmHero
                 podium={podium}
                 photos={photos}
                 onPlayer={(id) => onPlayer(id, month)}
                 ribbon
                 compact
+                decor
+                backdrop={stadium}
                 aside={
                     <PodiumChase
                         podium={podium}
@@ -244,10 +220,6 @@ export default function RankingsOverview({ month, board, onBoard, awards, photos
                         photos={photos}
                         meId={meId}
                         onPlayer={(id) => onPlayer(id, month)}
-                        onFullRanking={() => {
-                            onBoard("month");
-                            document.getElementById("rk-leaderboard")?.scrollIntoView({ behavior: "smooth", block: "start" });
-                        }}
                     />
                 }
                 footer={
@@ -256,36 +228,26 @@ export default function RankingsOverview({ month, board, onBoard, awards, photos
                     </button>
                 }
             />
-            <PeriodAwards photos={photos} onPlayer={onPlayer} />
             <MonthTiles month={month} rankings={monthRankings} previous={previous} />
-            <div className="rk-split">
-                <div className="rk-stack">
-                    <Leaderboard
-                        rows={boardRows}
-                        loading={board === "all" ? allLoading : monthLoading}
-                        board={board}
-                        onBoard={onBoard}
-                        month={month}
-                        photos={photos}
-                        meId={meId}
-                        onPlayer={(id) => onPlayer(id, boardMonth)}
-                    />
+            <AwardSpotlights photos={photos} onPlayer={onPlayer} />
+            <div className="rk-ov__grid">
+                <Leaderboard
+                    rankings={boardRankings}
+                    loading={boardLoading}
+                    board={board}
+                    onBoard={onBoard}
+                    month={month}
+                    season={season}
+                    photos={photos}
+                    meId={meId}
+                    onPlayer={(id) => onPlayer(id, boardMonth)}
+                />
+                <div className="rk-ov__mid">
+                    <PerformanceTrend month={month} />
+                    <TeamStats season={season} />
                 </div>
-                <div className="rk-stack">
-                    {TOP.map((top) => (
-                        <TopThree
-                            key={top.key}
-                            category={top.key}
-                            title={top.title}
-                            icon={top.icon}
-                            rows={boardRows}
-                            photos={photos}
-                            onPlayer={(id) => onPlayer(id, boardMonth)}
-                            onAll={() => onTab(top.key)}
-                        />
-                    ))}
-                </div>
+                <DayAwardHistory photos={photos} onPlayer={onPlayer} />
             </div>
-        </>
+        </div>
     );
 }

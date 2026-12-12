@@ -21,6 +21,10 @@ const format = (day: string, options: Intl.DateTimeFormatOptions) =>
         .map((part) => part.value)
         .join(" ");
 
+/** "Fri, 11 Dec 2026": the weekday set off, as the award cards and their history date a day. */
+export const dayHeading = (day: string) =>
+    `${format(day, { weekday: "short" })}, ${format(day, { day: "numeric", month: "short", year: "numeric" })}`;
+
 /** "Fri 11 Dec 2026", or "Fri 11 Dec" without the year. */
 export const dayLabel = (day: string, withYear = true) =>
     format(day, { weekday: "short", day: "numeric", month: "short", ...(withYear ? { year: "numeric" } : {}) });

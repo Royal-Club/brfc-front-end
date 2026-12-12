@@ -1,5 +1,5 @@
 import { IBadgeEarning } from "../../state/features/points/pointsTypes";
-import { dayLabel, earningWhen, weekLabel } from "./awardDates";
+import { dayHeading, dayLabel, earningWhen, weekLabel } from "./awardDates";
 
 const earning = (earnedOn: string, period: string | null): IBadgeEarning => ({
     earnedOn,
@@ -14,6 +14,11 @@ describe("award dates", () => {
     it("reads a match day as the club's calendar day, whatever the viewer's zone", () => {
         expect(dayLabel("2026-12-11")).toBe("Fri 11 Dec 2026");
         expect(dayLabel("2026-12-11", false)).toBe("Fri 11 Dec");
+    });
+
+    it("heads an award card with the club's calendar day, the weekday set off by a comma", () => {
+        expect(dayHeading("2026-12-09")).toBe("Wed, 9 Dec 2026");
+        expect(dayHeading("2026-11-30")).toBe("Mon, 30 Nov 2026");
     });
 
     it("writes a week as compactly as its ends allow", () => {

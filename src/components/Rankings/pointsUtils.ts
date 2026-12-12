@@ -6,15 +6,18 @@ import { positionGroup } from "../../utils/playerStatsUtils";
 export const MEDAL_COLOR = ["#D4AF37", "#C9D1D9", "#CD7F32"];
 export const PLACE_LABEL = ["1st", "2nd", "3rd"];
 
-/** The month it is now on the club clock, as "yyyy-MM". */
-export const currentClubMonth = (): string => {
+/** The month a moment falls in on the club clock, as "yyyy-MM". */
+export const clubMonthOf = (date: Date): string => {
     const parts = Object.fromEntries(
         new Intl.DateTimeFormat("en-CA", { timeZone: CLUB_TIME_ZONE, year: "numeric", month: "2-digit" })
-            .formatToParts(new Date())
+            .formatToParts(date)
             .map((p) => [p.type, p.value]),
     ) as Record<string, string>;
     return `${parts.year}-${parts.month}`;
 };
+
+/** The month it is now on the club clock, as "yyyy-MM". */
+export const currentClubMonth = (): string => clubMonthOf(new Date());
 
 /** Today's day of the month on the club clock. */
 export const clubDayOfMonth = (): number =>

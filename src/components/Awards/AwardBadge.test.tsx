@@ -65,6 +65,15 @@ describe("AwardBadge", () => {
         expect(screen.getByText("MILESTONE")).toBeInTheDocument();
     });
 
+    it("puts a one-word tag on the ribbon in place of the name, still named in full, in the colour asked for", () => {
+        render(<AwardBadge type="MAN_OF_THE_MATCH" label="Man of the Match" tag="MOTM" ribbon="amber" />);
+
+        expect(badge()).toHaveAccessibleName("Man of the Match");
+        expect(badge()).toHaveClass("ab--tag", "ab--amber");
+        expect(screen.getByText("MOTM")).toBeInTheDocument();
+        expect(screen.queryByText("MAN OF THE")).toBeNull();
+    });
+
     it("stays out of the accessibility tree when decorative", () => {
         render(<AwardBadge type="PLAYER_OF_THE_DAY" label="Player of the Day" decorative />);
         expect(screen.queryByRole("img")).toBeNull();

@@ -3,7 +3,7 @@ import { LockFilled } from "@ant-design/icons";
 import { METALS, Wreath } from "../Rankings/Laurel";
 import { initials } from "../Rankings/RankingRows";
 import BadgeEmblem from "./BadgeEmblem";
-import { BadgeDesign, badgeName, designFor } from "./badgeDesigns";
+import { BadgeDesign, BadgeRibbon, badgeName, designFor } from "./badgeDesigns";
 import "./AwardBadge.css";
 
 /** The ribbon's box: the band in front, its two tails folded behind. */
@@ -12,15 +12,15 @@ const RIBBON_H = 70;
 /** Room for the big line between the tails. */
 const WORD_ROOM = 168;
 
-/** The big line's size: as large as fits, smaller for a long word. */
-const wordSize = (word: string) => Math.min(26, WORD_ROOM / Math.max(1, word.length * 0.68));
+/** The big line's size: as large as fits, smaller for a long word; a lone tag fills the band. */
+const wordSize = (word: string, tag: boolean) => Math.min(tag ? 40 : 26, WORD_ROOM / Math.max(1, word.length * (tag ? 0.78 : 0.68)));
 
-/** The ribbon across the foot of the badge, with the award's name in two lines. */
-function Ribbon({ design, metal }: { design: BadgeDesign; metal: number }) {
+/** The ribbon across the foot of the badge: the award's name in two lines, or one short tag. */
+function Ribbon({ design, metal, tag }: { design: BadgeDesign; metal: number; tag?: string }) {
     const id = `ab-rb-${React.useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
     const tone = METALS[metal] ?? METALS[0];
-    const kicker = design.kicker.toUpperCase();
-    const word = design.word.toUpperCase();
+    const kicker = tag ? "" : design.kicker.toUpperCase();
+    const word = (tag ?? design.word).toUpperCase();
     return (
         <svg className="ab__ribbon" viewBox={`0 0 ${RIBBON_W} ${RIBBON_H}`} aria-hidden focusable="false">
             <defs>
@@ -62,9 +62,9 @@ function Ribbon({ design, metal }: { design: BadgeDesign; metal: number }) {
             <text
                 className="ab__word"
                 x={120}
-                y={kicker ? 49 : 41}
+                y={kicker ? 49 : tag ? 47 : 41}
                 textAnchor="middle"
-                fontSize={wordSize(word)}
+                fontSize={wordSize(word, Boolean(tag))}
                 fill={`url(#${id}-word)`}
             >
                 {word}
@@ -107,6 +107,10 @@ export interface AwardBadgeProps {
     className?: string;
     /** Leave out of the accessibility tree when the text beside it already says what it is. */
     decorative?: boolean;
+    /** One short word on the ribbon in place of the award's name, for a small badge: "DAY". */
+    tag?: string;
+    /** The ribbon in another colour than the design's. */
+    ribbon?: BadgeRibbon;
 }
 
 /**
@@ -124,6 +128,8 @@ export default function AwardBadge({
     portrait,
     className,
     decorative,
+    tag,
+    ribbon,
 }: AwardBadgeProps) {
     const design = designFor(type, label);
     const metal = design.metal(tier);
@@ -134,7 +140,7 @@ export default function AwardBadge({
 
     return (
         <span
-            className={`ab ab--${design.ribbon}${locked ? " ab--locked" : ""}${className ? ` ${className}` : ""}`}
+            className={`ab ab--${ribbon ?? design.ribbon}${tag ? " ab--tag" : ""}${locked ? " ab--locked" : ""}${className ? ` ${className}` : ""}`}
             style={style}
             role={decorative ? undefined : "img"}
             aria-label={decorative ? undefined : spoken}
@@ -151,7 +157,7 @@ export default function AwardBadge({
                     )}
                 </span>
             </span>
-            <Ribbon design={design} metal={metal} />
+            <Ribbon design={design} metal={metal} tag={tag} />
             {locked && (
                 <span className="ab__lock" aria-hidden>
                     <LockFilled />

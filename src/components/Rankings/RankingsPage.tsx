@@ -167,7 +167,8 @@ export default function RankingsPage() {
 
     // The overview is about one month: the running one unless another is picked.
     const focusMonth = month ?? currentClubMonth();
-    const board: Board = params.get("board") === "month" ? "month" : "all";
+    const askedBoard = params.get("board");
+    const board: Board = askedBoard === "month" || askedBoard === "season" ? askedBoard : "all";
 
     const openPlayer = (playerId: number, forMonth: string | null = month) =>
         navigate(`/rankings/players/${playerId}${forMonth ? `?month=${forMonth}` : ""}`);
@@ -278,6 +279,7 @@ export default function RankingsPage() {
                                 popupMatchSelectWidth={false}
                                 variant="borderless"
                                 prefix={<CalendarOutlined />}
+                                className="rk-pill-select"
                             />
                         )}
                         <Button className="rk-tool" icon={<QuestionCircleOutlined />} onClick={() => setRulesOpen(true)}>
@@ -303,7 +305,7 @@ export default function RankingsPage() {
                     <RankingsOverview
                         month={focusMonth}
                         board={board}
-                        onBoard={(b) => setParam("board", b === "month" ? "month" : null)}
+                        onBoard={(b) => setParam("board", b === "all" ? null : b)}
                         awards={awards}
                         photos={photos}
                         meId={meId}

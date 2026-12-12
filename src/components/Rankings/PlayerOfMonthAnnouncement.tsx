@@ -62,14 +62,13 @@ export default function PlayerOfMonthAnnouncement({ style }: { style?: React.CSS
                             photos={photos}
                             meId={meId}
                             onPlayer={(id) => navigate(`/rankings/players/${id}?month=${shown}`)}
-                            onFullRanking={() => navigate(rankingsLink)}
                         />
                     }
                     footer={
                         <button
                             type="button"
                             className="rk-link"
-                            onClick={() => navigate(shown === month ? "/rankings" : `/rankings?period=${shown}`)}
+                            onClick={() => navigate(rankingsLink)}
                         >
                             Full rankings <ArrowRightOutlined />
                         </button>

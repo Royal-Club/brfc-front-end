@@ -1,6 +1,8 @@
 import React, { CSSProperties, ReactNode, useState } from "react";
+import { ArrowRightOutlined } from "@ant-design/icons";
 import { IRankingRow } from "../../state/features/points/pointsTypes";
 import { positionLabel } from "../../utils/playerStatsUtils";
+import { dayLabel } from "../Awards/awardDates";
 import { Face } from "./RankingRows";
 import { CategoryDef, MEDAL_COLOR, RankedRow, RankingCategory } from "./pointsUtils";
 
@@ -8,7 +10,7 @@ import { CategoryDef, MEDAL_COLOR, RankedRow, RankingCategory } from "./pointsUt
  * One number column. Tier 0 always shows; tier 1 once the panel has room for it; tier 2 only on a
  * wide panel, so a big screen shows more of the numbers instead of a wider gap.
  */
-interface RankColumn {
+export interface RankColumn {
     label: string;
     /** Spelled out: the header's tooltip and what a screen reader says. */
     title: string;
@@ -70,6 +72,41 @@ const COLUMNS: Record<RankingCategory, RankColumn[]> = {
     ],
 };
 
+/** The dashboard's leaner points table: games, goals, assists and Men of the Match beside the points. */
+export const OVERVIEW_COLUMNS: RankColumn[] = [
+    MP(0),
+    col("G", "Goals", (r) => r.goals, 0),
+    col("A", "Assists", (r) => r.assists, 1),
+    col("MOTM", "Man of the Match awards", (r) => r.motmAwards, 1),
+];
+
+/** How far a player moved since the last match day: up, down, level, or new to the table. */
+export const movementOf = (row: IRankingRow): { kind: "up" | "down" | "same" | "new"; by: number } => {
+    if (row.previousRank == null) return { kind: "new", by: 0 };
+    const by = row.previousRank - row.rank;
+    return { kind: by > 0 ? "up" : by < 0 ? "down" : "same", by: Math.abs(by) };
+};
+
+const MOVE_TEXT = { up: "▲", down: "▼", same: "—", new: "New" } as const;
+
+function Movement({ row }: { row: IRankingRow }) {
+    const move = movementOf(row);
+    return (
+        <span className={`rk-move rk-move--${move.kind}`}>
+            {MOVE_TEXT[move.kind]}
+            {move.by > 0 && <small>{move.kind === "up" ? `+${move.by}` : `−${move.by}`}</small>}
+        </span>
+    );
+}
+
+const movementSpoken = (row: IRankingRow, since: string) => {
+    const move = movementOf(row);
+    const when = `since ${dayLabel(since)}`;
+    if (move.kind === "new") return `new ${when}`;
+    if (move.kind === "same") return `no change ${when}`;
+    return `${move.kind} ${move.by} ${move.by === 1 ? "place" : "places"} ${when}`;
+};
+
 /** The heading of the column a list is ordered by. */
 const MAIN_LABEL: Record<RankingCategory, string> = {
     points: "Points",
@@ -93,12 +130,22 @@ interface Props {
     onOpen: (playerId: number) => void;
     /** Show this many, with a button for the rest. */
     limit?: number;
+    /** The numbers beside the deciding one, in place of the category's own. */
+    columns?: RankColumn[];
+    /**
+     * The latest match day the rows carry a previous rank for (IRankings.movementSince): each row
+     * then shows how far it moved since. Left out, there is no movement column.
+     */
+    movementSince?: string | null;
+    /** A row a line high, with smaller faces: for a dashboard that shows the table beside others. */
+    dense?: boolean;
 }
 
 /** A leaderboard as a table: rank, player, the numbers behind the place, and the one that decides it. */
-export default function RankTable({ category, rows, photos, meId, onOpen, limit }: Props) {
+export default function RankTable({ category, rows, photos, meId, onOpen, limit, columns: given, movementSince, dense }: Props) {
     const [all, setAll] = useState(false);
-    const columns = COLUMNS[category.key];
+    const columns = given ?? COLUMNS[category.key];
+    const moves = !!movementSince;
     const count = (tier: number) => columns.filter((c) => c.tier <= tier).length;
     // The grid takes as many number columns as the panel's width shows.
     const sizes = {
@@ -110,11 +157,16 @@ export default function RankTable({ category, rows, photos, meId, onOpen, limit 
 
     return (
         <>
-            <div className="rk-tb" style={sizes}>
+            <div className={`rk-tb${moves ? " rk-tb--moves" : ""}${dense ? " rk-tb--dense" : ""}`} style={sizes}>
                 {/* Column names for the eye; each row's button reads out its own numbers. */}
                 <div className="rk-tb__row rk-tb__head" aria-hidden>
                     <span>#</span>
                     <span>Player</span>
+                    {moves && (
+                        <span className="rk-tb__mv" title={`Places moved since ${dayLabel(movementSince!)}`}>
+                            +/−
+                        </span>
+                    )}
                     {columns.map((c) => (
                         <span key={c.label} className={`rk-tb__t${c.tier}`} title={c.title}>
                             {c.label}
@@ -135,10 +187,17 @@ export default function RankTable({ category, rows, photos, meId, onOpen, limit 
                                     onClick={() => row.playerId != null && onOpen(row.playerId)}
                                     aria-label={[
                                         `${tied ? "Joint " : ""}${rank}. ${row.playerName}: ${value} ${category.unit(row)}`,
+                                        ...(moves ? [movementSpoken(row, movementSince!)] : []),
                                         ...columns.map((c) => `${c.title} ${c.value(row)}`),
                                     ].join(", ")}
                                 >
-                                    <span>
+                                    {/* A shared place is marked at the rank, "=3", as sports tables do. */}
+                                    <span className={`rk-tb__rank${tied ? " is-tied" : ""}`} title={tied ? "Level on every rule" : undefined}>
+                                        {tied && (
+                                            <span className="rk-tb__eq" aria-hidden>
+                                                =
+                                            </span>
+                                        )}
                                         {rank <= 3 ? (
                                             <span className="rk-medal-badge rk-medal-badge--lg" style={medal(rank)}>
                                                 {rank}
@@ -151,29 +210,23 @@ export default function RankTable({ category, rows, photos, meId, onOpen, limit 
                                         <Face
                                             src={row.playerId != null ? photos[row.playerId] : undefined}
                                             name={row.playerName}
-                                            size={34}
+                                            size={dense ? 26 : 34}
                                         />
                                         <span className="rk-who">
-                                            <b>
-                                                {row.playerName}
-                                                {tied && (
-                                                    <span className="rk-tie" title="Level on every rule">
-                                                        Level
-                                                    </span>
-                                                )}
-                                                {decided && (
-                                                    <span className="rk-tie" title="Level on every rule; an admin decided the order">
-                                                        Tie-break
-                                                    </span>
-                                                )}
-                                            </b>
+                                            <b>{row.playerName}</b>
                                             <small>
                                                 {row.playingPosition
                                                     ? positionLabel(row.playingPosition)
                                                     : `${row.wins}W ${row.draws}D ${row.losses}L`}
+                                                {decided && (
+                                                    <span className="rk-tb__note" title="Level on every rule; an admin decided the order">
+                                                        Tie-break
+                                                    </span>
+                                                )}
                                             </small>
                                         </span>
                                     </span>
+                                    {moves && <Movement row={row} />}
                                     {columns.map((c) => {
                                         const v = c.value(row);
                                         return (
@@ -191,8 +244,11 @@ export default function RankTable({ category, rows, photos, meId, onOpen, limit 
             </div>
             {limit && rows.length > limit && (
                 <div className="rk-award__foot">
+                    <span>
+                        Showing {all ? `all ${rows.length}` : `top ${limit} of ${rows.length}`} players
+                    </span>
                     <button type="button" className="rk-link" onClick={() => setAll((v) => !v)}>
-                        {all ? `Top ${limit} only` : `All ${rows.length} players`}
+                        {all ? `Top ${limit} only` : "View full leaderboard"} <ArrowRightOutlined />
                     </button>
                 </div>
             )}

@@ -1,9 +1,12 @@
 import React, { ReactNode, useState } from "react";
-import { CrownFilled, TrophyFilled, UserOutlined } from "@ant-design/icons";
+import { CrownFilled, UserOutlined } from "@ant-design/icons";
 import { IMonthlyAward, IRankingRow } from "../../state/features/points/pointsTypes";
+import matchBall from "../../assets/rankings/match-ball.png";
 import { formatMatchDate } from "../../utils/matchTime";
 import Laurel, { Wreath } from "./Laurel";
 import { initials } from "./RankingRows";
+import { CornerFlag } from "./SportArt";
+import { TrophyIcon } from "./SportIcons";
 import { monthLabel } from "./pointsUtils";
 
 /** Final once the award is published; live while the month runs; provisional after it, until then. */
@@ -62,7 +65,14 @@ interface Props {
     footer?: ReactNode;
     /** A shorter stage, for the dashboard: smaller title and photos, a lower gold step. */
     compact?: boolean;
+    /** A match ball and a corner flag on the pitch either side of the podium, where there is room. */
+    decor?: boolean;
+    /** A picture of the stadium to stand the stage in, in place of the drawn one. */
+    backdrop?: string;
 }
+
+/** The pennant's cup and laurels: the gold of the trophy cabinet. */
+const RIBBON_GOLD = "#E9BE4F";
 
 /** Camera flashes in the crowd: where (left %, top %) and when (s) each first goes off. */
 const FLASHES: Array<[number, number, number]> = [
@@ -191,7 +201,7 @@ function Place({
  * three best on a podium in a floodlit stadium, the leader in the middle. While the month runs it
  * is the race so far.
  */
-export default function PotmHero({ podium, photos, onPlayer, aside, asideWideOnly, ribbon, footer, compact }: Props) {
+export default function PotmHero({ podium, photos, onPlayer, aside, asideWideOnly, ribbon, footer, compact, decor, backdrop }: Props) {
     const { month, state, places, matches } = podium;
     const empty = places.every((p) => p === null);
     const stateText =
@@ -203,21 +213,21 @@ export default function PotmHero({ podium, photos, onPlayer, aside, asideWideOnl
 
     return (
         <section
-            className={`rk-hero${aside ? " rk-hero--aside" : ""}${aside && asideWideOnly ? " rk-hero--aside-wide" : ""}${ribbon ? " rk-hero--ribbon" : ""}${compact ? " rk-hero--compact" : ""}`}
+            className={`rk-hero${aside ? " rk-hero--aside" : ""}${aside && asideWideOnly ? " rk-hero--aside-wide" : ""}${ribbon ? " rk-hero--ribbon" : ""}${compact ? " rk-hero--compact" : ""}${backdrop ? " rk-hero--photo" : ""}`}
             aria-label={`Player of the Month, ${monthLabel(month)}`}
         >
-            <StadiumBackdrop />
+            {backdrop ? <img className="rk-hero__backdrop" src={backdrop} alt="" aria-hidden draggable={false} /> : <StadiumBackdrop />}
             <div className="rk-hero__stage">
                 {ribbon && (
                     <div className="rk-hero__ribbon" aria-hidden>
                         <div className="rk-hero__ribbon-in">
                             <span className="rk-hero__ribbon-cup">
-                                <Laurel side="left" height={40} />
-                                <TrophyFilled />
-                                <Laurel side="right" height={40} />
+                                <Laurel side="left" height={58} color={RIBBON_GOLD} className="rk-hero__ribbon-laurel" />
+                                <TrophyIcon className="rk-hero__ribbon-trophy" />
+                                <Laurel side="right" height={58} color={RIBBON_GOLD} className="rk-hero__ribbon-laurel" />
                             </span>
                             <b>Player of the Month</b>
-                            <span>{state === "final" ? "Top 3 performers" : "Top 3 so far"}</span>
+                            <span className="rk-hero__ribbon-sub">{state === "final" ? "Top 3 Performers" : "Top 3 So Far"}</span>
                             <small>({monthLabel(month)})</small>
                         </div>
                     </div>
@@ -257,6 +267,12 @@ export default function PotmHero({ podium, photos, onPlayer, aside, asideWideOnl
                                 onPlayer={onPlayer}
                             />
                         ))}
+                        {decor && (
+                            <>
+                                <img className="rk-hero__ball" src={matchBall} alt="" aria-hidden draggable={false} />
+                                <CornerFlag className="rk-hero__flag" />
+                            </>
+                        )}
                     </div>
                 </div>
 
