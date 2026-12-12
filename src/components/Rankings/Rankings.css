@@ -289,6 +289,124 @@
     outline-offset: 1px;
 }
 
+/* ---- The rankings page's bar: its views (RankingsNav) on the left, its tools on the right ---- */
+
+/* The views take what the tools leave; where the two don't fit one row, the tools go to a row of
+   their own and the views, still too wide, scroll sideways. */
+.rk-head--nav {
+    padding: 8px 10px;
+}
+
+.rk-head--nav .rk-nav {
+    flex: 0 1 auto;
+}
+
+.rk-head--nav .rk-head__tools {
+    margin-left: auto;
+}
+
+/* The switch: the same glass pill as the leaderboard's, a gold pill on the view on show. */
+.rk-nav {
+    position: relative;
+    display: flex;
+    gap: 2px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 3px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border: 1px solid rgba(198, 161, 91, 0.38);
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(34, 52, 100, 0.92) 0%, rgba(14, 24, 52, 0.94) 100%);
+    box-shadow:
+        0 2px 8px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.rk-nav::-webkit-scrollbar {
+    display: none;
+}
+
+.rk-nav__item {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 30px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.72);
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    cursor: pointer;
+    transition:
+        color 0.2s ease,
+        background 0.2s ease;
+}
+
+.rk-nav__icon {
+    display: inline-grid;
+    place-items: center;
+    font-size: 14px;
+    color: #E8CF94;
+}
+
+.rk-nav__item:hover:not(.is-on) {
+    color: #FFFFFF;
+    background: rgba(255, 255, 255, 0.07);
+}
+
+.rk-nav__item:focus-visible {
+    outline: 2px solid #F3DD9B;
+    outline-offset: -2px;
+}
+
+.rk-nav__item.is-on {
+    font-weight: 700;
+    color: #1A1406;
+    background: linear-gradient(180deg, #F6E3A6 0%, #D4AF37 55%, #B38A2E 100%);
+    box-shadow:
+        0 2px 10px rgba(212, 175, 55, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.rk-nav__item.is-on .rk-nav__icon {
+    color: #1A1406;
+}
+
+/* What waits in a view, counted on its tab. */
+.rk-nav__count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 5px;
+    font-size: 10.5px;
+    font-weight: 800;
+    color: #FFFFFF;
+    border-radius: 999px;
+    background: #D9434B;
+    box-shadow: 0 0 0 2px rgba(14, 24, 52, 0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rk-nav__item {
+        transition: none;
+    }
+}
+
+/* An icon before a panel's name. */
+.rk-phead__icon {
+    display: inline-grid;
+    place-items: center;
+    font-size: 15px;
+}
+
 /* A narrow header: the tools fill their rows, the month picker a row of its own; the admin's
    rule goes, since its tool wraps to a row of its own anyway. */
 @container rk-page (max-width: 480px) {

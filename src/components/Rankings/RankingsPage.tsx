@@ -3,14 +3,12 @@ import { Button, ConfigProvider, Modal, Select, Spin, message } from "antd";
 import {
     CalendarOutlined,
     CrownOutlined,
-    FireOutlined,
+    DashboardOutlined,
     FlagOutlined,
     QuestionCircleOutlined,
     ReloadOutlined,
     SafetyOutlined,
-    ShareAltOutlined,
     StarOutlined,
-    TrophyOutlined,
     UserOutlined,
 } from "@ant-design/icons";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -32,21 +30,26 @@ import PointRulesModal from "./PointRulesModal";
 import PotmHero, { heroPodium } from "./PotmHero";
 import RankTable from "./RankTable";
 import RankingRows, { AwardStatus } from "./RankingRows";
+import RankingsNav from "./RankingsNav";
 import RankingsOverview, { Board } from "./RankingsOverview";
+import { BallIcon, BootIcon } from "./SportIcons";
 import { CATEGORIES, MEDAL_COLOR, RankingCategory, currentClubMonth, monthLabel, rankFor, recentMonths } from "./pointsUtils";
 import "./Rankings.css";
 
 type Tab = RankingCategory | "potm";
 
-/** Each view, named as the sidebar names it: the sidebar is how one moves between them. */
-const VIEWS: Record<Tab, { title: string; icon: ReactNode }> = {
-    points: { title: "Rankings", icon: <TrophyOutlined /> },
-    potm: { title: "Player of the Month", icon: <CrownOutlined /> },
-    motm: { title: "MOTM leaderboard", icon: <StarOutlined /> },
-    goals: { title: "Top goal scorers", icon: <FireOutlined /> },
-    assists: { title: "Top assist providers", icon: <ShareAltOutlined /> },
-    keepers: { title: "Best goalkeepers", icon: <SafetyOutlined /> },
-    fairplay: { title: "Fair play ranking", icon: <FlagOutlined /> },
+/**
+ * Each view: its full title (the page's heading and its panel's), its short name on the bar's switch,
+ * which is how one moves between them, and its icon. In the switch's order.
+ */
+const VIEWS: Record<Tab, { title: string; nav: string; icon: ReactNode }> = {
+    points: { title: "Rankings overview", nav: "Overview", icon: <DashboardOutlined /> },
+    potm: { title: "Player of the Month", nav: "Player of the Month", icon: <CrownOutlined /> },
+    motm: { title: "MOTM leaderboard", nav: "MOTM", icon: <StarOutlined /> },
+    goals: { title: "Top goal scorers", nav: "Goals", icon: <BallIcon /> },
+    assists: { title: "Top assist providers", nav: "Assists", icon: <BootIcon /> },
+    keepers: { title: "Best goalkeepers", nav: "Keepers", icon: <SafetyOutlined /> },
+    fairplay: { title: "Fair play ranking", nav: "Fair play", icon: <FlagOutlined /> },
 };
 
 const ALL_TIME = "all";
@@ -204,21 +207,22 @@ export default function RankingsPage() {
             },
         });
 
-    const undecidedMonths = awards.filter((a) => a.status === "NEEDS_DECISION").length;
-    const subtitle =
-        tab === "potm"
-            ? `The three best of each calendar month, by the official point rules${
-                  admin && undecidedMonths
-                      ? ` · ${undecidedMonths} ${undecidedMonths === 1 ? "month needs" : "months need"} a decision`
-                      : ""
-              }`
-            : tab === "points"
-              ? `Points, Player of the Month and leaderboards · ${monthLabel(focusMonth)}${focusMonth === currentClubMonth() ? " so far" : ""}`
-              : `${periodLabel} · ${
-                    rankings
-                        ? `${ranked.length} ${ranked.length === 1 ? "player" : "players"} · ${rankings.matchesCounted} ${rankings.matchesCounted === 1 ? "match" : "matches"}`
-                        : "…"
-                } · official point rules`;
+    // An admin sees the months waiting on them counted on the Player of the Month tab.
+    const undecidedMonths = admin ? awards.filter((a) => a.status === "NEEDS_DECISION").length : 0;
+    const navViews = (Object.keys(VIEWS) as Tab[]).map((key) => ({
+        key,
+        label: VIEWS[key].nav,
+        icon: VIEWS[key].icon,
+        ...(key === "potm" && undecidedMonths
+            ? { count: undecidedMonths, countLabel: `${undecidedMonths} ${undecidedMonths === 1 ? "month needs" : "months need"} a decision` }
+            : {}),
+    }));
+    // A leaderboard's own heading says what it counts.
+    const categoryMeta = `${periodLabel} · ${
+        rankings
+            ? `${ranked.length} ${ranked.length === 1 ? "player" : "players"} · ${rankings.matchesCounted} ${rankings.matchesCounted === 1 ? "match" : "matches"}`
+            : "…"
+    } · official point rules`;
 
     const latestAwardMini = latestPublished && (
         <section className="rk-panel" aria-label="Latest Player of the Month">
@@ -254,16 +258,11 @@ export default function RankingsPage() {
     return (
         <ConfigProvider theme={PANEL_THEME}>
             <div className="rk-page">
-                <header className="rk-panel rk-head">
-                    <div className="rk-head__title">
-                        <span className="rk-head__icon" aria-hidden>
-                            {VIEWS[tab].icon}
-                        </span>
-                        <div style={{ minWidth: 0 }}>
-                            <h1>{VIEWS[tab].title}</h1>
-                            <span className="rk-head__sub">{subtitle}</span>
-                        </div>
-                    </div>
+                {/* One bar: the page's views on the left, its tools on the right. The sidebar says
+                    where one is; the bar says which view. */}
+                <header className="rk-panel rk-head rk-head--nav">
+                    <h1 className="rk-sr">{VIEWS[tab].title}</h1>
+                    <RankingsNav views={navViews} current={tab} onOpen={(key) => openTab(key)} />
                     <div className="rk-head__tools">
                         {tab !== "potm" && (
                             <Select
@@ -383,6 +382,13 @@ export default function RankingsPage() {
                 ) : (
                     <div className="rk-split">
                         <section className="rk-panel" aria-label={`${VIEWS[tab].title}, ${periodLabel}`}>
+                            <div className="rk-phead">
+                                <span className="rk-gold rk-phead__icon" aria-hidden>
+                                    {VIEWS[tab].icon}
+                                </span>
+                                <h2>{VIEWS[tab].title}</h2>
+                                <span className="rk-phead__meta">{categoryMeta}</span>
+                            </div>
                             {category.note && <p className="rk-note">{category.note(minMatches)}</p>}
                             {rankingsLoading && !rankings ? (
                                 <div className="rk-empty">

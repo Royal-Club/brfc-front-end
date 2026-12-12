@@ -87,34 +87,10 @@ const ROUTE_ANCESTORS: Record<string, string[]> = {
   "/ac/reports/bill-payments": ["financeSubMenu", "acReportsSubMenu"],
 };
 
-/** The rankings page's views, each a link of its own: the page reads its view from the query. */
-const RANKINGS_LINKS: Array<[string, string]> = [
-  ["Overview", "/rankings"],
-  ["Monthly ranking", "/rankings?board=month"],
-  ["Player of the Month", "/rankings?tab=potm"],
-  ["MOTM leaderboard", "/rankings?tab=motm"],
-  ["Top goal scorers", "/rankings?tab=goals"],
-  ["Top assist providers", "/rankings?tab=assists"],
-  ["Best goalkeepers", "/rankings?tab=keepers"],
-  ["Fair play ranking", "/rankings?tab=fairplay"],
-];
-RANKINGS_LINKS.forEach(([, key]) => {
-  ROUTE_ANCESTORS[key] = ["rankingsSubMenu"];
-});
-
-/** The rankings link for where the page is: its tab, else its monthly board, else the overview. */
-const rankingsKey = (search: string): string => {
-  const params = new URLSearchParams(search);
-  const tab = params.get("tab");
-  if (tab && RANKINGS_LINKS.some(([, key]) => key === `/rankings?tab=${tab}`)) return `/rankings?tab=${tab}`;
-  if (params.get("board") === "month") return "/rankings?board=month";
-  return "/rankings";
-};
-
 const getAncestorKeys = (pathname: string): string[] => ROUTE_ANCESTORS[pathname] ?? [];
 
 /** Sections whose detail pages keep the section's own entry highlighted. */
-const SECTION_ROOTS = ["/resources", "/tournaments"];
+const SECTION_ROOTS = ["/resources", "/tournaments", "/rankings"];
 
 /** Highest role first, for the one chip the profile card has room for. */
 const ROLE_ORDER = ["SUPERADMIN", "ADMIN", "COORDINATOR", "ACCOUNTANT", "PLAYER"];
@@ -147,13 +123,10 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
   // The root path opens the rankings overview, so highlight its item there.
   const currentPath =
     location.pathname === "/" ? "/rankings" : location.pathname;
-  // A detail page (a resource, a tournament's RSVP or team building) keeps its section highlighted.
+  // A detail page (a resource, a tournament's RSVP or team building, a player's points) keeps its
+  // section highlighted. The rankings page switches between its own views in its top bar.
   const selectedKey =
-    currentPath === "/rankings"
-      ? rankingsKey(location.search)
-      : currentPath.startsWith("/rankings/")
-        ? "/rankings"
-        : SECTION_ROOTS.find((root) => currentPath.startsWith(`${root}/`)) ?? currentPath;
+    SECTION_ROOTS.find((root) => currentPath.startsWith(`${root}/`)) ?? currentPath;
   const [isMobile, setIsMobile] = useState(false);
   const [openKeys, setOpenKeys] = useState<string[]>(() =>
     getAncestorKeys(selectedKey)
@@ -200,12 +173,7 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
         getItem("Compare Players", "/player-comparison"),
         getItem("Attendance", "/player-attendance"),
       ]),
-      getItem(
-        "Rankings",
-        "rankingsSubMenu",
-        <RiseOutlined />,
-        RANKINGS_LINKS.map(([label, key]) => getItem(label, key))
-      ),
+      getItem("Rankings", "/rankings", <RiseOutlined />),
       getItem("Hall of Fame", "/hall-of-fame", <CrownOutlined />),
       getItem("Auction", "/auction", <FireOutlined />),
     ]),
