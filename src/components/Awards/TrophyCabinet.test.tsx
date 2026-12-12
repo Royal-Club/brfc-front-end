@@ -60,23 +60,43 @@ describe("TrophyCabinet", () => {
         expect(mockBadges).toHaveBeenCalledWith({ playerId: 11 }, { skip: false });
     });
 
-    it("puts earned badges on the shelf with how often and when, and the rest under still to earn", () => {
+    it("sums up how much of the set is unlocked and the awards won", () => {
         mockBadges.mockReturnValue({ data: BADGES, isLoading: false, isError: false });
         renderCabinet();
 
-        expect(screen.getByText("2")).toBeInTheDocument();
-        expect(screen.getByText("of 4 unlocked", { exact: false })).toBeInTheDocument();
+        expect(screen.getByText("of 4").parentElement).toHaveTextContent("2of 4");
+        expect(screen.getByText("Badges unlocked")).toBeInTheDocument();
+        expect(screen.getByText("3 awards won")).toBeInTheDocument();
+    });
 
-        const shelf = screen.getAllByRole("button");
-        expect(shelf).toHaveLength(2);
-        expect(shelf[0]).toHaveTextContent("Man of the Match");
-        expect(shelf[0]).toHaveTextContent("2 times · last Fri 11 Dec 2026");
-        expect(shelf[1]).toHaveTextContent("Player of the Week");
-        expect(shelf[1]).toHaveTextContent("Once · last Sun 6 Dec 2026");
+    it("tags the badge earned most recently, only when there are several", () => {
+        mockBadges.mockReturnValue({ data: BADGES, isLoading: false, isError: false });
+        const { unmount } = renderCabinet();
 
-        expect(screen.getByText("Still to earn")).toBeInTheDocument();
-        expect(screen.getByLabelText(/Player of the Day, not earned yet/)).toBeInTheDocument();
-        expect(screen.getByLabelText(/Player of the Month, 1st place, not earned yet/)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /Man of the Match: earned 2 times\. The latest award\./ })).toHaveTextContent("Latest");
+        expect(screen.getByRole("button", { name: /Player of the Week/ })).not.toHaveTextContent("Latest");
+        unmount();
+
+        mockBadges.mockReturnValue({ data: cabinet([BADGES.badges[2]]), isLoading: false, isError: false });
+        renderCabinet();
+        expect(screen.getByRole("button", { name: /Player of the Week/ })).not.toHaveTextContent("Latest");
+    });
+
+    it("lights the earned badges first, with how often and when, then the rest in grey saying what they take", () => {
+        mockBadges.mockReturnValue({ data: BADGES, isLoading: false, isError: false });
+        renderCabinet();
+
+        const earned = screen.getAllByRole("button");
+        expect(earned).toHaveLength(2);
+        expect(earned[0]).toHaveTextContent("Man of the Match");
+        expect(earned[0]).toHaveTextContent("2 times · last Fri 11 Dec 2026");
+        expect(earned[1]).toHaveTextContent("Player of the Week");
+        expect(earned[1]).toHaveTextContent("Once · last Sun 6 Dec 2026");
+
+        const tiles = screen.getAllByRole("listitem");
+        expect(tiles).toHaveLength(4);
+        expect(tiles[2]).toHaveTextContent("Player of the DayNot earned yet.How to earn Player of the Day");
+        expect(tiles[3]).toHaveTextContent("Player of the Month1st placeNot earned yet.How to earn Player of the Month");
     });
 
     it("opens a badge's history, linking each Man of the Match to its match", async () => {

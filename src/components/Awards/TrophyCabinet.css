@@ -1,5 +1,5 @@
-/* The trophy cabinet on a profile: earned badges on a shelf, what is left to earn in a quiet row
-   under it. A profile panel (.pf-panel): navy in either app theme. */
+/* The trophy cabinet on a profile: a summary column beside one row of every badge, earned ones lit,
+   the rest in grey saying what they take. A profile panel (.pf-panel): navy in either app theme. */
 
 .tc {
     container: tc / inline-size;
@@ -29,39 +29,155 @@
     color: #D8BC84;
 }
 
-.tc__tally {
-    font-size: 12px;
-    color: rgba(245, 247, 250, 0.62);
+.tc__hint {
+    overflow: hidden;
+    font-size: 11px;
     white-space: nowrap;
+    text-overflow: ellipsis;
+    color: rgba(245, 247, 250, 0.5);
 }
 
-.tc__tally b {
-    color: #F5D56E;
-    font-weight: 800;
-}
-
-.tc__body {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 14px 16px 16px;
+.tc__loading {
+    padding: 14px 16px;
 }
 
 .tc__empty {
     margin: 0;
-    padding: 4px 0;
     font-size: 13px;
     color: rgba(245, 247, 250, 0.62);
 }
 
-.tc .tc__empty:only-child {
+.tc > .tc__empty {
     padding: 14px 16px;
 }
 
-/* The shelf: a row of earned badges, wrapping; a faint plank under each row. */
-.tc__shelf {
+.tc__main .tc__empty {
+    margin-bottom: 10px;
+}
+
+/* Read out, not shown. */
+.tc__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* Summary on the left, the badges filling the rest. */
+.tc__body {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    grid-template-columns: 210px minmax(0, 1fr);
+}
+
+/* ── Summary ─────────────────────────────────────────────────────────── */
+/* Set out like a tile: the ring level with the badges, its two lines level with their names. The
+   top padding is the badge row's: the list's padding, a tile's border and its padding. */
+
+.tc__summary {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 29px 16px 16px;
+    text-align: center;
+    border-right: 1px solid rgba(255, 255, 255, 0.07);
+    background: radial-gradient(ellipse 85% 55% at 50% 30%, rgba(245, 213, 110, 0.1), transparent 75%);
+}
+
+.tc__ring {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 96px;
+    height: 96px;
+}
+
+.tc__ring svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.tc__ring-track,
+.tc__ring-fill {
+    fill: none;
+    stroke-width: 7;
+}
+
+.tc__ring-track {
+    stroke: rgba(198, 161, 91, 0.16);
+}
+
+.tc__ring-fill {
+    stroke-linecap: round;
+    filter: drop-shadow(0 0 3px rgba(245, 213, 110, 0.35));
+    animation: tc-ring 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tc-ring {
+    from {
+        stroke-dashoffset: var(--tc-ring-c);
+    }
+}
+
+.tc__ring-text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    line-height: 1;
+}
+
+.tc__ring-text b {
+    font-size: 30px;
+    font-weight: 800;
+    color: #F5D56E;
+    font-variant-numeric: tabular-nums;
+}
+
+.tc__ring-text small {
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.6);
+}
+
+.tc__sum-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.tc__sum-title {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: #F5F7FA;
+}
+
+.tc__sum-meta {
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: rgba(245, 247, 250, 0.65);
+}
+
+/* ── Badges ──────────────────────────────────────────────────────────── */
+
+.tc__main {
+    container: tc-grid / inline-size;
+    min-width: 0;
+    padding: 14px 16px 16px;
+}
+
+/* One row while it fits, tiles sharing the width; then three a row, then two, so the rows stay even. */
+.tc__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: 10px;
     margin: 0;
     padding: 0;
@@ -69,112 +185,121 @@
 }
 
 /* Every tile as tall as the tallest in its row. */
-.tc__shelf > li {
+.tc__grid > li {
     display: flex;
+    min-width: 0;
 }
 
-.tc__item {
+.tc__tile {
+    position: relative;
     display: flex;
     flex: 1;
     flex-direction: column;
     align-items: center;
     gap: 6px;
     width: 100%;
-    padding: 12px 8px 10px;
-    border: 1px solid rgba(198, 161, 91, 0.16);
+    min-width: 0;
+    padding: 14px 10px 12px;
     border-radius: 12px;
-    background:
-        radial-gradient(ellipse 70% 55% at 50% 38%, rgba(245, 213, 110, 0.13), transparent 70%),
-        rgba(255, 255, 255, 0.03);
     color: inherit;
     font: inherit;
     text-align: center;
+}
+
+.tc__tile .ab {
+    margin-bottom: 4px;
+}
+
+.tc__tile--earned {
+    border: 1px solid rgba(198, 161, 91, 0.32);
+    background:
+        radial-gradient(ellipse 75% 55% at 50% 30%, rgba(245, 213, 110, 0.16), transparent 70%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     cursor: pointer;
-    transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.tc__item:hover,
-.tc__item:focus-visible {
+.tc__tile--earned:hover,
+.tc__tile--earned:focus-visible {
     transform: translateY(-2px);
-    border-color: rgba(216, 188, 132, 0.55);
-    background-color: rgba(255, 255, 255, 0.06);
+    border-color: rgba(245, 213, 110, 0.6);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.08),
+        0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
-.tc__item:focus-visible {
+.tc__tile--earned:focus-visible {
     outline: 2px solid #D8BC84;
     outline-offset: 2px;
+}
+
+/* The newest earned badge, tagged in its corner. */
+.tc__tag {
+    position: absolute;
+    top: 7px;
+    left: 7px;
+    padding: 2px 6px;
+    border: 1px solid rgba(245, 213, 110, 0.45);
+    border-radius: 999px;
+    background: rgba(245, 213, 110, 0.14);
+    color: #F5D56E;
+    font-size: 9.5px;
+    font-weight: 800;
+    line-height: 1.3;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+}
+
+.tc__tile--locked {
+    border: 1px dashed rgba(255, 255, 255, 0.13);
+    background: rgba(0, 0, 0, 0.14);
 }
 
 .tc__name {
     display: flex;
     flex-direction: column;
+    max-width: 100%;
     font-size: 13px;
     font-weight: 700;
     line-height: 1.25;
     color: #F5F7FA;
 }
 
-.tc__name small,
-.tc__locked-item small {
+.tc__name small {
     font-size: 11.5px;
     font-weight: 600;
     color: #D8BC84;
 }
 
-.tc__meta {
+.tc__tile--locked .tc__name {
+    color: rgba(245, 247, 250, 0.7);
+}
+
+.tc__tile--locked .tc__name small {
+    color: rgba(216, 188, 132, 0.7);
+}
+
+.tc__meta,
+.tc__how {
     font-size: 11.5px;
-    color: rgba(245, 247, 250, 0.62);
+    line-height: 1.35;
 }
 
-/* Still to earn: small, grey, with what each takes on hover. */
-.tc__locked {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding-top: 12px;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
+.tc__meta {
+    color: rgba(245, 247, 250, 0.65);
 }
 
-.tc__locked-title {
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 1.2px;
-    text-transform: uppercase;
-    color: rgba(245, 247, 250, 0.5);
+.tc__how {
+    display: -webkit-box;
+    overflow: hidden;
+    color: rgba(245, 247, 250, 0.48);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
 }
 
-.tc__locked-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 16px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
+/* ── A badge's history, opened from its tile ─────────────────────────── */
 
-.tc__locked-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 2px 6px 2px 0;
-    border-radius: 8px;
-    font-size: 12.5px;
-    color: rgba(245, 247, 250, 0.62);
-    cursor: help;
-}
-
-.tc__locked-item > span:last-child {
-    display: flex;
-    flex-direction: column;
-    line-height: 1.25;
-}
-
-.tc__locked-item:focus-visible {
-    outline: 2px solid #D8BC84;
-    outline-offset: 2px;
-}
-
-/* A badge's history, opened from the shelf. */
 .tc-pop {
     display: flex;
     flex-direction: column;
@@ -224,23 +349,80 @@ a.tc-pop__detail {
     text-underline-offset: 2px;
 }
 
-@container tc (max-width: 420px) {
-    .tc__shelf {
+/* ── Narrower ────────────────────────────────────────────────────────── */
+
+@container tc-grid (max-width: 899px) {
+    .tc__grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@container tc-grid (max-width: 479px) {
+    .tc__grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+}
 
+/* Short of room for the summary beside a full row of badges, it goes above them: a small ring and
+   its two lines beside it. */
+@container tc (max-width: 1149px) {
     .tc__body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .tc__summary {
+        flex-direction: row;
+        gap: 14px;
+        padding: 12px 16px;
+        text-align: left;
+        border-right: 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        background: radial-gradient(ellipse 40% 120% at 0% 50%, rgba(245, 213, 110, 0.1), transparent 75%);
+    }
+
+    .tc__ring {
+        width: 60px;
+        height: 60px;
+    }
+
+    .tc__ring-text {
+        gap: 2px;
+    }
+
+    .tc__ring-text b {
+        font-size: 20px;
+    }
+
+    .tc__ring-text small {
+        font-size: 9.5px;
+    }
+
+    .tc__sum-title {
+        font-size: 14px;
+    }
+}
+
+@container tc (max-width: 720px) {
+    .tc__hint {
+        display: none;
+    }
+}
+
+@container tc (max-width: 420px) {
+    .tc__main {
         padding: 12px;
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .tc__item {
+    .tc__tile--earned,
+    .tc__ring-fill {
         transition: none;
+        animation: none;
     }
 
-    .tc__item:hover,
-    .tc__item:focus-visible {
+    .tc__tile--earned:hover,
+    .tc__tile--earned:focus-visible {
         transform: none;
     }
 }
