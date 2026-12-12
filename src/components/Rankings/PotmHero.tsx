@@ -58,12 +58,10 @@ interface Props {
     onPlayer: (playerId: number) => void;
     /** Beside the podium on wide screens, under it on narrow ones. */
     aside?: ReactNode;
-    /** Leave the aside out on a narrow stage instead of stacking it under the podium. */
-    asideWideOnly?: boolean;
     /** The pennant on the left; only where there is room for it. */
     ribbon?: boolean;
     footer?: ReactNode;
-    /** A shorter stage, for the dashboard: smaller title and photos, a lower gold step. */
+    /** A shorter stage: smaller title and photos, a lower gold step. */
     compact?: boolean;
     /** A match ball and a corner flag on the pitch either side of the podium, where there is room. */
     decor?: boolean;
@@ -201,7 +199,7 @@ function Place({
  * three best on a podium in a floodlit stadium, the leader in the middle. While the month runs it
  * is the race so far.
  */
-export default function PotmHero({ podium, photos, onPlayer, aside, asideWideOnly, ribbon, footer, compact, decor, backdrop }: Props) {
+export default function PotmHero({ podium, photos, onPlayer, aside, ribbon, footer, compact, decor, backdrop }: Props) {
     const { month, state, places, matches } = podium;
     const empty = places.every((p) => p === null);
     const stateText =
@@ -213,7 +211,7 @@ export default function PotmHero({ podium, photos, onPlayer, aside, asideWideOnl
 
     return (
         <section
-            className={`rk-hero${aside ? " rk-hero--aside" : ""}${aside && asideWideOnly ? " rk-hero--aside-wide" : ""}${ribbon ? " rk-hero--ribbon" : ""}${compact ? " rk-hero--compact" : ""}${backdrop ? " rk-hero--photo" : ""}`}
+            className={`rk-hero${aside ? " rk-hero--aside" : ""}${ribbon ? " rk-hero--ribbon" : ""}${compact ? " rk-hero--compact" : ""}${backdrop ? " rk-hero--photo" : ""}`}
             aria-label={`Player of the Month, ${monthLabel(month)}`}
         >
             {backdrop ? <img className="rk-hero__backdrop" src={backdrop} alt="" aria-hidden draggable={false} /> : <StadiumBackdrop />}

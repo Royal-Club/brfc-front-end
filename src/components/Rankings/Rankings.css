@@ -2173,11 +2173,6 @@ button.rk-tb__row:disabled {
     .rk-hero__aside {
         padding-top: 0;
     }
-
-    /* The dashboard keeps a narrow stage to the podium alone. */
-    .rk-hero--aside-wide .rk-hero__aside {
-        display: none;
-    }
 }
 
 .rk-hero__title {
