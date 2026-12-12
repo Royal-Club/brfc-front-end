@@ -28,41 +28,14 @@ const WIDE = 64;
 
 interface PositionPitchProps {
     position?: string | null;
-    /**
-     * Stands the pitch on end, attacking upwards, and lets it take the height of whatever it sits
-     * beside. Drawn in CSS rather than SVG so a tall pitch keeps a round centre circle.
-     */
-    vertical?: boolean;
 }
 
 /** A small pitch with a marker where the player plays. Nothing is marked without a position. */
-export default function PositionPitch({ position, vertical = false }: PositionPitchProps) {
+export default function PositionPitch({ position }: PositionPitchProps) {
     const key = positionKey(position);
     const spot = key ? SPOT[key] : undefined;
     const color = GROUP_COLOR[positionGroup(position)];
     const label = spot ? "Their position on the pitch" : "No position set";
-
-    if (vertical) {
-        // On end the attack runs up the page, so the left back stays on the left.
-        const marker = spot && ({
-            left: `${spot[1]}%`,
-            top: `${100 - spot[0]}%`,
-            "--spot": color,
-            "--spot-ring": `${color}59`,
-            "--spot-glow": `${color}2E`,
-        } as React.CSSProperties);
-        return (
-            <div className="pf-vpitch" role="img" aria-label={label}>
-                <span className="pf-vpitch__half" />
-                <span className="pf-vpitch__circle" />
-                <span className="pf-vpitch__box pf-vpitch__box--top" />
-                <span className="pf-vpitch__goal pf-vpitch__goal--top" />
-                <span className="pf-vpitch__box pf-vpitch__box--bottom" />
-                <span className="pf-vpitch__goal pf-vpitch__goal--bottom" />
-                {marker && <span className="pf-vpitch__spot" style={marker} />}
-            </div>
-        );
-    }
 
     const W = LONG;
     const H = WIDE;

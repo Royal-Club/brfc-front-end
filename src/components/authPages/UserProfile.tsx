@@ -6,11 +6,15 @@ import {
     CopyOutlined,
     EditOutlined,
     FireOutlined,
+    IdcardOutlined,
     LoadingOutlined,
     LockOutlined,
+    MailOutlined,
+    PhoneOutlined,
     RightOutlined,
     RiseOutlined,
     SafetyCertificateOutlined,
+    TeamOutlined,
     TrophyOutlined,
 } from "@ant-design/icons";
 import { useDispatch, useSelector } from "react-redux";
@@ -556,7 +560,7 @@ export default function UserProfile() {
                                 <Tip title={formTip(match)}>
                                     <Link
                                         to={`/fixtures/${match.matchId}`}
-                                        className="pf-form__match"
+                                        className={`pf-form__match pf-form__match--${match.result.toLowerCase()}`}
                                         aria-label={`${dayLabel(match.matchDate)}: ${fixtureLine(match)}`}
                                     >
                                         <span className={`pf-res pf-res--${match.result.toLowerCase()}`}>{RESULT_LETTER[match.result]}</span>
@@ -596,18 +600,18 @@ export default function UserProfile() {
                         </span>
                         <span className="pf-record__rate">{percent(record.w, played)}% won</span>
                     </div>
-                    <ul className="pf-hls pf-form__lines">
+                    <dl className="pf-ov__foot pf-duo">
                         {run && (
-                            <li className="pf-hl">
-                                <span className="pf-hl__label">Current run</span>
-                                <span className={`pf-hl__value pf-run--${run.kind}`}>{runLabel(run)}</span>
-                            </li>
+                            <div className="pf-duo__cell">
+                                <dt>Current run</dt>
+                                <dd className={`pf-run--${run.kind}`}>{runLabel(run)}</dd>
+                            </div>
                         )}
-                        <li className="pf-hl">
-                            <span className="pf-hl__label">Last {lastFive.length}</span>
-                            <span className="pf-hl__value">{output(lastFiveTally.goals, lastFiveTally.assists) || "No goals or assists"}</span>
-                        </li>
-                    </ul>
+                        <div className="pf-duo__cell">
+                            <dt>Last {lastFive.length}</dt>
+                            <dd>{output(lastFiveTally.goals, lastFiveTally.assists) || "No goals or assists"}</dd>
+                        </div>
+                    </dl>
                 </>
             )}
         </div>
@@ -676,7 +680,9 @@ export default function UserProfile() {
                         <li className="pf-meter">
                             <span className="pf-meter__label">{row.label}</span>
                             <span className="pf-meter__value">{row.value}</span>
-                            <span className={`pf-meter__rank${row.rank?.rank === 1 ? " is-top" : ""}`}>{row.rank ? `#${row.rank.rank}` : "–"}</span>
+                            <span className={`pf-meter__rank${row.rank && row.rank.rank <= 3 ? " is-top" : ""}`}>
+                                {row.rank ? `#${row.rank.rank}` : "–"}
+                            </span>
                             <span className="pf-meter__track" aria-hidden>
                                 <span className="pf-meter__fill" style={{ width: `${Math.round((row.rank?.share ?? 0) * 100)}%` }} />
                             </span>
@@ -684,7 +690,7 @@ export default function UserProfile() {
                     </Tip>
                 ))}
             </ul>
-            <div className="pf-ov__discipline">
+            <div className="pf-ov__foot pf-ov__discipline">
                 <span className="pf-faint">Cards</span>
                 {cardCounts(career)}
             </div>
@@ -702,9 +708,10 @@ export default function UserProfile() {
     };
 
     const infoRows = [
-        employeeId && { label: "Employee ID", copy: "employee ID", value: employeeId, text: employeeId },
+        employeeId && { label: "Employee ID", icon: <IdcardOutlined />, copy: "employee ID", value: employeeId, text: employeeId },
         phone && {
             label: "Phone",
+            icon: <PhoneOutlined />,
             copy: "phone",
             value: (
                 <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="pf-link">
@@ -715,6 +722,7 @@ export default function UserProfile() {
         },
         email && {
             label: "Email",
+            icon: <MailOutlined />,
             copy: "email",
             value: (
                 <a href={`mailto:${email}`} className="pf-link">
@@ -723,12 +731,17 @@ export default function UserProfile() {
             ),
             text: email,
         },
-        teamsId && { label: "MS Teams", copy: "MS Teams ID", value: teamsId, text: teamsId },
-    ].filter(Boolean) as Array<{ label: string; copy: string; value: React.ReactNode; text: string }>;
+        teamsId && { label: "MS Teams", icon: <TeamOutlined />, copy: "MS Teams ID", value: teamsId, text: teamsId },
+    ].filter(Boolean) as Array<{ label: string; icon: React.ReactNode; copy: string; value: React.ReactNode; text: string }>;
 
     const infoRow = (row: (typeof infoRows)[number]) => (
         <div key={row.label} className="pf-info__row">
-            <dt>{row.label}</dt>
+            <dt title={row.label}>
+                <span className="pf-info__icon" aria-hidden>
+                    {row.icon}
+                </span>
+                <span className="pf-info__label">{row.label}</span>
+            </dt>
             <dd title={row.text}>{row.value}</dd>
             <Tip title={`Copy ${row.copy}`}>
                 <button type="button" className="pf-info__copy" aria-label={`Copy ${row.copy}`} onClick={() => copyText(row.copy, row.text)}>
@@ -737,28 +750,28 @@ export default function UserProfile() {
             </Tip>
         </div>
     );
-    // The details on the left, each label over its value; the pitch runs the card's full height on the right.
+    // Where they play, on a small pitch beside the position's name; then the details, one a line.
     const infoBlock = (
-        <div className="pf-ov pf-idcard">
-            <div className="pf-idcard__main">
-                <h2 className="pf-ov__title">Player info</h2>
+        <div className="pf-ov">
+            <h2 className="pf-ov__title">Player info</h2>
+            <div className={`pf-idpos ${groupClass}`}>
+                <PositionPitch position={position} />
                 {code ? (
-                    <div className={`pf-ov__pos-text ${groupClass}`}>
+                    <div className="pf-idpos__text">
                         <span className="pf-ov__code">{code}</span>
                         <span className="pf-ov__pos-label">{positionLabel(position)}</span>
                     </div>
                 ) : (
                     <span className="pf-faint pf-ov__empty">No position set</span>
                 )}
-                {isLoading ? (
-                    <Skeleton active title={false} paragraph={{ rows: 3 }} />
-                ) : infoRows.length === 0 ? (
-                    <span className="pf-faint pf-ov__empty">No contact details.</span>
-                ) : (
-                    <dl className="pf-info pf-info--stack">{infoRows.map(infoRow)}</dl>
-                )}
             </div>
-            <PositionPitch position={position} vertical />
+            {isLoading ? (
+                <Skeleton active title={false} paragraph={{ rows: 3 }} />
+            ) : infoRows.length === 0 ? (
+                <span className="pf-faint pf-ov__empty">No contact details.</span>
+            ) : (
+                <dl className="pf-info">{infoRows.map(infoRow)}</dl>
+            )}
         </div>
     );
 
