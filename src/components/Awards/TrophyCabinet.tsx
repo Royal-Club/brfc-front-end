@@ -188,46 +188,48 @@ export default function TrophyCabinet({ playerId, isOwn }: Props) {
 
     return (
         <section className="pf-panel tc club-rise" aria-label="Trophy cabinet">
-            <header className="tc__head">
-                <h2 className="tc__title">
-                    <TrophyFilled aria-hidden /> Trophy cabinet
-                </h2>
-                {earned.length > 0 && <span className="tc__hint">select a badge for its history</span>}
-            </header>
+            <div className="tc__in">
+                <header className="tc__head">
+                    <h2 className="tc__title">
+                        <TrophyFilled aria-hidden /> Trophy cabinet
+                    </h2>
+                    {earned.length > 0 && <span className="tc__hint">select a badge for its history</span>}
+                </header>
 
-            {isLoading ? (
-                <div className="tc__loading">
-                    <Skeleton active title={false} paragraph={{ rows: 3 }} />
-                </div>
-            ) : isError || !data ? (
-                <p className="tc__empty">Couldn't load the badges.</p>
-            ) : (
-                <div className="tc__body">
-                    <Summary data={data} won={won} />
-
-                    <div className="tc__main">
-                        {earned.length === 0 && (
-                            <p className="tc__empty">
-                                {isOwn
-                                    ? "No badges yet. Be named Man of the Match or top a match day to earn your first."
-                                    : "No badges yet."}
-                            </p>
-                        )}
-                        <ul className="tc__grid">
-                            {earned.map((badge) => (
-                                <li key={badgeKey(badge)}>
-                                    <EarnedTile badge={badge} latest={badge === latest} />
-                                </li>
-                            ))}
-                            {locked.map((badge) => (
-                                <li key={badgeKey(badge)}>
-                                    <LockedTile badge={badge} />
-                                </li>
-                            ))}
-                        </ul>
+                {isLoading ? (
+                    <div className="tc__loading">
+                        <Skeleton active title={false} paragraph={{ rows: 3 }} />
                     </div>
-                </div>
-            )}
+                ) : isError || !data ? (
+                    <p className="tc__empty">Couldn't load the badges.</p>
+                ) : (
+                    <div className="tc__body">
+                        <Summary data={data} won={won} />
+
+                        <div className="tc__main">
+                            {earned.length === 0 && (
+                                <p className="tc__empty">
+                                    {isOwn
+                                        ? "No badges yet. Be named Man of the Match or top a match day to earn your first."
+                                        : "No badges yet."}
+                                </p>
+                            )}
+                            <ul className="tc__grid">
+                                {earned.map((badge) => (
+                                    <li key={badgeKey(badge)}>
+                                        <EarnedTile badge={badge} latest={badge === latest} />
+                                    </li>
+                                ))}
+                                {locked.map((badge) => (
+                                    <li key={badgeKey(badge)}>
+                                        <LockedTile badge={badge} />
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    </div>
+                )}
+            </div>
         </section>
     );
 }

@@ -2,8 +2,14 @@
    the rest in grey saying what they take. A profile panel (.pf-panel): navy in either app theme. */
 
 .tc {
-    container: tc / inline-size;
     overflow: hidden;
+}
+
+/* The cabinet's own container, on an element of its own: the profile panel it sits in is a container
+   too (.pf-panel), and on the one element whichever stylesheet loaded last would win, losing every
+   narrower layout below. */
+.tc__in {
+    container: tc / inline-size;
 }
 
 .tc__head {
@@ -47,7 +53,7 @@
     color: rgba(245, 247, 250, 0.62);
 }
 
-.tc > .tc__empty {
+.tc__in > .tc__empty {
     padding: 14px 16px;
 }
 
