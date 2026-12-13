@@ -204,7 +204,8 @@ const ROW_CAPS = { s: 8, m: 11, l: 16, xl: 22 };
 /**
  * The squad as a team sheet: the count of players in on a scoreboard, every player a shirt on the
  * pitch (green once in, numbered in the order they said yes; dashed while waiting; faded when out),
- * and a tile per group that opens who is in it.
+ * and a tile per group that opens who is in it: stacked beside the pitch where there is room, in a
+ * row under it where there is not.
  */
 export const SquadPanel: React.FC<{
     confirmed: number;
@@ -272,37 +273,37 @@ export const SquadPanel: React.FC<{
                         {shirts.length > shown.length && <li className="mdc-shirt mdc-shirt--more">+{shirts.length - shown.length}</li>}
                     </ol>
                 </div>
-            </div>
 
-            <div className="mdc-tiles">
-                {SQUAD_STATS.map((s) => (
-                    <button
-                        key={s.key}
-                        type="button"
-                        className={`mdc-tile mdc-tile--${s.key}`}
-                        style={
-                            {
-                                "--c": s.color,
-                                "--c-bg": `${s.color}1F`,
-                                "--c-bd": `${s.color}8C`,
-                                "--c-glow": `${s.color}4D`,
-                            } as React.CSSProperties
-                        }
-                        onClick={() => onOpen(s.key)}
-                        aria-label={`${values[s.key]} ${s.label.toLowerCase()}. See who`}
-                    >
-                        <span className="mdc-tile__inner">
-                            <Shirt className="mdc-tile__icon" />
-                            <span className="mdc-tile__num">{values[s.key]}</span>
-                            <span className="mdc-tile__text">
-                                <span className="mdc-tile__label">{s.label}</span>
-                                <span className="mdc-tile__hint">
-                                    See who <ArrowRightOutlined />
+                <div className="mdc-tiles">
+                    {SQUAD_STATS.map((s) => (
+                        <button
+                            key={s.key}
+                            type="button"
+                            className={`mdc-tile mdc-tile--${s.key}`}
+                            style={
+                                {
+                                    "--c": s.color,
+                                    "--c-bg": `${s.color}1F`,
+                                    "--c-bd": `${s.color}8C`,
+                                    "--c-glow": `${s.color}4D`,
+                                } as React.CSSProperties
+                            }
+                            onClick={() => onOpen(s.key)}
+                            aria-label={`${values[s.key]} ${s.label.toLowerCase()}. See who`}
+                        >
+                            <span className="mdc-tile__inner">
+                                <Shirt className="mdc-tile__icon" />
+                                <span className="mdc-tile__num">{values[s.key]}</span>
+                                <span className="mdc-tile__text">
+                                    <span className="mdc-tile__label">{s.label}</span>
+                                    <span className="mdc-tile__hint">
+                                        See who <ArrowRightOutlined />
+                                    </span>
                                 </span>
                             </span>
-                        </span>
-                    </button>
-                ))}
+                        </button>
+                    ))}
+                </div>
             </div>
         </section>
     );
@@ -335,7 +336,7 @@ export const ReplyPanel: React.FC<{
     outText?: string;
     /** Shown under the answers, e.g. a note field. */
     children?: React.ReactNode;
-    /** Pinned to the bottom of the panel. */
+    /** Beside the question, e.g. a link to the match's page. */
     footer?: React.ReactNode;
     /** The match's server date: the panel becomes its ticket, the date on the stub. */
     when?: string | null;
@@ -369,19 +370,17 @@ export const ReplyPanel: React.FC<{
             )}
 
             <div className="mdc-call__head">
-                <h3 className="mdc-call__q">{closed ? "Replies are closed" : `Are you playing ${dayPhrase}?`}</h3>
-                <div className={`mdc-call__state mdc-call__state--${state.tone}`} role="status">
-                    {state.icon}
-                    <span>{state.text}</span>
+                <div className="mdc-call__ask">
+                    <h3 className="mdc-call__q">{closed ? "Replies are closed" : `Are you playing ${dayPhrase}?`}</h3>
+                    <div className={`mdc-call__state mdc-call__state--${state.tone}`} role="status">
+                        {state.icon}
+                        <span>{state.text}</span>
+                    </div>
                 </div>
+                {footer}
             </div>
 
-            <div
-                className="mdc-choice"
-                role="group"
-                aria-label="Your answer"
-                style={{ "--n": choices.length } as React.CSSProperties}
-            >
+            <div className="mdc-choice" role="group" aria-label="Your answer">
                 {choices.map((c) => (
                     <button
                         key={c.key}
@@ -406,8 +405,6 @@ export const ReplyPanel: React.FC<{
                     <span>{closedReason}</span>
                 </div>
             )}
-
-            {footer}
         </>
     );
 

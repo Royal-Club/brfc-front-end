@@ -71,7 +71,7 @@
     flex: 1 1 0;
     align-self: stretch;
     min-width: 0;
-    margin: -14px 0 -12px;
+    margin: -10px 0 -8px;
     container-type: inline-size;
 }
 
@@ -156,8 +156,8 @@
 .mdc-head {
     display: flex;
     align-items: center;
-    gap: 18px;
-    padding: 14px 20px 12px;
+    gap: 16px;
+    padding: 10px 18px 8px;
 }
 
 .mdc-date {
@@ -184,8 +184,8 @@
 
 .mdc-date__day {
     display: block;
-    padding-top: 4px;
-    font-size: 26px;
+    padding-top: 3px;
+    font-size: 24px;
     font-weight: 800;
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
@@ -193,7 +193,7 @@
 
 .mdc-date__mon {
     display: block;
-    padding-bottom: 5px;
+    padding-bottom: 4px;
     font-size: 10.5px;
     font-weight: 700;
     letter-spacing: 1.4px;
@@ -269,9 +269,9 @@
 
 /* Broadcast lettering: heavy, leaning forward, a gold bar under it. */
 .mdc-title {
-    margin: 5px 0 8px;
-    padding-bottom: 5px;
-    font-size: 25px;
+    margin: 3px 0 6px;
+    padding-bottom: 4px;
+    font-size: 22px;
     font-weight: 900;
     font-style: italic;
     line-height: 1.1;
@@ -316,7 +316,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    gap: 10px;
+    gap: 7px;
 }
 
 .mdc-kickoff {
@@ -357,8 +357,8 @@
 .mdc .club-countdown {
     position: relative;
     gap: 14px;
-    padding: 6px 12px 5px;
-    border-radius: 10px;
+    padding: 4px 11px 3px;
+    border-radius: 9px;
     background:
         radial-gradient(circle, rgba(255, 255, 255, 0.05) 0.7px, transparent 1.1px) 0 0 / 4px 4px,
         linear-gradient(180deg, #0B0F17 0%, #04060B 100%);
@@ -398,7 +398,7 @@
 }
 
 .mdc .club-countdown__value {
-    font-size: 25px;
+    font-size: 22px;
     font-weight: 900;
     letter-spacing: 1px;
     color: #FFC94D;
@@ -420,7 +420,7 @@
 }
 
 .mdc-actions .ant-btn {
-    height: 32px;
+    height: 28px;
     border-radius: 9px;
     font-weight: 600;
     color: #F5F7FA !important;
@@ -459,8 +459,8 @@
 .mdc-body {
     display: grid;
     grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-    gap: 14px;
-    padding: 2px 20px 18px;
+    gap: 12px;
+    padding: 0 18px 14px;
 }
 
 .mdc-body--single {
@@ -468,7 +468,7 @@
 }
 
 .mdc-panel {
-    --pad-y: 14px;
+    --pad-y: 12px;
     --pad-x: 18px;
     position: relative;
     display: flex;
@@ -525,23 +525,26 @@
 
 /* ── Squad: the count on a scoreboard, every player a shirt on the pitch ─ */
 .mdc-squad {
-    gap: 12px;
+    gap: 10px;
     container-type: inline-size;
 }
 
+/* The score, the pitch and the tiles side by side; with less room the tiles go under the two. */
 .mdc-squad__board {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) max-content;
+    grid-template-areas: "score pitch tiles";
     align-items: stretch;
-    gap: 14px;
+    gap: 10px 14px;
 }
 
 /* Players in over the squad, as a score. */
 .mdc-score {
+    grid-area: score;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    min-width: 118px;
+    min-width: 112px;
 }
 
 .mdc-score__line {
@@ -555,7 +558,7 @@
 }
 
 .mdc-score__in {
-    font-size: 46px;
+    font-size: 40px;
     color: #4BD37A;
     text-shadow: 0 0 20px rgba(67, 196, 111, 0.5);
 }
@@ -583,6 +586,7 @@
 
 /* A pitch seen from above: mown stripes, the touchlines, halfway line, centre circle and both boxes. */
 .mdc-pitch {
+    grid-area: pitch;
     position: relative;
     overflow: hidden;
     min-width: 0;
@@ -646,9 +650,9 @@
     align-content: center;
     justify-content: center;
     gap: 6px 5px;
-    min-height: 96px;
+    min-height: 78px;
     margin: 0;
-    padding: 10px 16px;
+    padding: 8px 16px;
     list-style: none;
 }
 
@@ -723,36 +727,39 @@
     }
 }
 
-/* Slanted, glowing status tiles: each a group of shirts, opening who is in it. */
+/* Slanted, glowing status tiles: each a group of shirts, opening who is in it. Stacked beside
+   the pitch, each one line: the group's shirt, its count, its name and an arrow. */
 .mdc-tiles {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
+    grid-area: tiles;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
     /* The slant pushes each tile's corners sideways; keep them inside the panel. */
-    padding: 2px 8px 0;
+    padding: 0 5px 0 3px;
 }
 
 .mdc-tile {
     --c: #43C46F;
     position: relative;
     min-width: 0;
-    padding: 7px 14px;
+    padding: 4px 11px;
     border-radius: 6px;
     font: inherit;
     text-align: left;
     color: #F5F7FA;
     cursor: pointer;
-    transform: skewX(-14deg);
+    transform: skewX(-12deg);
     background: linear-gradient(100deg, var(--c-bg) 0%, rgba(6, 12, 24, 0.75) 70%);
     border: 1.5px solid var(--c-bd);
-    box-shadow: 0 0 16px var(--c-glow), inset 0 0 22px var(--c-bg);
+    box-shadow: 0 0 14px var(--c-glow), inset 0 0 18px var(--c-bg);
     transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
 }
 
 .mdc-tile:hover {
-    transform: skewX(-14deg) translateY(-2px);
+    transform: skewX(-12deg) translateX(2px);
     border-color: var(--c);
-    box-shadow: 0 0 26px var(--c-glow), inset 0 0 26px var(--c-bg);
+    box-shadow: 0 0 22px var(--c-glow), inset 0 0 22px var(--c-bg);
 }
 
 .mdc-tile:focus-visible {
@@ -763,29 +770,30 @@
 .mdc-tile__inner {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 7px;
     min-width: 0;
-    transform: skewX(14deg);
+    transform: skewX(12deg);
 }
 
 /* The group's shirt, in its colour. */
 .mdc-tile__icon {
     flex: 0 0 auto;
-    width: 24px;
-    height: 24px;
+    width: 16px;
+    height: 16px;
     fill: var(--c);
-    filter: drop-shadow(0 0 6px var(--c-glow));
+    filter: drop-shadow(0 0 5px var(--c-glow));
 }
 
 .mdc-tile--pending .mdc-tile__icon {
     fill: rgba(245, 184, 65, 0.15);
     stroke: var(--c);
-    stroke-width: 1.6;
+    stroke-width: 1.8;
     stroke-dasharray: 2.4 2;
 }
 
 .mdc-tile__num {
-    font-size: 26px;
+    min-width: 20px;
+    font-size: 19px;
     font-weight: 900;
     font-style: italic;
     line-height: 1;
@@ -796,29 +804,37 @@
 
 .mdc-tile__text {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
     min-width: 0;
 }
 
 .mdc-tile__label {
-    font-size: 12.5px;
+    font-size: 10.5px;
     font-weight: 900;
     font-style: italic;
-    letter-spacing: 0.6px;
+    letter-spacing: 0.3px;
     line-height: 1.15;
+    white-space: nowrap;
     text-transform: uppercase;
     color: #FFFFFF;
 }
 
+/* Beside the pitch only the arrow shows; the words come back under it. */
 .mdc-tile__hint {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 11.5px;
+    font-size: 0;
     white-space: nowrap;
     color: rgba(245, 247, 250, 0.7);
     transition: gap 0.18s ease, color 0.18s ease;
+}
+
+.mdc-tile__hint .anticon {
+    font-size: 10px;
 }
 
 .mdc-tile:hover .mdc-tile__hint {
@@ -826,26 +842,62 @@
     color: #FFFFFF;
 }
 
-/* The panel's own width decides how much fits, whichever page it sits on. */
+/* The panel's own width decides how much fits, whichever page it sits on: how many shirts a row
+   (the pitch is narrower beside the tiles), and whether the tiles stand beside it or under it. */
 @container (min-width: 328px) {
     .mdc-shirts {
         grid-template-columns: repeat(var(--row-m, 11), auto);
     }
 }
 
-@container (min-width: 700px) {
+/* The tiles beside a narrow pitch leave room for fewer shirts a row. */
+@container (min-width: 600px) and (max-width: 709px) {
+    .mdc-shirts {
+        grid-template-columns: repeat(var(--row-s, 8), auto);
+    }
+}
+
+@container (min-width: 860px) {
     .mdc-shirts {
         grid-template-columns: repeat(var(--row-l, 16), auto);
     }
 }
 
-@container (min-width: 900px) {
+@container (min-width: 1060px) {
     .mdc-shirts {
         grid-template-columns: repeat(var(--row-xl, 22), auto);
     }
 }
 
-@container (max-width: 720px) {
+@container (max-width: 599px) {
+    .mdc-squad__board {
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas:
+            "score pitch"
+            "tiles tiles";
+    }
+
+    .mdc-tiles {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        padding: 2px 8px 0;
+    }
+
+    .mdc-tile {
+        padding: 7px 14px;
+        transform: skewX(-14deg);
+    }
+
+    .mdc-tile:hover {
+        transform: skewX(-14deg) translateY(-2px);
+    }
+
+    .mdc-tile__inner {
+        gap: 12px;
+        transform: skewX(14deg);
+    }
+
     .mdc-tile__icon {
         display: none;
     }
@@ -853,12 +905,31 @@
     .mdc-tile__num {
         font-size: 28px;
     }
+
+    .mdc-tile__text {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+    }
+
+    .mdc-tile__label {
+        font-size: 12.5px;
+        white-space: normal;
+    }
+
+    .mdc-tile__hint {
+        font-size: 11.5px;
+    }
 }
 
 @container (max-width: 520px) {
-    /* The score over the pitch. */
+    /* The score over the pitch, the tiles under both. */
     .mdc-squad__board {
         grid-template-columns: minmax(0, 1fr);
+        grid-template-areas:
+            "score"
+            "pitch"
+            "tiles";
         gap: 10px;
     }
 
@@ -958,15 +1029,25 @@
     gap: 11px;
 }
 
+/* The question and where you stand, the link to the match beside them. */
 .mdc-call__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+}
+
+.mdc-call__ask {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    min-width: 0;
 }
 
 .mdc-call__q {
     margin: 0;
-    font-size: 18px;
+    font-size: 16.5px;
     font-weight: 800;
     line-height: 1.25;
     letter-spacing: -0.2px;
@@ -991,10 +1072,11 @@
 .mdc-call__state--out { color: #FF8A8A; }
 .mdc-call__state--none { color: #F5C76A; }
 
+/* The answers share the row equally; one that would not fit its words moves to a new line. */
 .mdc-choice {
-    display: grid;
-    grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr));
-    gap: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 10px;
 }
 
 .mdc-choice__btn {
@@ -1002,9 +1084,10 @@
     display: flex;
     align-items: center;
     justify-content: center;
+    flex: 1 1 0;
     gap: 8px;
-    min-width: 0;
-    height: 36px;
+    min-width: max-content;
+    height: 34px;
     padding: 0 12px;
     border-radius: 999px;
     border: 1.5px solid rgba(255, 255, 255, 0.4);
@@ -1115,7 +1198,7 @@
     color: #E2C275;
 }
 
-/* Full-width gold link along the bottom of the panel */
+/* A gold pill beside the question */
 .mdc-call__cta,
 .mdc-call__cta:hover,
 .mdc-call__cta:focus {
@@ -1123,14 +1206,16 @@
 }
 
 .mdc-call__cta {
-    display: flex;
+    display: inline-flex;
+    flex: 0 0 auto;
     align-items: center;
     justify-content: center;
-    gap: 9px;
-    height: 38px;
-    margin-top: auto;
-    border-radius: 10px;
-    font-size: 14.5px;
+    gap: 8px;
+    height: 30px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: 13px;
+    white-space: nowrap;
     font-weight: 800;
     text-decoration: none;
     background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
@@ -1236,12 +1321,13 @@
 }
 
 .mdc-ticket__main {
-    --pad-y: 14px;
+    --pad-y: 12px;
     --pad-x: 18px;
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 11px;
+    justify-content: space-between;
+    gap: 9px;
     min-width: 0;
     padding: var(--pad-y) var(--pad-x);
 }
@@ -1325,10 +1411,6 @@
 @media (max-width: 991px) {
     .mdc-body {
         grid-template-columns: minmax(0, 1fr);
-    }
-
-    .mdc-title {
-        font-size: 24px;
     }
 }
 
@@ -1437,7 +1519,7 @@
     }
 
     .mdc-call__q {
-        font-size: 17px;
+        font-size: 16px;
     }
 
     .mdc-ticket {
