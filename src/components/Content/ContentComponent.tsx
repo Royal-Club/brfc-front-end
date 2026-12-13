@@ -176,11 +176,13 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
     const isOnJoinTournament = location.pathname.startsWith("/tournaments/join-tournament/");
     // A player's points page, under the dashboard's old address.
     const isOnRankings = location.pathname === "/rankings" || location.pathname.startsWith("/rankings/");
+    const isOnPlayers = location.pathname === "/players";
     // These pages open straight onto their own full-width header. Profile and logout stay in the
     // sidebar footer, and the sidebar has the collapse button. Phones keep the bar, because its
     // button is the only way to open the menu there.
     const headerHiddenHere =
-        (isOnDashboard || isOnClubFinances || isOnTournamentList || isOnTeamBuilding || isOnJoinTournament || isOnRankings) &&
+        (isOnDashboard || isOnClubFinances || isOnTournamentList || isOnTeamBuilding || isOnJoinTournament ||
+            isOnRankings || isOnPlayers || isOnStatisticsPage) &&
         !isMobile;
     const showHeader = Boolean(user?.token) && !headerHiddenHere;
 
