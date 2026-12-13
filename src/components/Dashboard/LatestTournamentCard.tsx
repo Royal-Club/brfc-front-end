@@ -165,6 +165,8 @@ const LatestTournamentCard: React.FC = () => {
     };
 
     const answer: RsvpValue = isUserParticipated === true ? 'true' : isUserParticipated === false ? 'false' : 'null';
+    // The players in, in the order they said yes: they take the kicks in the header and wear the numbered shirts.
+    const kickers = kickersFrom(tournamentPlayers);
 
     return (
         <>
@@ -176,7 +178,7 @@ const LatestTournamentCard: React.FC = () => {
                 upcomingLabel="Upcoming"
                 flags={votingLocked ? <span className="mdc-flag"><LockOutlined /> Team list locked</span> : undefined}
                 actions={<GoalKeeperPriorityDrawer tournamentId={tournament.id} />}
-                kickers={kickersFrom(tournamentPlayers)}
+                kickers={kickers}
             >
                 <SquadPanel
                     confirmed={confirmedCount}
@@ -184,10 +186,12 @@ const LatestTournamentCard: React.FC = () => {
                     notJoining={notJoiningCount}
                     total={totalPlayer}
                     onOpen={openStatusModal}
+                    names={kickers.map((k) => k.name)}
                 />
 
                 <ReplyPanel
                     answer={isUserParticipated}
+                    when={tournament.tournamentDate}
                     dayPhrase={formatDayPhrase(tournament.tournamentDate)}
                     busy={savingChoice !== null}
                     closedReason={votingClosed ? votingClosedReason : undefined}

@@ -168,13 +168,53 @@ export const SQUAD_STATS: { key: SquadStatusKey; label: string; color: string; i
     { key: "not-joining", label: "Not joining", color: "#FF6B6B", icon: <CloseOutlined /> },
 ];
 
+/** A football shirt. On the pitch each one is a player; on a tile, the colour of its group. */
+const Shirt: React.FC<{ className?: string }> = ({ className }) => (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden focusable="false">
+        <path d="M11.5 3 6 5 1.5 10.5l4.2 4.6L8.5 13v15.5h15V13l2.8 2.1 4.2-4.6L26 5l-5.5-2c-.9 2.6-2.6 4-4.5 4s-3.6-1.4-4.5-4Z" />
+    </svg>
+);
+
+/** The most shirts laid out on the pitch; past it the rest are counted. */
+const SHIRT_LIMIT = 48;
+
+type ShirtState = "in" | "pending" | "out";
+
+/**
+ * The squad's shirts in reply order: those in (numbered in the order they said yes), those still to
+ * answer, then those not joining. The squad is everyone, so a reply missing from the counts is still
+ * to come.
+ */
+export const squadShirts = (confirmed: number, pending: number, notJoining: number, total: number): ShirtState[] => {
+    const squad = Math.max(total, confirmed + pending + notJoining);
+    const waiting = Math.max(0, squad - confirmed - notJoining);
+    return [
+        ...Array<ShirtState>(confirmed).fill("in"),
+        ...Array<ShirtState>(waiting).fill("pending"),
+        ...Array<ShirtState>(notJoining).fill("out"),
+    ];
+};
+
+/** Shirts a row when a row takes at most `cap`: the rows as even as they can be, no shirt left alone. */
+export const shirtsPerRow = (count: number, cap: number) => (count <= 0 ? 1 : Math.ceil(count / Math.ceil(count / cap)));
+
+/** The most shirts a row, by how wide the panel is; the stylesheet picks one with its container queries. */
+const ROW_CAPS = { s: 8, m: 11, l: 16, xl: 22 };
+
+/**
+ * The squad as a team sheet: the count of players in on a scoreboard, every player a shirt on the
+ * pitch (green once in, numbered in the order they said yes; dashed while waiting; faded when out),
+ * and a tile per group that opens who is in it.
+ */
 export const SquadPanel: React.FC<{
     confirmed: number;
     pending: number;
     notJoining: number;
     total: number;
     onOpen: (key: SquadStatusKey) => void;
-}> = ({ confirmed, pending, notJoining, total, onOpen }) => {
+    /** The players in, in the order they said yes: the names on their shirts, on hover. */
+    names?: string[];
+}> = ({ confirmed, pending, notJoining, total, onOpen, names = [] }) => {
     const pct = total > 0 ? Math.round(Math.max(0, Math.min(100, (confirmed / total) * 100))) : 0;
     const note =
         pending > 0
@@ -183,36 +223,54 @@ export const SquadPanel: React.FC<{
                 ? "The whole squad is in"
                 : "Everyone has replied";
     const values: Record<SquadStatusKey, number> = { confirmed, pending, "not-joining": notJoining };
+    const shirts = squadShirts(confirmed, pending, notJoining, total);
+    const shown = shirts.slice(0, SHIRT_LIMIT);
+    const laidOut = shown.length + (shirts.length > shown.length ? 1 : 0);
+    const rows = Object.fromEntries(
+        Object.entries(ROW_CAPS).map(([size, cap]) => [`--row-${size}`, shirtsPerRow(laidOut, cap)]),
+    ) as React.CSSProperties;
 
     return (
         <section className="mdc-panel mdc-squad" aria-label="Squad replies">
             <PanelTab icon={<TeamOutlined />}>Squad</PanelTab>
 
-            <div className="mdc-squad__summary">
-                <div className="mdc-squad__headline">
-                    <div className="mdc-squad__line">
-                        <span className="mdc-squad__count">{confirmed}</span>
-                        <span className="mdc-squad__of">
-                            of {total} {total === 1 ? "player" : "players"} confirmed
-                        </span>
-                    </div>
-                    <div className="mdc-squad__note">{note}</div>
+            <div className="mdc-squad__board">
+                <div className="mdc-score">
+                    <span className="mdc-score__line">
+                        <span className="mdc-score__in">{confirmed}</span>
+                        <span className="mdc-score__of">/{total}</span>
+                    </span>
+                    <span className="mdc-score__label">
+                        {total === 1 ? "Player" : "Players"} in · {pct}%
+                    </span>
+                    <span className="mdc-squad__note">{note}</span>
                 </div>
 
                 <div
-                    className="mdc-meter"
+                    className="mdc-pitch"
                     role="progressbar"
                     aria-label="Share of the squad confirmed"
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={pct}
+                    aria-valuetext={`${confirmed} of ${total} ${total === 1 ? "player" : "players"} confirmed`}
                 >
-                    <div className="mdc-meter__track">
-                        <div className="mdc-meter__fill" style={{ width: `${pct}%` }} />
-                    </div>
-                    <span className="mdc-meter__badge">
-                        <span>{pct}% in</span>
-                    </span>
+                    <span className="mdc-pitch__box mdc-pitch__box--l" aria-hidden />
+                    <span className="mdc-pitch__box mdc-pitch__box--r" aria-hidden />
+                    <ol className="mdc-shirts" style={rows} aria-hidden>
+                        {shown.map((state, i) => (
+                            <li
+                                key={i}
+                                className={`mdc-shirt mdc-shirt--${state}`}
+                                style={{ "--i": i } as React.CSSProperties}
+                                title={state === "in" ? `${i + 1}. ${names[i] ?? "In"}` : state === "pending" ? "No reply yet" : "Not joining"}
+                            >
+                                <Shirt className="mdc-shirt__kit" />
+                                {state === "in" && <span className="mdc-shirt__num">{i + 1}</span>}
+                            </li>
+                        ))}
+                        {shirts.length > shown.length && <li className="mdc-shirt mdc-shirt--more">+{shirts.length - shown.length}</li>}
+                    </ol>
                 </div>
             </div>
 
@@ -234,9 +292,7 @@ export const SquadPanel: React.FC<{
                         aria-label={`${values[s.key]} ${s.label.toLowerCase()}. See who`}
                     >
                         <span className="mdc-tile__inner">
-                            <span className="mdc-tile__icon" aria-hidden>
-                                {s.icon}
-                            </span>
+                            <Shirt className="mdc-tile__icon" />
                             <span className="mdc-tile__num">{values[s.key]}</span>
                             <span className="mdc-tile__text">
                                 <span className="mdc-tile__label">{s.label}</span>
@@ -281,8 +337,11 @@ export const ReplyPanel: React.FC<{
     children?: React.ReactNode;
     /** Pinned to the bottom of the panel. */
     footer?: React.ReactNode;
-}> = ({ answer, dayPhrase, choices, busy, closedReason, outText, children, footer }) => {
+    /** The match's server date: the panel becomes its ticket, the date on the stub. */
+    when?: string | null;
+}> = ({ answer, dayPhrase, choices, busy, closedReason, outText, children, footer, when }) => {
     const closed = Boolean(closedReason);
+    const day = getMatchDateParts(when);
     const state =
         answer === true
             ? { tone: "in", icon: <CheckCircleFilled />, text: "You're in. See you on the pitch!" }
@@ -294,9 +353,20 @@ export const ReplyPanel: React.FC<{
                     text: closed ? "No answer given." : "No answer yet. Let the squad know.",
                 };
 
-    return (
-        <section className="mdc-panel mdc-call" aria-label="Your reply">
+    const call = (
+        <>
             <PanelTab icon={<TeamOutlined />}>Your call</PanelTab>
+            {/* The answer stamped on the ticket. */}
+            {answer === true && (
+                <span className="mdc-stamp mdc-stamp--in" aria-hidden>
+                    I'm in
+                </span>
+            )}
+            {answer === false && (
+                <span className="mdc-stamp mdc-stamp--out" aria-hidden>
+                    Out
+                </span>
+            )}
 
             <div className="mdc-call__head">
                 <h3 className="mdc-call__q">{closed ? "Replies are closed" : `Are you playing ${dayPhrase}?`}</h3>
@@ -338,6 +408,28 @@ export const ReplyPanel: React.FC<{
             )}
 
             {footer}
+        </>
+    );
+
+    if (!day) {
+        return (
+            <section className="mdc-panel mdc-call" aria-label="Your reply">
+                {call}
+            </section>
+        );
+    }
+
+    // A match ticket: the stub with the date, torn along the perforation, the call beside it.
+    return (
+        <section className="mdc-panel mdc-call mdc-ticket" aria-label="Your reply">
+            <div className="mdc-ticket__stub" aria-hidden>
+                <span className="mdc-ticket__admit">Admit one</span>
+                <span className="mdc-ticket__wk">{day.weekday}</span>
+                <span className="mdc-ticket__day">{day.day}</span>
+                <span className="mdc-ticket__mon">{day.month}</span>
+                <span className="mdc-ticket__code" />
+            </div>
+            <div className="mdc-ticket__main">{call}</div>
         </section>
     );
 };

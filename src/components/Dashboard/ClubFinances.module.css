@@ -1,4 +1,4 @@
-.dashboardContainer {
+.financesPage {
   padding: 12px;
 }
 
@@ -20,7 +20,7 @@
 }
 
 @media (max-width: 768px) {
-  .dashboardContainer {
+  .financesPage {
     padding: 8px;
   }
 }

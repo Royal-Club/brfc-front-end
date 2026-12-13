@@ -8,6 +8,7 @@ import { GROUP_LABEL, PositionGroup, positionGroup } from "../../utils/playerSta
 import AwardSpotlights from "../Awards/AwardSpotlights";
 import DayAwardHistory from "../Awards/DayAwardHistory";
 import LitTiles, { LitTile } from "./LitTiles";
+import NextMatchday from "./NextMatchday";
 import PerformanceTrend from "./PerformanceTrend";
 import PodiumChase from "./PodiumChase";
 import PotmHero, { heroPodium } from "./PotmHero";
@@ -169,7 +170,8 @@ interface Props {
 }
 
 /**
- * The club's dashboard, a night at the stadium: Player of the Month on a stage (the race so far
+ * The club's dashboard, a night at the stadium: the next match day while one is coming (only on
+ * the running month, the page's home view); Player of the Month on a stage (the race so far
  * while the month runs, the winners once published) with the chase for first beside it; the month
  * in numbers; the latest Player of the Day and of the Week, and the latest match day's Men of the Match; then the leaderboard,
  * the club's trend and season, and the Players of the Day before.
@@ -191,6 +193,7 @@ export default function RankingsOverview({ month, board, onBoard, awards, photos
 
     return (
         <div className="rk-ov">
+            {running && <NextMatchday />}
             <PotmHero
                 podium={podium}
                 photos={photos}

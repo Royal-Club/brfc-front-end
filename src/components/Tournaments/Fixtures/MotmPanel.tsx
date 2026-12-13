@@ -449,7 +449,7 @@ export default function MotmPanel({ matchId, eventsKey, canConduct }: Props) {
                 )}
                 {points.provisional && <span>Settled at full time.</span>}
                 <span style={{ marginLeft: "auto", display: "flex", flexWrap: "wrap", gap: 6 }}>
-                    <Button size="small" type="text" onClick={() => navigate("/rankings")}>
+                    <Button size="small" type="text" onClick={() => navigate("/dashboard")}>
                         Rankings
                     </Button>
                     {completed && canConduct && (

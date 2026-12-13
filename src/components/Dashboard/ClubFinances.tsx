@@ -3,38 +3,32 @@ import {
   DollarOutlined,
   MinusCircleOutlined,
   WalletOutlined,
-  TrophyOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
 import React, { useState } from "react";
 import { useGetAccountSummaryQuery } from "../../state/features/account/accountSummarySlice";
-import { useGetLatestTournamentWithUserStatusQuery } from "../../state/features/tournaments/tournamentsSlice";
-import styles from "./DashboardComponent.module.css";
-
-// Import components
+import styles from "./ClubFinances.module.css";
 import PlayerCollectionMetrics from "./PlayerCollectionMetricsTable";
-import LatestTournamentCard from "./LatestTournamentCard";
 import AnalyticsCard from "./AnalyticsCard";
 import { SectionHeader } from "../CommonAtoms/ClubUI";
 
-interface DashboardProps {
+interface ClubFinancesProps {
   isDarkMode?: boolean;
 }
 
 const pct = (part: number, whole: number) =>
   whole > 0 ? Math.max(0, Math.min(100, Math.round((part / whole) * 100))) : 0;
 
-const Dashboard: React.FC<DashboardProps> = ({ isDarkMode = false }) => {
+/**
+ * The club's money at a glance: what has come in, what has gone out, what is left, and each
+ * player's contributions. It was the dashboard until the rankings overview took that place.
+ */
+const ClubFinances: React.FC<ClubFinancesProps> = ({ isDarkMode = false }) => {
   const [selectedYear, setSelectedYear] = useState<number>();
 
   // Queries
   const { data: accountSummaryData, isLoading: isSummaryLoading } =
     useGetAccountSummaryQuery();
-  // The same request the matchday card makes, so this adds no call. The server answers with the
-  // match that is on or coming up, or nothing at all once there is none.
-  const { data: nextMatchday, isLoading: isMatchdayLoading } =
-    useGetLatestTournamentWithUserStatusQuery();
-  const showMatchday = isMatchdayLoading || Boolean(nextMatchday?.content);
 
   const totalCollection = accountSummaryData?.content?.totalCollection || 0;
   const totalExpense = accountSummaryData?.content?.totalExpense || 0;
@@ -43,16 +37,7 @@ const Dashboard: React.FC<DashboardProps> = ({ isDarkMode = false }) => {
   const retainedPct = pct(currentBalance, totalCollection);
 
   return (
-    <div className={styles.dashboardContainer}>
-      {/* Next matchday first: it is what most members open the app to answer. With no match
-          coming up the section goes, and the finances lead the page. */}
-      {showMatchday && (
-        <div style={{ marginBottom: 24 }}>
-          <SectionHeader icon={<TrophyOutlined />} label="Next Matchday" />
-          <LatestTournamentCard />
-        </div>
-      )}
-
+    <div className={styles.financesPage}>
       {/* Account Summary Section */}
       <div style={{ marginBottom: 28 }}>
         <SectionHeader icon={<WalletOutlined />} label="Club Finances" />
@@ -122,4 +107,4 @@ const Dashboard: React.FC<DashboardProps> = ({ isDarkMode = false }) => {
   );
 };
 
-export default Dashboard;
+export default ClubFinances;

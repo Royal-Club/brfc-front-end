@@ -1,0 +1,161 @@
+/* Foot of every page: on the right, the crest and club name with the copyright and version under them.
+   A gold halfway line runs along the top edge with the centre circle and spot under it, over the
+   pitch's mown stripes. Navy in the dark theme and cream in the light, like the header and sidebar. */
+
+/* The band's height, shared with the sidebar's account strip beside it so the two line up as one bar. */
+:root {
+    --brfc-foot-h: 56px;
+}
+
+/* ── Band ──────────────────────────────────────────────────────────────── */
+.brfc-foot {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: var(--brfc-foot-h);
+    gap: 3px;
+    margin-top: 24px;
+    padding: 8px 20px 7px;
+    overflow: hidden;
+    font-size: 11px;
+    line-height: 1.35;
+}
+
+.brfc-foot--dark {
+    color: rgba(245, 247, 250, 0.72);
+    background:
+        radial-gradient(circle at 50% 0, rgba(226, 194, 117, 0.75) 0 2.5px, transparent 3px),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.022) 0 90px, transparent 90px 180px),
+        linear-gradient(180deg, #0E1830 0%, #0A1226 100%);
+    box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.25);
+}
+
+.brfc-foot--light {
+    color: rgba(20, 33, 61, 0.72);
+    background:
+        radial-gradient(circle at 50% 0, rgba(198, 161, 91, 0.85) 0 2.5px, transparent 3px),
+        repeating-linear-gradient(90deg, rgba(20, 33, 61, 0.025) 0 90px, transparent 90px 180px),
+        linear-gradient(180deg, #FBFAF7 0%, #F3EFE6 100%);
+}
+
+/* The halfway line: carried on from the sidebar's account strip, fading out at the far touchline. */
+.brfc-foot::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(90deg, rgba(198, 161, 91, 0.6) 0%, rgba(198, 161, 91, 0.6) 70%, rgba(198, 161, 91, 0) 100%);
+}
+
+/* The centre circle, its lower half showing under the line. */
+.brfc-foot::after {
+    content: "";
+    position: absolute;
+    top: -14px;
+    left: 50%;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    pointer-events: none;
+    border: 1px solid rgba(198, 161, 91, 0.45);
+    transform: translateX(-50%);
+}
+
+/* ── Crest and name ────────────────────────────────────────────────────── */
+.brfc-foot__brand {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+}
+
+.brfc-foot__crest {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: linear-gradient(160deg, #FBF7EE 0%, #EDE3CC 100%);
+    box-shadow: 0 0 0 1.5px #C6A15B, 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+.brfc-foot__crest img {
+    width: auto;
+    height: 17px;
+}
+
+.brfc-foot__wordmark {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    text-align: left;
+}
+
+.brfc-foot__name {
+    font-size: 12px;
+    font-weight: 900;
+    font-style: italic;
+    line-height: 1;
+    letter-spacing: 1.6px;
+}
+
+.brfc-foot--dark .brfc-foot__name {
+    color: #FFFFFF;
+}
+
+.brfc-foot--light .brfc-foot__name {
+    color: #14213D;
+}
+
+.brfc-foot__tag {
+    font-size: 7px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 1.3px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: #C6A15B;
+}
+
+/* ── Copyright and version ─────────────────────────────────────────────── */
+.brfc-foot__legal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px 8px;
+    text-align: right;
+}
+
+.brfc-foot__version {
+    padding: 0 6px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    font-variant-numeric: tabular-nums;
+    color: #C6A15B;
+    border: 1px solid rgba(198, 161, 91, 0.55);
+    border-radius: 999px;
+}
+
+/* ── Phones: the same block, centred ──────────────────────────────────── */
+@media (max-width: 640px) {
+    .brfc-foot {
+        align-items: center;
+        padding: 18px 16px 10px;
+        text-align: center;
+    }
+
+    .brfc-foot__legal {
+        justify-content: center;
+        text-align: center;
+    }
+}

@@ -44,7 +44,7 @@ type Tab = RankingCategory | "potm";
  * which is how one moves between them, and its icon. In the switch's order.
  */
 const VIEWS: Record<Tab, { title: string; nav: string; icon: ReactNode }> = {
-    points: { title: "Rankings overview", nav: "Overview", icon: <DashboardOutlined /> },
+    points: { title: "Dashboard", nav: "Overview", icon: <DashboardOutlined /> },
     potm: { title: "Player of the Month", nav: "Player of the Month", icon: <CrownOutlined /> },
     motm: { title: "MOTM leaderboard", nav: "MOTM", icon: <StarOutlined /> },
     goals: { title: "Top goal scorers", nav: "Goals", icon: <BallIcon /> },

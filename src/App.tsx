@@ -163,7 +163,7 @@ function App() {
                             <Route path="*" element={<TournamentViewerPage hasHeader={false} />} />
                         </Routes>
                     </div>
-                    <AppFooter />
+                    <AppFooter isDarkMode={isDarkMode} />
                 </Layout>
             </ConfigProvider>
         );

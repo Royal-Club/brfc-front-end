@@ -267,14 +267,20 @@
     border: 1px solid rgba(245, 184, 65, 0.45);
 }
 
+/* Broadcast lettering: heavy, leaning forward, a gold bar under it. */
 .mdc-title {
-    margin: 5px 0 6px;
-    font-size: 24px;
-    font-weight: 800;
-    line-height: 1.2;
+    margin: 5px 0 8px;
+    padding-bottom: 5px;
+    font-size: 25px;
+    font-weight: 900;
+    font-style: italic;
+    line-height: 1.1;
+    letter-spacing: 0.2px;
+    text-transform: uppercase;
     color: #FFFFFF;
     overflow-wrap: anywhere;
     text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+    background: linear-gradient(90deg, #E2C275 0%, #C6A15B 38%, transparent 100%) left bottom / 160px 3px no-repeat;
 }
 
 .mdc-meta {
@@ -347,22 +353,63 @@
     color: #E2C275;
 }
 
+/* The stadium scoreboard: one black board in a gold frame, amber lamps for digits, colons between. */
+.mdc .club-countdown {
+    position: relative;
+    gap: 14px;
+    padding: 6px 12px 5px;
+    border-radius: 10px;
+    background:
+        radial-gradient(circle, rgba(255, 255, 255, 0.05) 0.7px, transparent 1.1px) 0 0 / 4px 4px,
+        linear-gradient(180deg, #0B0F17 0%, #04060B 100%);
+    border: 1.5px solid rgba(198, 161, 91, 0.85);
+    box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.9), 0 0 0 4px rgba(198, 161, 91, 0.08), 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+/* Scan lines across the lamps. */
+.mdc .club-countdown::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.28) 0 1px, transparent 1px 3px);
+}
+
 .mdc .club-countdown__unit {
-    min-width: 50px;
-    padding: 6px 5px 5px;
-    border-radius: 9px;
-    background: rgba(5, 10, 21, 0.72);
-    border: 1.5px solid rgba(198, 161, 91, 0.8);
-    box-shadow: inset 0 0 14px rgba(198, 161, 91, 0.12);
+    position: relative;
+    min-width: 38px;
+    padding: 0;
+    background: none;
+    border: 0;
+}
+
+.mdc .club-countdown__unit + .club-countdown__unit::before {
+    content: ":";
+    position: absolute;
+    top: -1px;
+    left: -11px;
+    font-size: 22px;
+    font-weight: 900;
+    line-height: 1;
+    color: #FFB938;
+    text-shadow: 0 0 8px rgba(255, 170, 40, 0.8);
+    animation: mdc-pulse 2s steps(1) infinite;
 }
 
 .mdc .club-countdown__value {
-    font-size: 22px;
+    font-size: 25px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    color: #FFC94D;
+    text-shadow: 0 0 6px rgba(255, 176, 40, 0.95), 0 0 16px rgba(255, 150, 20, 0.45);
 }
 
 .mdc .club-countdown__label {
-    font-size: 9.5px;
-    color: #E2C275;
+    margin-top: 3px;
+    font-size: 8.5px;
+    letter-spacing: 1.4px;
+    color: rgba(226, 194, 117, 0.75);
 }
 
 .mdc-actions {
@@ -452,6 +499,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    white-space: nowrap;
     padding: 0 26px 0 var(--pad-x);
     font-size: 12px;
     font-weight: 900;
@@ -475,102 +523,207 @@
     mask-image: linear-gradient(90deg, #000 0%, transparent 100%);
 }
 
-/* ── Squad: striped meter, slanted tiles ────────────────────────────── */
+/* ── Squad: the count on a scoreboard, every player a shirt on the pitch ─ */
 .mdc-squad {
     gap: 12px;
     container-type: inline-size;
 }
 
-/* Headline on the left, meter on the right */
-.mdc-squad__summary {
+.mdc-squad__board {
     display: grid;
-    grid-template-columns: auto minmax(160px, 1fr);
-    align-items: center;
-    gap: 10px 28px;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: stretch;
+    gap: 14px;
 }
 
-.mdc-squad__headline {
-    min-width: 0;
+/* Players in over the squad, as a score. */
+.mdc-score {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 118px;
 }
 
-.mdc-squad__line {
+.mdc-score__line {
     display: flex;
     align-items: baseline;
-    flex-wrap: wrap;
-    gap: 2px 9px;
-}
-
-.mdc-squad__count {
-    font-size: 34px;
-    font-weight: 900;
+    gap: 2px;
     font-style: italic;
-    line-height: 1;
-    color: #4BD37A;
-    text-shadow: 0 0 18px rgba(67, 196, 111, 0.45);
+    font-weight: 900;
+    line-height: 0.95;
     font-variant-numeric: tabular-nums;
 }
 
-.mdc-squad__of {
-    font-size: 16px;
-    font-weight: 800;
-    color: #FFFFFF;
+.mdc-score__in {
+    font-size: 46px;
+    color: #4BD37A;
+    text-shadow: 0 0 20px rgba(67, 196, 111, 0.5);
+}
+
+.mdc-score__of {
+    font-size: 22px;
+    color: rgba(245, 247, 250, 0.75);
+}
+
+.mdc-score__label {
+    margin-top: 4px;
+    font-size: 11.5px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 1.1px;
+    text-transform: uppercase;
+    color: #E2C275;
 }
 
 .mdc-squad__note {
     margin-top: 3px;
-    font-size: 12.5px;
+    font-size: 12px;
     color: rgba(245, 247, 250, 0.65);
 }
 
-.mdc-meter {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    min-width: 0;
-    padding: 0 6px;
-}
-
-.mdc-meter__track {
+/* A pitch seen from above: mown stripes, the touchlines, halfway line, centre circle and both boxes. */
+.mdc-pitch {
     position: relative;
-    flex: 1 1 auto;
-    height: 16px;
     overflow: hidden;
-    border-radius: 3px;
-    transform: skewX(-20deg);
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.mdc-meter__fill {
-    height: 100%;
+    min-width: 0;
+    border-radius: 8px;
     background:
-        repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.24) 0 5px, transparent 5px 12px),
-        linear-gradient(90deg, #23894C 0%, #43C46F 70%, #6BE596 100%);
-    box-shadow: 0 0 14px rgba(67, 196, 111, 0.6);
-    transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+        repeating-linear-gradient(90deg, rgba(88, 190, 110, 0.13) 0 34px, rgba(88, 190, 110, 0.04) 34px 68px),
+        linear-gradient(180deg, #0E3B26 0%, #0A2D1D 100%);
+    box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.26), inset 0 0 28px rgba(0, 0, 0, 0.45);
 }
 
-.mdc-meter__badge {
-    flex: 0 0 auto;
-    padding: 3px 14px;
-    border-radius: 3px;
-    white-space: nowrap;
-    transform: skewX(-20deg);
-    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
-    box-shadow: 0 4px 14px rgba(198, 161, 91, 0.35);
+.mdc-pitch::before,
+.mdc-pitch::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
 }
 
-.mdc-meter__badge > span {
-    display: inline-block;
-    font-size: 14px;
+.mdc-pitch::before {
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 1.5px;
+    background: rgba(255, 255, 255, 0.24);
+}
+
+.mdc-pitch::after {
+    top: 50%;
+    left: 50%;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.24);
+    transform: translate(-50%, -50%);
+}
+
+.mdc-pitch__box {
+    position: absolute;
+    top: 24%;
+    bottom: 24%;
+    width: 7%;
+    min-width: 22px;
+    pointer-events: none;
+    border: 1.5px solid rgba(255, 255, 255, 0.24);
+}
+
+.mdc-pitch__box--l {
+    left: -1.5px;
+}
+
+.mdc-pitch__box--r {
+    right: -1.5px;
+}
+
+/* The squad's shirts in even rows across the pitch: as many a row as the panel's width allows
+   (--row-s to --row-xl, worked out by the component for each width). */
+.mdc-shirts {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: repeat(var(--row-s, 8), auto);
+    align-content: center;
+    justify-content: center;
+    gap: 6px 5px;
+    min-height: 96px;
+    margin: 0;
+    padding: 10px 16px;
+    list-style: none;
+}
+
+.mdc-shirt {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 27px;
+    height: 27px;
+    animation: mdc-shirt-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--i, 0) * 18ms);
+}
+
+.mdc-shirt__kit {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+/* In: the club's green, numbered in the order they said yes. */
+.mdc-shirt--in .mdc-shirt__kit {
+    fill: #43C46F;
+    stroke: #1E7A45;
+    stroke-width: 1;
+    filter: drop-shadow(0 0 4px rgba(67, 196, 111, 0.65));
+}
+
+.mdc-shirt__num {
+    position: relative;
+    margin-top: 3px;
+    font-size: 10px;
     font-weight: 900;
     font-style: italic;
-    color: #0E1830;
-    transform: skewX(20deg);
+    line-height: 1;
+    color: #04210F;
     font-variant-numeric: tabular-nums;
 }
 
-/* Slanted, glowing status tiles */
+/* Waiting: a kit on its hanger, not yet worn. */
+.mdc-shirt--pending .mdc-shirt__kit {
+    fill: rgba(245, 184, 65, 0.1);
+    stroke: rgba(245, 184, 65, 0.85);
+    stroke-width: 1.4;
+    stroke-dasharray: 2.4 2;
+}
+
+/* Not joining: faded out. */
+.mdc-shirt--out .mdc-shirt__kit {
+    fill: rgba(255, 107, 107, 0.2);
+    stroke: rgba(255, 107, 107, 0.75);
+    stroke-width: 1.2;
+}
+
+.mdc-shirt--out {
+    opacity: 0.6;
+}
+
+.mdc-shirt--more {
+    width: auto;
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 800;
+    color: rgba(245, 247, 250, 0.8);
+}
+
+@keyframes mdc-shirt-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.6);
+    }
+}
+
+/* Slanted, glowing status tiles: each a group of shirts, opening who is in it. */
 .mdc-tiles {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -583,7 +736,7 @@
     --c: #43C46F;
     position: relative;
     min-width: 0;
-    padding: 8px 14px;
+    padding: 7px 14px;
     border-radius: 6px;
     font: inherit;
     text-align: left;
@@ -610,26 +763,29 @@
 .mdc-tile__inner {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     min-width: 0;
     transform: skewX(14deg);
 }
 
+/* The group's shirt, in its colour. */
 .mdc-tile__icon {
-    display: grid;
-    place-items: center;
     flex: 0 0 auto;
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    font-size: 15px;
-    color: #0B1426;
-    background: var(--c);
-    box-shadow: 0 0 12px var(--c-glow);
+    width: 24px;
+    height: 24px;
+    fill: var(--c);
+    filter: drop-shadow(0 0 6px var(--c-glow));
+}
+
+.mdc-tile--pending .mdc-tile__icon {
+    fill: rgba(245, 184, 65, 0.15);
+    stroke: var(--c);
+    stroke-width: 1.6;
+    stroke-dasharray: 2.4 2;
 }
 
 .mdc-tile__num {
-    font-size: 28px;
+    font-size: 26px;
     font-weight: 900;
     font-style: italic;
     line-height: 1;
@@ -646,7 +802,7 @@
 }
 
 .mdc-tile__label {
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 900;
     font-style: italic;
     letter-spacing: 0.6px;
@@ -671,27 +827,76 @@
 }
 
 /* The panel's own width decides how much fits, whichever page it sits on. */
+@container (min-width: 328px) {
+    .mdc-shirts {
+        grid-template-columns: repeat(var(--row-m, 11), auto);
+    }
+}
+
+@container (min-width: 700px) {
+    .mdc-shirts {
+        grid-template-columns: repeat(var(--row-l, 16), auto);
+    }
+}
+
+@container (min-width: 900px) {
+    .mdc-shirts {
+        grid-template-columns: repeat(var(--row-xl, 22), auto);
+    }
+}
+
 @container (max-width: 720px) {
     .mdc-tile__icon {
         display: none;
     }
 
     .mdc-tile__num {
-        font-size: 30px;
+        font-size: 28px;
     }
 }
 
 @container (max-width: 520px) {
-    .mdc-squad__summary {
+    /* The score over the pitch. */
+    .mdc-squad__board {
         grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
     }
 
-    .mdc-squad__count {
-        font-size: 32px;
+    .mdc-score {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: flex-start;
+        gap: 2px 10px;
+        min-width: 0;
     }
 
-    .mdc-squad__of {
-        font-size: 15px;
+    .mdc-score__in {
+        font-size: 38px;
+    }
+
+    .mdc-score__label,
+    .mdc-squad__note {
+        margin-top: 0;
+    }
+
+    .mdc-squad__note {
+        flex-basis: 100%;
+    }
+
+    .mdc-shirts {
+        gap: 5px 4px;
+        min-height: 84px;
+        padding: 10px 12px;
+    }
+
+    .mdc-shirt {
+        width: 24px;
+        height: 24px;
+    }
+
+    .mdc-shirt__num {
+        font-size: 9px;
     }
 
     .mdc-tiles {
@@ -951,8 +1156,147 @@
     outline-offset: 2px;
 }
 
+/* ── Your call as a match ticket: a gold stub, torn along the perforation ── */
+.mdc-ticket {
+    --stub: 82px;
+    --notch: 9px;
+    display: grid;
+    grid-template-columns: var(--stub) minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+    /* Two half-moons bitten out where the stub tears off. */
+    -webkit-mask:
+        radial-gradient(circle var(--notch) at var(--stub) 0, #0000 97%, #000) top / 100% 51% no-repeat,
+        radial-gradient(circle var(--notch) at var(--stub) 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
+    mask:
+        radial-gradient(circle var(--notch) at var(--stub) 0, #0000 97%, #000) top / 100% 51% no-repeat,
+        radial-gradient(circle var(--notch) at var(--stub) 100%, #0000 97%, #000) bottom / 100% 51% no-repeat;
+    border-color: rgba(198, 161, 91, 0.45);
+}
+
+.mdc-ticket__stub {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    padding: 12px 6px;
+    color: #0E1830;
+    text-transform: uppercase;
+    background:
+        repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0 2px, transparent 2px 7px),
+        linear-gradient(160deg, #F0D48A 0%, #C6A15B 100%);
+}
+
+/* The perforation: a row of punched holes down the tear. */
+.mdc-ticket__stub::after {
+    content: "";
+    position: absolute;
+    top: 12px;
+    right: -2px;
+    bottom: 12px;
+    width: 4px;
+    background: radial-gradient(circle, #070D1A 1.5px, transparent 1.9px) 0 0 / 4px 8px repeat-y;
+}
+
+/* One line on a wide stub, two on a phone's. */
+.mdc-ticket__admit {
+    margin-bottom: 4px;
+    font-size: 8px;
+    font-weight: 900;
+    line-height: 1.25;
+    letter-spacing: 1.6px;
+    text-align: center;
+}
+
+.mdc-ticket__wk,
+.mdc-ticket__mon {
+    font-size: 11px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 1.4px;
+}
+
+.mdc-ticket__day {
+    font-size: 34px;
+    font-weight: 900;
+    font-style: italic;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+/* A barcode at the foot of the stub. */
+.mdc-ticket__code {
+    width: 48px;
+    height: 20px;
+    margin-top: 8px;
+    opacity: 0.8;
+    background: repeating-linear-gradient(90deg, #0E1830 0 2px, transparent 2px 3px, #0E1830 3px 4px, transparent 4px 7px, #0E1830 7px 10px, transparent 10px 11px);
+}
+
+.mdc-ticket__main {
+    --pad-y: 14px;
+    --pad-x: 18px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    min-width: 0;
+    padding: var(--pad-y) var(--pad-x);
+}
+
+/* The tab starts clear of the notch. */
+.mdc-ticket .mdc-tabrow {
+    margin-left: calc(-1 * var(--pad-x) + 12px);
+}
+
+/* The answer, stamped across the top corner of the ticket. */
+.mdc-stamp {
+    position: absolute;
+    top: 7px;
+    right: 14px;
+    z-index: 1;
+    padding: 1px 10px;
+    font-size: 14px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+    border: 2.5px solid currentColor;
+    border-radius: 6px;
+    background: rgba(7, 13, 26, 0.88);
+    box-shadow: inset 0 0 0 1.5px rgba(7, 13, 26, 0.9), inset 0 0 0 3px currentColor;
+    transform: rotate(-9deg);
+    opacity: 0.88;
+    animation: mdc-stamp 0.35s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+.mdc-stamp--in {
+    color: #4BD37A;
+    text-shadow: 0 0 10px rgba(67, 196, 111, 0.55);
+}
+
+.mdc-stamp--out {
+    color: #FF7B7B;
+}
+
+@keyframes mdc-stamp {
+    from {
+        opacity: 0;
+        transform: rotate(-9deg) scale(1.8);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
-    .mdc-meter__fill,
+    .mdc-shirt,
+    .mdc-stamp,
+    .mdc .club-countdown__unit + .club-countdown__unit::before {
+        animation: none;
+    }
+
     .mdc-tile,
     .mdc-choice__btn,
     .mdc-call__cta,
@@ -1066,20 +1410,20 @@
     }
 
     .mdc .club-countdown {
-        gap: 5px;
+        gap: 12px;
+        padding: 6px 10px 5px;
     }
 
     .mdc .club-countdown__unit {
-        min-width: 46px;
-        padding: 7px 4px 5px;
+        min-width: 34px;
     }
 
     .mdc .club-countdown__value {
-        font-size: 19px;
+        font-size: 21px;
     }
 
     .mdc .club-countdown__label {
-        font-size: 9px;
+        font-size: 8px;
     }
 
     .mdc-body {
@@ -1094,6 +1438,26 @@
 
     .mdc-call__q {
         font-size: 17px;
+    }
+
+    .mdc-ticket {
+        --stub: 64px;
+    }
+
+    .mdc-ticket__main {
+        --pad-x: 14px;
+    }
+
+    .mdc-ticket__day {
+        font-size: 28px;
+    }
+
+    .mdc-ticket__code {
+        width: 38px;
+    }
+
+    .mdc-stamp {
+        font-size: 12px;
     }
 
     .mdc-choice {
@@ -1120,10 +1484,20 @@
     }
 
     .mdc .club-countdown {
-        gap: 4px;
+        gap: 10px;
+        padding: 5px 8px 4px;
     }
 
     .mdc .club-countdown__unit {
-        min-width: 42px;
+        min-width: 30px;
+    }
+
+    .mdc .club-countdown__unit + .club-countdown__unit::before {
+        left: -8px;
+        font-size: 19px;
+    }
+
+    .mdc .club-countdown__value {
+        font-size: 19px;
     }
 }

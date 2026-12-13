@@ -1,31 +1,39 @@
 import React from "react";
-import { Layout, Typography, theme } from "antd";
-
-const { Footer } = Layout;
-const { Text } = Typography;
+import companyLogo from "../../assets/logo.png";
+// Styles: theme/appFooter.css, loaded once in index.tsx.
 
 const APP_VERSION = process.env.REACT_APP_VERSION || "0.1.0";
 
-export default function AppFooter() {
-  const year = new Date().getFullYear();
-  const {
-    token: { colorBgContainer, colorBorderSecondary, colorTextSecondary },
-  } = theme.useToken();
+interface Props {
+    isDarkMode: boolean;
+}
 
-  return (
-    <Footer
-      style={{
-        background: colorBgContainer,
-        borderTop: `1px solid ${colorBorderSecondary}`,
-        padding: "14px 24px",
-        marginTop: 32,
-        textAlign: "center",
-      }}
-    >
-      <Text style={{ color: colorTextSecondary, fontSize: 12 }}>
-        &copy; {year} BJIT Royal Football Club. All rights reserved.
-        <span style={{ margin: "0 8px", opacity: 0.5 }}>·</span>v{APP_VERSION}
-      </Text>
-    </Footer>
-  );
+/**
+ * The foot of every page: on the right, the crest and the club's name with the copyright and the
+ * app's version under them. A gold halfway line runs along its top edge with the centre circle under it,
+ * over the pitch's mown stripes. Navy in the dark theme and cream in the light one, like the header.
+ */
+export default function AppFooter({ isDarkMode }: Props) {
+    const year = new Date().getFullYear();
+
+    return (
+        <footer className={`brfc-foot ${isDarkMode ? "brfc-foot--dark" : "brfc-foot--light"}`}>
+            <div className="brfc-foot__brand">
+                <span className="brfc-foot__crest">
+                    <img src={companyLogo} alt="" />
+                </span>
+                <span className="brfc-foot__wordmark">
+                    <span className="brfc-foot__name">BRFC</span>
+                    <span className="brfc-foot__tag">Royal Football Club</span>
+                </span>
+            </div>
+
+            <div className="brfc-foot__legal">
+                <span>&copy; {year} BJIT Royal Football Club. All rights reserved.</span>
+                <span className="brfc-foot__version" title="App version">
+                    v{APP_VERSION}
+                </span>
+            </div>
+        </footer>
+    );
 }

@@ -23,6 +23,7 @@ import AppFooter from "../CommonAtoms/AppFooter";
 import { useGetMyGoalkeepingHistoryQuery } from "../../state/features/player/playerSlice";
 import { showBdLocalTime } from "../../utils/utils";
 import AccountMenu from "./AccountMenu";
+import RedirectKeepingQuery from "./RedirectKeepingQuery";
 // Not lazy, unlike the routed pages below: the dock is on every page, so a split chunk would be
 // fetched on every page anyway. The heavy part - the room and its socket - is lazily loaded inside
 // it, only once someone opens the panel.
@@ -55,7 +56,7 @@ const MyCashInHand = lazy(() => import("../Account/Report/MyCashInHand"));
 const AcVouchers = lazy(() => import("../Account/Voucher/AcVouchers"));
 const TransactionLog = lazy(() => import("../Account/Report/TransactionLog"));
 const UserProfile = lazy(() => import("../authPages/UserProfile"));
-const Dashboard = lazy(() => import("../Dashboard/DashboardComponent"));
+const ClubFinances = lazy(() => import("../Dashboard/ClubFinances"));
 const Player = lazy(() => import("../Player/Player"));
 const Players = lazy(() => import("../Player/Players"));
 const RoleManagement = lazy(() => import("../Admin/RoleManagement"));
@@ -169,16 +170,18 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
 
     const isOnStatisticsPage = location.pathname === "/player-statistics";
     const isOnDashboard = location.pathname === "/dashboard";
+    const isOnClubFinances = location.pathname === "/club-finances";
     const isOnTournamentList = location.pathname === "/tournaments";
     const isOnTeamBuilding = location.pathname.startsWith("/tournaments/team-building/");
     const isOnJoinTournament = location.pathname.startsWith("/tournaments/join-tournament/");
-    // The rankings and a player's points page under it.
+    // A player's points page, under the dashboard's old address.
     const isOnRankings = location.pathname === "/rankings" || location.pathname.startsWith("/rankings/");
     // These pages open straight onto their own full-width header. Profile and logout stay in the
     // sidebar footer, and the sidebar has the collapse button. Phones keep the bar, because its
     // button is the only way to open the menu there.
     const headerHiddenHere =
-        (isOnDashboard || isOnTournamentList || isOnTeamBuilding || isOnJoinTournament || isOnRankings) && !isMobile;
+        (isOnDashboard || isOnClubFinances || isOnTournamentList || isOnTeamBuilding || isOnJoinTournament || isOnRankings) &&
+        !isMobile;
     const showHeader = Boolean(user?.token) && !headerHiddenHere;
 
     // Dashboard ⇄ Player Statistics, offered only on those two pages.
@@ -308,16 +311,15 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
                     >
                     <Routes>
                         <Route path="/" element={<ContentOutlet />}>
-                            {/* Home is the rankings overview; the dashboard keeps its own address. */}
-                            <Route index element={<Navigate to="/rankings" replace />} />
+                            {/* Home is the dashboard: the rankings overview, with the next match day on top. */}
+                            <Route index element={<Navigate to="/dashboard" replace />} />
                             <Route
                                 path="/tournament-viewer"
                                 element={<TournamentViewerPage />}
                             />
-                            <Route
-                                path="/dashboard"
-                                element={<Dashboard isDarkMode={isDarkMode} />}
-                            />
+                            <Route path="/dashboard" element={<RankingsPage />} />
+                            {/* The club's money, the dashboard before the rankings overview took its place. */}
+                            <Route path="/club-finances" element={<ClubFinances isDarkMode={isDarkMode} />} />
                             <Route path="/profile" element={<UserProfile />} />
                             <Route path="/player" element={<Player />} />
                             {/* Any logged-in user can view a player's read-only profile */}
@@ -339,7 +341,8 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
                             <Route path="/player-comparison" element={<PlayerComparison />} />
                             <Route path="/player-attendance" element={<PlayerAttendance />} />
                             <Route path="/hall-of-fame" element={<HallOfFame />} />
-                            <Route path="/rankings" element={<RankingsPage />} />
+                            {/* The dashboard's old address: saved and shared links keep their view. */}
+                            <Route path="/rankings" element={<RedirectKeepingQuery to="/dashboard" />} />
                             <Route path="/rankings/players/:playerId" element={<PlayerPointsPage />} />
                             <Route
                                 path="/tournaments"
@@ -454,7 +457,7 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
                         />
                     )}
                         </div>
-                        <AppFooter />
+                        <AppFooter isDarkMode={isDarkMode} />
                     </div>
                 </Content>
             </Layout>

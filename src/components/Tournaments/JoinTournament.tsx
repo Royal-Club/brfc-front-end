@@ -120,6 +120,9 @@ export default function JoinTournament() {
     }, [players, searchTerm, participationFilter, sortBy, loginInfo.userId]);
 
   // ── Squad list popup ────────────────────────────────────────────────────
+  // The players in, in the order they said yes: they take the kicks in the header and wear the numbered shirts.
+  const kickers = kickersFrom(players);
+
   const openStatusModal = (status: SquadStatusKey) => {
     setSelectedStatus(status);
     setIsStatusModalOpen(true);
@@ -147,7 +150,7 @@ export default function JoinTournament() {
         status={tournamentInfo?.tournamentStatus}
         upcomingLabel="Upcoming matchday"
         singleColumn={!loggedInPlayer}
-        kickers={kickersFrom(players)}
+        kickers={kickers}
         flags={votingLocked ? <span className="mdc-flag"><LockOutlined /> Team list locked</span> : undefined}
         actions={
           <>
@@ -181,12 +184,14 @@ export default function JoinTournament() {
           notJoining={notParticipatingPlayers.length}
           total={players.length}
           onOpen={openStatusModal}
+          names={kickers.map(k => k.name)}
         />
 
         {/* Your answer */}
         {loggedInPlayer && (
           <ReplyPanel
             answer={loggedInPlayer.participationStatus}
+            when={nextTournament?.tournamentDate}
             dayPhrase={formatDayPhrase(nextTournament?.tournamentDate)}
             busy={isUpdating}
             closedReason={votingClosed ? votingClosedReason : undefined}

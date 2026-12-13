@@ -84,7 +84,7 @@ export default function PlayerPointsPage() {
         <>
             <header className="rk-panel rk-head">
                 <div className="rk-head__title">
-                    <button type="button" className="rk-back" aria-label="Back to the rankings" onClick={() => navigate("/rankings")}>
+                    <button type="button" className="rk-back" aria-label="Back to the dashboard" onClick={() => navigate("/dashboard")}>
                         <ArrowLeftOutlined />
                     </button>
                     <Face src={photos[data.playerId]} name={data.playerName} size={40} />
@@ -213,7 +213,7 @@ export default function PlayerPointsPage() {
                                         <button
                                             type="button"
                                             className="rk-month"
-                                            onClick={() => navigate(`/rankings?tab=potm&award=${a.month}`)}
+                                            onClick={() => navigate(`/dashboard?tab=potm&award=${a.month}`)}
                                         >
                                             <span className="rk-month__top">
                                                 <span className="rk-dot" style={{ ["--medal" as string]: MEDAL_COLOR[a.position - 1] }} />

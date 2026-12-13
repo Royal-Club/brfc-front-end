@@ -8,7 +8,6 @@ import {
     MenuFoldOutlined,
     MenuUnfoldOutlined,
     PlayCircleOutlined,
-    RiseOutlined,
     ReadOutlined,
     SafetyCertificateOutlined,
     TeamOutlined,
@@ -32,6 +31,7 @@ import {
   parseTournamentPageKey,
   tournamentSubmenuKey,
 } from "./tournamentFixtureMenu";
+import { DASHBOARD, menuKeyFor } from "./menuKey";
 import { useManagedTournamentFixtures } from "./useManagedTournamentFixtures";
 // Styles: theme/sidebar.css, loaded once in index.tsx.
 
@@ -77,6 +77,7 @@ const ROUTE_ANCESTORS: Record<string, string[]> = {
   "/ac/collections": ["financeSubMenu"],
   "/ac/bill-payments": ["financeSubMenu"],
   "/ac/vouchers": ["financeSubMenu", "VoucherSubMenu"],
+  "/club-finances": ["financeSubMenu"],
   "/ac/transaction-logs": ["financeSubMenu"],
   "/ac/reports/financial-health": ["financeSubMenu", "acReportsSubMenu"],
   "/ac/reports/my-cash-in-hand": ["financeSubMenu", "acReportsSubMenu"],
@@ -88,9 +89,6 @@ const ROUTE_ANCESTORS: Record<string, string[]> = {
 };
 
 const getAncestorKeys = (pathname: string): string[] => ROUTE_ANCESTORS[pathname] ?? [];
-
-/** Sections whose detail pages keep the section's own entry highlighted. */
-const SECTION_ROOTS = ["/resources", "/tournaments", "/rankings"];
 
 /** Highest role first, for the one chip the profile card has room for. */
 const ROLE_ORDER = ["SUPERADMIN", "ADMIN", "COORDINATOR", "ACCOUNTANT", "PLAYER"];
@@ -120,13 +118,10 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
   const userImage = useSelector(selectUserImage);
   const { logout } = useAuthHook();
 
-  // The root path opens the rankings overview, so highlight its item there.
-  const currentPath =
-    location.pathname === "/" ? "/rankings" : location.pathname;
-  // A detail page (a resource, a tournament's RSVP or team building, a player's points) keeps its
-  // section highlighted. The rankings page switches between its own views in its top bar.
-  const selectedKey =
-    SECTION_ROOTS.find((root) => currentPath.startsWith(`${root}/`)) ?? currentPath;
+  // Home is the dashboard, and a detail page (a resource, a tournament's RSVP or team building, a
+  // player's points) keeps its section highlighted. The dashboard switches between its own views
+  // (overview, Player of the Month, the leaderboards) in its top bar.
+  const selectedKey = menuKeyFor(location.pathname);
   const [isMobile, setIsMobile] = useState(false);
   const [openKeys, setOpenKeys] = useState<string[]>(() =>
     getAncestorKeys(selectedKey)
@@ -149,7 +144,8 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
 
   const items: MenuProps["items"] = [
     group("grp-matchday", "Matchday", [
-      getItem("Dashboard", "/dashboard", <DashboardOutlined />),
+      // The rankings overview: the awards, the races and the next match day.
+      getItem("Dashboard", DASHBOARD, <DashboardOutlined />),
       getItem("Match Center", "/tournament-viewer", <PlayCircleOutlined />),
       // Each used to be a submenu holding a single link of the same name.
       getItem("Tournaments", "/tournaments", <TrophyOutlined />),
@@ -173,12 +169,13 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
         getItem("Compare Players", "/player-comparison"),
         getItem("Attendance", "/player-attendance"),
       ]),
-      getItem("Rankings", "/rankings", <RiseOutlined />),
       getItem("Hall of Fame", "/hall-of-fame", <CrownOutlined />),
       getItem("Auction", "/auction", <FireOutlined />),
     ]),
     group("grp-club", "Club", [
       getItem("Finance", "financeSubMenu", <WalletOutlined />, [
+        // The club's money at a glance, and each player's contributions.
+        getItem("Overview", "/club-finances"),
         getItem("Configuration", "ConfigurationSubMenu", null, [
           getItem("Voucher Types", "/ac/voucher-types", null, undefined, undefined, !isUserAdmin),
           getItem("AC Natures", "/ac/natures", null, undefined, undefined, !isUserAdmin),
@@ -412,7 +409,7 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
             theme={isDarkMode ? "dark" : "light"}
           />
 
-          {/* Account card */}
+          {/* Account strip: as tall as the page footer, which it lines up with. */}
           <div className="brfc-side__foot">
             <Tooltip title={hint(collapsed ? `${userName} · ${allRoles}` : allRoles)} placement={collapsed ? "right" : "top"}>
               <button type="button" className="brfc-side__me" onClick={goToProfile} aria-label={`${userName}, open profile`}>
@@ -420,7 +417,7 @@ const LeftSidebarComponent: React.FC<LeftSidebarComponentProps> = ({
                   className="brfc-side__avatar"
                   src={userImage || undefined}
                   alt=""
-                  size={collapsed ? 32 : 36}
+                  size={collapsed ? 26 : 32}
                 >
                   {initialsOf(userName)}
                 </Avatar>

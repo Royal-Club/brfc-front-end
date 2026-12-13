@@ -281,22 +281,38 @@
     font-size: 13.5px;
 }
 
-/* ── Account card ──────────────────────────────────────────────────────── */
+/* ── Account strip ─────────────────────────────────────────────────────── */
+/* The page footer's height, gold line and band (theme/appFooter.css), so with the page scrolled to
+   its foot the strip and the footer read as one bar across the screen. */
 .brfc-side__foot {
+    position: relative;
     display: flex;
     flex-shrink: 0;
     align-items: center;
     gap: 8px;
-    margin: 8px 10px 10px;
-    padding: 10px 8px 10px 10px;
-    border-radius: 14px;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-sizing: border-box;
+    min-height: var(--brfc-foot-h, 56px);
+    padding: 0 8px 0 14px;
+}
+
+.brfc-side--dark .brfc-side__foot {
+    background: linear-gradient(180deg, #0E1830 0%, #0A1226 100%);
 }
 
 .brfc-side--light .brfc-side__foot {
-    background: rgba(20, 33, 61, 0.03);
-    border-color: rgba(20, 33, 61, 0.08);
+    background: linear-gradient(180deg, #FBFAF7 0%, #F3EFE6 100%);
+}
+
+/* The gold line, fading in from the screen's edge and running on into the footer's. */
+.brfc-side__foot::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(90deg, rgba(198, 161, 91, 0) 0%, rgba(198, 161, 91, 0.6) 60%);
 }
 
 .brfc-side__me {
@@ -341,7 +357,7 @@
 
 .brfc-side__me-name {
     overflow: hidden;
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 700;
     line-height: 1.2;
     white-space: nowrap;
@@ -357,15 +373,15 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    margin-top: 4px;
+    margin-top: 3px;
 }
 
 .brfc-side__role {
     padding: 0 7px;
     border-radius: 999px;
-    font-size: 9.5px;
+    font-size: 9px;
     font-weight: 800;
-    line-height: 17px;
+    line-height: 15px;
     letter-spacing: 0.7px;
     text-transform: uppercase;
     white-space: nowrap;
@@ -398,14 +414,21 @@
     background: rgba(255, 107, 107, 0.12) !important;
 }
 
-/* Collapsed: avatar over the logout button, no card around them. */
+/* Collapsed: avatar over the logout button, both a little smaller to fit the same strip. */
 .brfc-side.is-collapsed .brfc-side__foot {
     flex-direction: column;
-    gap: 6px;
-    margin: 8px 8px 10px;
-    padding: 8px 0;
-    background: transparent;
-    border-color: transparent;
+    justify-content: center;
+    gap: 2px;
+    padding: 0;
+}
+
+@media (hover: hover), (pointer: fine) {
+    .brfc-side.is-collapsed .brfc-side__logout.ant-btn {
+        width: 24px;
+        min-width: 24px;
+        height: 24px;
+        font-size: 13px;
+    }
 }
 
 .brfc-side.is-collapsed .brfc-side__me {
