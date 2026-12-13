@@ -188,16 +188,14 @@ const LedgerEquation: React.FC<{ p: GoalKeeperPriorityPlayerType }> = ({ p }) =>
 
 export default function GoalKeeperPriorityDrawer({
   tournamentId,
-  triggerClassName,
-  triggerStyle,
-  triggerIcon,
+  renderTrigger,
 }: {
   tournamentId: number;
-  triggerClassName?: string;
-  triggerStyle?: React.CSSProperties;
-  triggerIcon?: React.ReactNode;
+  /** Draws the opener in place of the standard button, e.g. as a link in the matchday bar. */
+  renderTrigger?: (openDrawer: () => void) => React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const openDrawer = () => setOpen(true);
   const [searchText, setSearchText] = useState("");
   const [tierFilter, setTierFilter] = useState<TierFilter>("ALL");
   const [sortBy, setSortBy] = useState<SortKey>("priority");
@@ -458,19 +456,17 @@ export default function GoalKeeperPriorityDrawer({
 
   return (
     <>
-      <Button
-        onClick={() => setOpen(true)}
-        className={triggerClassName}
-        icon={triggerIcon ?? <CrownOutlined />}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          ...triggerStyle,
-        }}
-      >
-        GK Priority
-      </Button>
+      {renderTrigger ? (
+        renderTrigger(openDrawer)
+      ) : (
+        <Button
+          onClick={openDrawer}
+          icon={<CrownOutlined />}
+          style={{ display: "flex", alignItems: "center", justifyContent: "center" }}
+        >
+          GK Priority
+        </Button>
+      )}
 
       <Drawer
         title={

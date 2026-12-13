@@ -2,7 +2,7 @@ import React, { useState, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Select, Typography, Space, Skeleton, Input, Grid, theme, Card,
-  Row, Col, Button, Segmented, Tag,
+  Row, Col, Segmented, Tag,
 } from "antd";
 import useJoinTournament from "../../hooks/useJoinTournament";
 import PlayerAvatar from "../Util/PlayerAvatar";
@@ -12,7 +12,7 @@ import "./tournament.css";
 import {
   CheckCircleOutlined, CloseCircleOutlined, SearchOutlined,
   TeamOutlined, StarFilled, MessageOutlined, LockOutlined,
-  ArrowLeftOutlined, UsergroupAddOutlined, EditOutlined,
+  ArrowLeftOutlined, UsergroupAddOutlined, EditOutlined, CrownOutlined,
 } from "@ant-design/icons";
 import { useSelector } from "react-redux";
 import { selectLoginInfo } from "../../state/slices/loginInfoSlice";
@@ -152,29 +152,55 @@ export default function JoinTournament() {
         singleColumn={!loggedInPlayer}
         kickers={kickers}
         flags={votingLocked ? <span className="mdc-flag"><LockOutlined /> Team list locked</span> : undefined}
-        actions={
+        // The same bar as team building: the way back on the left, the matchday's other pages on the right.
+        nav={
           <>
-            {/* The way back lives in the hero, as on team building, rather than in a strip of its own. */}
-            <Button icon={<ArrowLeftOutlined />} onClick={() => navigate("/tournaments")}>
-              All tournaments
-            </Button>
-            {/* The goalkeeper queue ranks only the players confirmed here, so it stays one click
-                from where people confirm. */}
-            <GoalKeeperPriorityDrawer tournamentId={tournamentId} />
-            {/* Only once the line-up is out and the tournament is still running. Showing a disabled
-                button the rest of the time would advertise a room that does not exist yet. */}
-            {teamChatRoom?.open && (
-              <Button icon={<MessageOutlined />} onClick={() => navigate(`/tournaments/team-chat/${tournamentId}`)}>
-                Team Chat
-              </Button>
-            )}
-            <Button
-              className="mdc-action--primary"
-              icon={<UsergroupAddOutlined />}
-              onClick={() => navigate(`/tournaments/team-building/${tournamentId}`)}
-            >
-              Teams &amp; fixtures
-            </Button>
+            <button type="button" className="mdc-nav__link mdc-nav__link--back" onClick={() => navigate("/tournaments")}>
+              <ArrowLeftOutlined />
+              <span className="mdc-nav__text">All tournaments</span>
+            </button>
+            <span className="mdc-nav__group">
+              {/* The goalkeeper queue ranks only the players confirmed here, so it stays one click
+                  from where people confirm. */}
+              <GoalKeeperPriorityDrawer
+                tournamentId={tournamentId}
+                renderTrigger={openDrawer => (
+                  <button type="button" className="mdc-nav__link" onClick={openDrawer}>
+                    <CrownOutlined />
+                    <span className="mdc-nav__text">
+                      <span className="mdc-nav__full">GK priority</span>
+                      <span className="mdc-nav__short">GK</span>
+                    </span>
+                  </button>
+                )}
+              />
+              {/* Only once the line-up is out and the tournament is still running. Showing a disabled
+                  link the rest of the time would advertise a room that does not exist yet. */}
+              {teamChatRoom?.open && (
+                <button
+                  type="button"
+                  className="mdc-nav__link"
+                  onClick={() => navigate(`/tournaments/team-chat/${tournamentId}`)}
+                >
+                  <MessageOutlined />
+                  <span className="mdc-nav__text">
+                    <span className="mdc-nav__full">Team chat</span>
+                    <span className="mdc-nav__short">Chat</span>
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="mdc-nav__link mdc-nav__link--primary"
+                onClick={() => navigate(`/tournaments/team-building/${tournamentId}`)}
+              >
+                <UsergroupAddOutlined />
+                <span className="mdc-nav__text">
+                  <span className="mdc-nav__full">Teams &amp; fixtures</span>
+                  <span className="mdc-nav__short">Teams</span>
+                </span>
+              </button>
+            </span>
           </>
         }
       >
