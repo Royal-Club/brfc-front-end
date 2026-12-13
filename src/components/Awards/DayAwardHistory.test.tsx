@@ -51,7 +51,9 @@ describe("DayAwardHistory", () => {
     });
 
     it("reaches further back on request, and back again", () => {
-        mockPeriods.mockReturnValue(loaded([...DAYS, ...DAYS, ...DAYS].map((d, i) => ({ ...d, firstDay: `2026-10-${10 + i}` }))));
+        // A full page of recent days: there may be more before them.
+        const full = Array.from({ length: RECENT_DAYS }, (_, i) => ({ ...DAYS[i % DAYS.length], firstDay: `2026-10-${10 + i}` }));
+        mockPeriods.mockReturnValue(loaded(full));
         render(<DayAwardHistory photos={{}} onPlayer={jest.fn()} />);
 
         fireEvent.click(screen.getByRole("button", { name: /view all/i }));

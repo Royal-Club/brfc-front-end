@@ -14,8 +14,9 @@ import "./AwardSpotlights.css";
 
 type Photos = Record<number, string | undefined>;
 
-/** The match days the dashboard asks for: the Day card's and the award history's, one request. */
-export const RECENT_DAYS = 6;
+/** The match days the dashboard asks for: the Day card's and the award history's, one request. Ten
+   fill the award history beside the leaderboard. */
+export const RECENT_DAYS = 10;
 
 /** "Fri 11 Dec 2026" for a day, "7–13 Dec 2026" for a week. */
 export const periodLabel = (award: Pick<IPeriodAward, "period" | "firstDay" | "lastDay">) =>
