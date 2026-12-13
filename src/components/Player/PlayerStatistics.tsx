@@ -1,324 +1,250 @@
-import { Select, Button, Typography, Card, Avatar, theme, Pagination, Spin, Empty } from "antd";
-import { useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
+import { ConfigProvider, Select, Skeleton } from "antd";
+import { BarChartOutlined, ReloadOutlined } from "@ant-design/icons";
+import { useSelector } from "react-redux";
 import useIsMobile from "../../hooks/useIsMobile";
 import { useGetPlayerStatisticsQuery } from "../../state/features/statistics/statisticsSlice";
 import { useGetTournamentSessionsQuery, useGetTournamentsByYearQuery } from "../../state/features/tournaments/tournamentsSlice";
 import { useGetPlayersQuery } from "../../state/features/player/playerSlice";
-import { API_URL } from "../../settings";
-import { club, scoreNum } from "../../theme/clubTheme";
+import { selectLoginInfo } from "../../state/slices/loginInfoSlice";
+import { toAbsolutePlayerPhotoUrl } from "../../utils/playerPhotoUtils";
+import { PANEL_THEME } from "../../theme/panelTheme";
+import StadiumHeader, { SectionHeading } from "../CommonAtoms/StadiumHeader";
+import ClubPager from "../CommonAtoms/ClubPager";
+import StatLeaders from "./StatLeaders";
+import StatsLeaderboard from "./StatsLeaderboard";
+import { StatKey, rankBy, sortOf } from "./playerStatsBoard";
+import "./PlayerStatistics.css";
 
-const { Option } = Select;
-const { Title, Text } = Typography;
+/**
+ * Every player in one request, ranked here: the leader tiles re-rank the table without a round
+ * trip, and need the whole squad to find each stat's leader. The server's default of 100 is
+ * about the size of the club already.
+ */
+const STATS_LIMIT = 500;
+
+/** Players a page the pager offers. */
+const PAGE_SIZES = [10, 20, 50];
+
+/** The positions the server filters by, grouped by line of the team. */
+const POSITION_OPTIONS = [
+  { label: "Goalkeeper", options: [{ value: "GOALKEEPER", label: "Goalkeeper" }] },
+  {
+    label: "Defence",
+    options: [
+      { value: "RIGHT_BACK", label: "Right Back" },
+      { value: "LEFT_BACK", label: "Left Back" },
+      { value: "CENTER_BACK_1", label: "Center Back 1" },
+      { value: "CENTER_BACK_2", label: "Center Back 2" },
+    ],
+  },
+  {
+    label: "Midfield",
+    options: [
+      { value: "DEFENSIVE_MIDFIELD", label: "Defensive Midfield" },
+      { value: "CENTRAL_MIDFIELD", label: "Central Midfield" },
+      { value: "ATTACKING_MIDFIELD", label: "Attacking Midfield" },
+    ],
+  },
+  {
+    label: "Attack",
+    options: [
+      { value: "RIGHT_WING_FORWARD", label: "Right Wing/Forward" },
+      { value: "LEFT_WING_FORWARD", label: "Left Wing/Forward" },
+      { value: "STRIKER", label: "Striker" },
+    ],
+  },
+  { label: "Other", options: [{ value: "UNASSIGNED", label: "Unassigned" }] },
+];
 
 const PlayerStatistics: React.FC = () => {
-    const [selectedSeason, setSelectedSeason] = useState<string | undefined>(undefined);
-    const [selectedTournament, setSelectedTournament] = useState<number | undefined>(undefined);
-    const [position, setPosition] = useState<string | undefined>(undefined);
-    const isMobile = useIsMobile(576);
-    const [currentPage, setCurrentPage] = useState<number>(1);
-    // Web: 20 players per page (5 per row × 4 rows). Mobile: 10 in one column.
-    const [pageSize, setPageSize] = useState<number>(isMobile ? 10 : 20);
+  const isMobile = useIsMobile(576);
+  const myId = Number(useSelector(selectLoginInfo).userId) || undefined;
 
-    const {
-        token: {
-            colorText,
-            colorTextSecondary,
-            colorBorderSecondary,
-            colorFillTertiary,
-            colorSuccess,
-            colorInfo,
-            colorWarning,
-            colorError,
-        },
-    } = theme.useToken();
+  const [season, setSeason] = useState<string | undefined>(undefined);
+  const [tournamentId, setTournamentId] = useState<number | undefined>(undefined);
+  const [position, setPosition] = useState<string | undefined>(undefined);
+  const [sortKey, setSortKey] = useState<StatKey>("goalsAndAssists");
+  const [page, setPage] = useState(1);
+  // Web: 20 players a page. Phones: 10, one under another.
+  const [pageSize, setPageSize] = useState(isMobile ? 10 : 20);
 
-    // Fetch tournament sessions (years)
-    const { data: sessionsData, isLoading: sessionsLoading } = useGetTournamentSessionsQuery();
+  const { data: sessionsData, isLoading: sessionsLoading } = useGetTournamentSessionsQuery();
+  const { data: tournamentsData, isLoading: tournamentsLoading } = useGetTournamentsByYearQuery(
+    { year: season || "" },
+    { skip: !season }
+  );
+  const { data, isLoading, isFetching, isError, refetch } = useGetPlayerStatisticsQuery({
+    tournamentId,
+    position,
+    limit: STATS_LIMIT,
+  });
 
-    // Fetch tournaments for selected year
-    const { data: tournamentsData, isLoading: tournamentsLoading } = useGetTournamentsByYearQuery(
-        { year: selectedSeason || "" },
-        { skip: !selectedSeason }
-    );
-
-    const { data, isLoading, refetch } = useGetPlayerStatisticsQuery({
-        tournamentId: selectedTournament,
-        position,
-        limit: 100,
+  // The players list carries the photos; the stats do not, so they are joined by id.
+  const { data: playersData } = useGetPlayersQuery();
+  const photos = useMemo(() => {
+    const byId: Record<number, string | undefined> = {};
+    playersData?.content?.forEach((player) => {
+      byId[player.id] = toAbsolutePlayerPhotoUrl(player.photoUrl);
     });
+    return byId;
+  }, [playersData]);
 
-    // Players list carries the photo; the stats endpoint does not — join by id.
-    const { data: playersData } = useGetPlayersQuery();
-    const photoById = useMemo(() => {
-        const map: Record<number, string> = {};
-        playersData?.content?.forEach((p) => {
-            if (p.photoUrl) {
-                map[p.id] = p.photoUrl.startsWith("http")
-                    ? p.photoUrl
-                    : `${API_URL}${p.photoUrl}`;
-            }
-        });
-        return map;
-    }, [playersData]);
+  const rows = useMemo(() => data?.content ?? [], [data]);
+  const ranked = useMemo(() => rankBy(rows, sortKey), [rows, sortKey]);
+  const best = ranked[0]?.row.statistics[sortKey] ?? 0;
+  const lastPage = Math.max(1, Math.ceil(ranked.length / pageSize));
+  // A filter can shrink the list under the page being read.
+  const currentPage = Math.min(page, lastPage);
+  const shown = ranked.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
-    // Compact stat tile used by the card view — label above a bold,
-    // color-accented number (dimmed at zero, matching the desktop cells).
-    const statChip = (label: string, value: number, color?: string) => (
-        <div
-            style={{
-                textAlign: "center",
-                padding: "8px 4px",
-                borderRadius: 8,
-                background: colorFillTertiary,
-                border: `1px solid ${colorBorderSecondary}`,
+  const filtered = Boolean(season || tournamentId || position);
+
+  const changeSort = (key: StatKey) => {
+    setSortKey(key);
+    setPage(1);
+  };
+
+  const reset = () => {
+    setSeason(undefined);
+    setTournamentId(undefined);
+    setPosition(undefined);
+    setSortKey("goalsAndAssists");
+    setPage(1);
+  };
+
+  // ─── Header: the filters sit on the pitch beside the title ────────────────
+  const header = (
+    <StadiumHeader icon={<BarChartOutlined />} kicker="Club stats" title="Player statistics">
+      <ConfigProvider theme={PANEL_THEME}>
+        <div className="ps-filters" role="group" aria-label="Filter the statistics">
+          <Select
+            className="ps-filter ps-filter--season"
+            aria-label="Season"
+            placeholder="All seasons"
+            value={season}
+            onChange={(value) => {
+              setSeason(value);
+              setTournamentId(undefined);
+              setPage(1);
             }}
-        >
-            <div
-                style={{
-                    fontSize: 17,
-                    fontWeight: 700,
-                    lineHeight: 1.1,
-                    color: value === 0 ? colorTextSecondary : color || colorText,
-                    ...scoreNum,
-                }}
-            >
-                {value}
-            </div>
-            <div
-                style={{
-                    fontSize: 10,
-                    textTransform: "uppercase",
-                    letterSpacing: 0.4,
-                    color: colorTextSecondary,
-                    marginTop: 2,
-                }}
-            >
-                {label}
-            </div>
+            loading={sessionsLoading}
+            allowClear
+            options={sessionsData?.content?.map((year) => ({ value: year, label: year }))}
+          />
+          <Select
+            className="ps-filter ps-filter--tournament"
+            aria-label="Tournament"
+            placeholder={season ? "All tournaments" : "Pick a season first"}
+            value={tournamentId}
+            onChange={(value) => {
+              setTournamentId(value);
+              setPage(1);
+            }}
+            loading={tournamentsLoading}
+            disabled={!season}
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            options={tournamentsData?.content?.map((tournament) => ({ value: tournament.id, label: tournament.name }))}
+          />
+          <Select
+            className="ps-filter ps-filter--position"
+            aria-label="Position"
+            placeholder="All positions"
+            value={position}
+            onChange={(value) => {
+              setPosition(value);
+              setPage(1);
+            }}
+            allowClear
+            options={POSITION_OPTIONS}
+          />
+          <button type="button" className="ps-reset" onClick={reset} disabled={!filtered && sortKey === "goalsAndAssists"}>
+            <ReloadOutlined /> Reset
+          </button>
         </div>
-    );
+      </ConfigProvider>
+    </StadiumHeader>
+  );
 
-    // Card leaderboard: one card per player. On mobile the cards stack in a
-    // single column; on wider screens they flow into a responsive grid.
-    const renderCards = () => {
-        const rows = data?.content || [];
-        if (isLoading) {
-            return (
-                <div style={{ textAlign: "center", padding: "40px 0" }}>
-                    <Spin />
-                </div>
-            );
-        }
-        if (rows.length === 0) {
-            return <Empty description="No player statistics found" />;
-        }
-        const start = (currentPage - 1) * pageSize;
-        const paged = rows.slice(start, start + pageSize);
-        return (
-            <>
-                <div
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: isMobile
-                            ? "1fr"
-                            : "repeat(5, minmax(0, 1fr))",
-                        gap: 12,
-                    }}
-                >
-                    {paged.map((record, idx) => {
-                        const initial = record.playerName?.charAt(0)?.toUpperCase() || "?";
-                        const s = record.statistics;
-                        return (
-                            <div
-                                key={record.playerId}
-                                style={{
-                                    border: `1px solid ${colorBorderSecondary}`,
-                                    borderRadius: 12,
-                                    padding: 12,
-                                    background: colorFillTertiary,
-                                    borderLeft: `3px solid ${club.gold}`,
-                                }}
-                            >
-                                <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
-                                    <div
-                                        style={{
-                                            ...scoreNum,
-                                            fontSize: 13,
-                                            fontWeight: 700,
-                                            color: club.goldSoft,
-                                            minWidth: 22,
-                                        }}
-                                    >
-                                        #{start + idx + 1}
-                                    </div>
-                                    <Avatar
-                                        src={photoById[record.playerId]}
-                                        size={44}
-                                        style={{
-                                            flexShrink: 0,
-                                            backgroundColor: club.navySoft,
-                                            color: club.goldSoft,
-                                            border: `2px solid ${club.gold}`,
-                                            fontWeight: 700,
-                                        }}
-                                    >
-                                        {initial}
-                                    </Avatar>
-                                    <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-                                        <Text strong style={{ fontSize: 14 }} ellipsis>
-                                            {record.playerName}
-                                        </Text>
-                                        <Text type="secondary" style={{ fontSize: 12 }}>
-                                            {record.position || "—"}
-                                        </Text>
-                                    </div>
-                                </div>
-                                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
-                                    {statChip("Matches", s.matchesPlayed)}
-                                    {statChip("Goals", s.goalsScored, colorSuccess)}
-                                    {statChip("Assists", s.assists, colorInfo)}
-                                    {statChip("G+A", s.goalsAndAssists, club.gold)}
-                                    {statChip("Yellow", s.yellowCards, colorWarning)}
-                                    {statChip("Red", s.redCards, colorError)}
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
-                <div style={{ display: "flex", justifyContent: "center", marginTop: 16 }}>
-                    <Pagination
-                        current={currentPage}
-                        pageSize={pageSize}
-                        total={rows.length}
-                        size="small"
-                        showSizeChanger
-                        onChange={(page, newPageSize) => {
-                            setCurrentPage(page);
-                            if (newPageSize !== pageSize) setPageSize(newPageSize);
-                        }}
-                    />
-                </div>
-            </>
-        );
-    };
-
-    const handleReset = () => {
-        setSelectedSeason(undefined);
-        setSelectedTournament(undefined);
-        setPosition(undefined);
-        setCurrentPage(1);
-        refetch();
-    };
-
-    const handleSeasonChange = (value: string) => {
-        setSelectedSeason(value);
-        setSelectedTournament(undefined);
-    };
-
-    return (
-        <Card style={{ margin: 16 }}>
-            <div style={{ marginBottom: 16 }}>
-                <Title level={3} style={{ margin: 0, lineHeight: 1.1 }}>
-                    Player Statistics
-                </Title>
-                <Text type="secondary">Goals, assists and disciplinary records across tournaments</Text>
+  let board: React.ReactNode;
+  if (isLoading) {
+    board = (
+      // The dark palette, so the skeleton shows on the navy panel in the light theme too.
+      <ConfigProvider theme={PANEL_THEME}>
+        <div className="ps-board" role="status" aria-label="Loading statistics">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="ps-row ps-row--skeleton">
+              <Skeleton active avatar={{ size: 40 }} title={{ width: "30%" }} paragraph={false} />
             </div>
-
-            {/* Gold divider under the header */}
-            <div
-                style={{
-                    height: 2,
-                    borderRadius: 2,
-                    marginBottom: 18,
-                    background: `linear-gradient(90deg, ${club.gold} 0%, rgba(198,161,91,0) 60%)`,
-                }}
-            />
-
-            {/* Filter bar */}
-            <div
-                style={{
-                    background: colorFillTertiary,
-                    border: `1px solid ${colorBorderSecondary}`,
-                    borderRadius: 10,
-                    padding: 12,
-                    marginBottom: 20,
-                }}
-            >
-                <div
-                    style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: 10,
-                        alignItems: "center",
-                    }}
-                >
-                    <Select
-                        style={{ width: isMobile ? "100%" : 150 }}
-                        placeholder="Select Season"
-                        value={selectedSeason}
-                        onChange={handleSeasonChange}
-                        loading={sessionsLoading}
-                        allowClear
-                    >
-                        <Option value={undefined}>All</Option>
-                        {sessionsData?.content?.map((season) => (
-                            <Option key={season} value={season}>
-                                {season}
-                            </Option>
-                        ))}
-                    </Select>
-
-                    <Select
-                        style={{ width: isMobile ? "100%" : 200 }}
-                        placeholder="Select Tournament"
-                        value={selectedTournament}
-                        onChange={setSelectedTournament}
-                        loading={tournamentsLoading}
-                        disabled={!selectedSeason}
-                        allowClear
-                    >
-                        <Option value={undefined}>All</Option>
-                        {tournamentsData?.content?.map((tournament) => (
-                            <Option key={tournament.id} value={tournament.id}>
-                                {tournament.name}
-                            </Option>
-                        ))}
-                    </Select>
-
-                    <Select
-                        style={{ width: isMobile ? "100%" : 200 }}
-                        placeholder="Filter by Position"
-                        value={position}
-                        onChange={setPosition}
-                        allowClear
-                    >
-                        <Option value={undefined}>All</Option>
-                        <Option value="UNASSIGNED">Unassigned</Option>
-                        <Option value="GOALKEEPER">Goalkeeper</Option>
-                        <Option value="RIGHT_BACK">Right Back</Option>
-                        <Option value="LEFT_BACK">Left Back</Option>
-                        <Option value="CENTER_BACK_1">Center Back 1</Option>
-                        <Option value="CENTER_BACK_2">Center Back 2</Option>
-                        <Option value="DEFENSIVE_MIDFIELD">Defensive Midfield</Option>
-                        <Option value="RIGHT_WING_FORWARD">Right Wing/Forward</Option>
-                        <Option value="CENTRAL_MIDFIELD">Central Midfield</Option>
-                        <Option value="STRIKER">Striker</Option>
-                        <Option value="ATTACKING_MIDFIELD">Attacking Midfield</Option>
-                        <Option value="LEFT_WING_FORWARD">Left Wing/Forward</Option>
-                    </Select>
-
-                    <Button
-                        onClick={handleReset}
-                        style={{ width: isMobile ? "100%" : undefined }}
-                    >
-                        Reset Filters
-                    </Button>
-                </div>
-            </div>
-
-            {renderCards()}
-        </Card>
+          ))}
+        </div>
+      </ConfigProvider>
     );
+  } else if (isError) {
+    board = (
+      <div className="ps-empty">
+        <span className="ps-empty__text">Couldn't load the statistics.</span>
+        <button type="button" className="ps-empty__btn" onClick={() => refetch()}>
+          Try again
+        </button>
+      </div>
+    );
+  } else if (ranked.length === 0) {
+    board = (
+      <div className="ps-empty">
+        <span className="ps-empty__text">
+          {filtered ? "No player statistics for these filters." : "No player statistics yet."}
+        </span>
+        {filtered && (
+          <button type="button" className="ps-empty__btn" onClick={reset}>
+            Show everyone
+          </button>
+        )}
+      </div>
+    );
+  } else {
+    board = (
+      <div className={isFetching ? "ps-board is-fetching" : "ps-board"} aria-busy={isFetching}>
+        <StatsLeaderboard rows={shown} sortKey={sortKey} best={best} photos={photos} meId={myId} />
+        {/* Only once there is more than the smallest page to page through. */}
+        {ranked.length > PAGE_SIZES[0] && (
+          <ClubPager
+            label="Leaderboard pages"
+            page={currentPage}
+            pageSize={pageSize}
+            total={ranked.length}
+            noun="players"
+            onPage={setPage}
+            pageSizes={PAGE_SIZES}
+            onPageSize={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+          />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="ps-page">
+      {header}
+      {!isLoading && !isError && rows.length > 0 && (
+        <StatLeaders rows={rows} sortKey={sortKey} onSort={changeSort} photos={photos} />
+      )}
+      <section aria-labelledby="ps-board-title">
+        <SectionHeading
+          id="ps-board-title"
+          title="Leaderboard"
+          count={isLoading ? undefined : ranked.length}
+          extra={`Ranked by ${sortOf(sortKey).label.toLowerCase()}`}
+        />
+        {board}
+      </section>
+    </div>
+  );
 };
 
 export default PlayerStatistics;

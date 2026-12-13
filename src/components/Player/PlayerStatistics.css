@@ -1,0 +1,780 @@
+/* Player statistics: the filters on a floodlit pitch, a board of stat leaders, then the league
+   table. Everything stays navy in both themes. */
+
+.ps-page {
+  container: ps-page / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 8px 0 12px;
+}
+
+.ps-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Each stat's colour: goal involvements gold, goals green, assists blue, matches silver. */
+.ps-leader--goalsAndAssists,
+.ps-table[data-sort="goalsAndAssists"] { --tone: #E2C275; }
+.ps-leader--goalsScored,
+.ps-table[data-sort="goalsScored"] { --tone: #43C46F; }
+.ps-leader--assists,
+.ps-table[data-sort="assists"] { --tone: #5B9BFF; }
+.ps-leader--matchesPlayed,
+.ps-table[data-sort="matchesPlayed"] { --tone: #C9D1D9; }
+
+/* Faces without a photo: gold initials on navy. */
+.ps-face.ant-avatar {
+  flex-shrink: 0;
+  font-weight: 800;
+  color: #D8BC84;
+  background: linear-gradient(160deg, #22355C 0%, #14213D 100%);
+}
+
+/* ── Header filters ────────────────────────────────────────────────────── */
+.ps-filters {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.ps-filter--season.ant-select { width: 140px; }
+.ps-filter--tournament.ant-select { width: 220px; }
+.ps-filter--position.ant-select { width: 190px; }
+
+.ps-filters .ant-select .ant-select-selector {
+  border-radius: 999px !important;
+  background: rgba(3, 8, 18, 0.6) !important;
+  border-color: rgba(198, 161, 91, 0.4) !important;
+}
+
+.ps-filters .ant-select:hover .ant-select-selector,
+.ps-filters .ant-select-focused .ant-select-selector {
+  border-color: #E2C275 !important;
+}
+
+.ps-filters .ant-select-disabled .ant-select-selector {
+  border-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+.ps-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #E2C275;
+  border-radius: 999px;
+  background: rgba(198, 161, 91, 0.1);
+  border: 1px solid rgba(198, 161, 91, 0.45);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ps-reset:hover:not(:disabled) {
+  color: #0E1830;
+  background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+}
+
+.ps-reset:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ps-reset:focus-visible {
+  outline: 2px solid #E2C275;
+  outline-offset: 2px;
+}
+
+/* ── Stat leaders ──────────────────────────────────────────────────────── */
+.ps-leaders {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ps-leader {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 15px 16px 16px;
+  font: inherit;
+  text-align: left;
+  color: #F5F7FA;
+  border-radius: 14px;
+  background:
+    radial-gradient(160px 110px at 100% 0, color-mix(in srgb, var(--tone) 20%, transparent), transparent 70%),
+    linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+  border: 1px solid rgba(198, 161, 91, 0.2);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* The stat's colour along the top. */
+.ps-leader::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--tone), color-mix(in srgb, var(--tone) 15%, transparent));
+  opacity: 0.55;
+}
+
+/* Kit stripes in the corner. */
+.ps-leader::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: -1;
+  width: 140px;
+  height: 90px;
+  background: repeating-linear-gradient(118deg, transparent 0 7px, color-mix(in srgb, var(--tone) 16%, transparent) 7px 9px);
+  -webkit-mask-image: linear-gradient(225deg, #000 0%, transparent 70%);
+  mask-image: linear-gradient(225deg, #000 0%, transparent 70%);
+}
+
+.ps-leader:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--tone) 50%, transparent);
+}
+
+.ps-leader:focus-visible {
+  outline: 2px solid var(--tone);
+  outline-offset: 2px;
+}
+
+/* The stat the table is ranked by. */
+.ps-leader.is-on {
+  border-color: var(--tone);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent), 0 10px 26px rgba(0, 0, 0, 0.4);
+}
+
+.ps-leader.is-on::before {
+  height: 4px;
+  opacity: 1;
+  box-shadow: 0 0 12px var(--tone);
+}
+
+.ps-leader__top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--tone);
+}
+
+.ps-leader__icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-size: 19px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tone) 35%, transparent);
+}
+
+.ps-leader__score {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.ps-leader__value {
+  font-size: 36px;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 0.95;
+  color: #FFFFFF;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 18px color-mix(in srgb, var(--tone) 55%, transparent);
+}
+
+.ps-leader__unit {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: rgba(245, 247, 250, 0.6);
+}
+
+.ps-leader__who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ps-leader__who .ps-face.ant-avatar {
+  font-size: 10px;
+  border: 1.5px solid var(--tone);
+}
+
+.ps-leader__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ps-leader__name.is-none {
+  font-weight: 600;
+  color: rgba(245, 247, 250, 0.45);
+}
+
+.ps-leader__more {
+  flex-shrink: 0;
+  padding: 1px 7px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #0E1830;
+  border-radius: 999px;
+  background: var(--tone);
+}
+
+/* ── Leaderboard ───────────────────────────────────────────────────────── */
+.ps-board {
+  overflow: hidden;
+  color: #F5F7FA;
+  border-radius: 16px;
+  background: linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+  border: 1px solid rgba(198, 161, 91, 0.22);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+  transition: opacity 0.15s ease;
+}
+
+.ps-board.is-fetching {
+  opacity: 0.6;
+}
+
+.ps-table {
+  --cols: 56px minmax(220px, 1fr) repeat(4, 74px) 104px;
+  container: ps-table / inline-size;
+}
+
+.ps-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ps-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 60px;
+  padding: 8px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.ps-rows .ps-row:last-child {
+  border-bottom: 0;
+}
+
+.ps-rows .ps-row:nth-child(even) {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.ps-rows .ps-row:hover {
+  background: rgba(198, 161, 91, 0.06);
+}
+
+/* How close they are to the leader on the ranked stat, in its colour along the foot of the row. */
+.ps-rows .ps-row::after {
+  content: "";
+  position: absolute;
+  left: 20px;
+  bottom: 0;
+  width: calc((100% - 40px) * var(--share, 0));
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--tone), color-mix(in srgb, var(--tone) 15%, transparent));
+  opacity: 0.75;
+}
+
+.ps-row--head {
+  min-height: 40px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: rgba(226, 194, 117, 0.75);
+  background: rgba(0, 0, 0, 0.3);
+  border-bottom: 1px solid rgba(198, 161, 91, 0.3);
+}
+
+.ps-row--head .ps-stat.is-sorted {
+  color: var(--tone);
+}
+
+.ps-row--head .ps-stat.is-sorted::after {
+  content: " ▾";
+}
+
+.ps-row--skeleton {
+  display: block;
+  padding: 14px 20px;
+}
+
+/* Rank: a plain number, a medal for the top three. */
+.ps-rank {
+  display: inline-grid;
+  place-items: center;
+  justify-self: center;
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+  font-weight: 900;
+  font-style: italic;
+  color: rgba(245, 247, 250, 0.6);
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
+}
+
+.ps-row--head .ps-rank {
+  height: auto;
+  font-size: 10.5px;
+  font-style: normal;
+  color: inherit;
+}
+
+.ps-row.is-podium .ps-rank {
+  color: #0E1830;
+  background: radial-gradient(circle at 35% 30%, var(--shine), var(--medal) 70%);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--medal) 35%, transparent), 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.ps-row.is-p1 { --medal: #D4AF37; --shine: #F6DE8D; }
+.ps-row.is-p2 { --medal: #AAB4C0; --shine: #F1F4F8; }
+.ps-row.is-p3 { --medal: #CD7F32; --shine: #F0B47A; }
+
+.ps-rows .ps-row.is-podium {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--medal) 13%, transparent), transparent 45%);
+  box-shadow: inset 3px 0 0 var(--medal);
+}
+
+.ps-rows .ps-row.is-me {
+  box-shadow: inset 3px 0 0 #E2C275;
+  background: linear-gradient(90deg, rgba(226, 194, 117, 0.12), transparent 50%);
+}
+
+/* Player: face ringed in their line's colour, name, position. */
+.ps-player {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ps-player__face.ant-avatar {
+  font-size: 14px;
+  border: 2px solid var(--p);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--p) 15%, transparent);
+}
+
+.ps-player__who {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ps-player__line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.ps-table .ps-player__name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-decoration: none;
+  color: #F5F7FA;
+}
+
+.ps-table .ps-player__name:hover {
+  color: #E2C275;
+}
+
+.ps-you {
+  flex-shrink: 0;
+  padding: 0 7px;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 16px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #0E1830;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+}
+
+.ps-player__pos {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: rgba(245, 247, 250, 0.55);
+}
+
+.ps-pos {
+  flex-shrink: 0;
+  padding: 0 6px;
+  font-size: 9.5px;
+  font-weight: 900;
+  font-style: italic;
+  line-height: 16px;
+  letter-spacing: 0.5px;
+  color: #0E1830;
+  border-radius: 4px;
+  background: var(--p);
+}
+
+/* Numbers. */
+.ps-stat {
+  text-align: center;
+}
+
+.ps-stat__value {
+  font-size: 16px;
+  font-weight: 800;
+  color: #F5F7FA;
+  font-variant-numeric: tabular-nums;
+}
+
+.ps-stat.is-zero .ps-stat__value {
+  color: rgba(245, 247, 250, 0.3);
+}
+
+.ps-rows .ps-stat.is-sorted .ps-stat__value {
+  font-size: 20px;
+  font-weight: 900;
+  font-style: italic;
+  color: var(--tone);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--tone) 45%, transparent);
+}
+
+.ps-rows .ps-stat.is-sorted.is-zero .ps-stat__value {
+  color: rgba(245, 247, 250, 0.3);
+  text-shadow: none;
+}
+
+/* The heading row names the columns; phones name each number instead. */
+.ps-stat__label {
+  display: none;
+}
+
+/* Bookings: a yellow and a red card, the count on each. */
+.ps-cards {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ps-card {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 26px;
+  font-size: 11.5px;
+  font-weight: 900;
+  border-radius: 3px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  transform: rotate(-6deg);
+  font-variant-numeric: tabular-nums;
+}
+
+.ps-card + .ps-card {
+  transform: rotate(6deg);
+}
+
+.ps-card--yellow {
+  color: #3A2A00;
+  background: linear-gradient(160deg, #FFE066 0%, #F5C518 100%);
+}
+
+.ps-card--red {
+  color: #FFFFFF;
+  background: linear-gradient(160deg, #FF6B6B 0%, #D92D3A 100%);
+}
+
+.ps-card.is-zero {
+  opacity: 0.22;
+  box-shadow: none;
+}
+
+/* ── Empty and error ───────────────────────────────────────────────────── */
+.ps-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 36px 20px;
+  text-align: center;
+  border-radius: 14px;
+  background: linear-gradient(160deg, #1B2A4A 0%, #14213D 55%, #0E1830 100%);
+  border: 1px dashed rgba(198, 161, 91, 0.35);
+}
+
+.ps-empty__text {
+  font-size: 13.5px;
+  color: rgba(245, 247, 250, 0.75);
+}
+
+.ps-empty__btn {
+  height: 32px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0E1830;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+  cursor: pointer;
+}
+
+.ps-empty__btn:hover {
+  filter: brightness(1.07);
+}
+
+.ps-empty__btn:focus-visible {
+  outline: 2px solid #E2C275;
+  outline-offset: 2px;
+}
+
+/* ── Narrower pages ────────────────────────────────────────────────────── */
+/* The filters take a line of their own under the title. */
+@container sh (max-width: 980px) {
+  .ps-filters {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+
+  .ps-filters .ant-select {
+    flex: 1 1 160px;
+    width: auto;
+  }
+}
+
+@container sh (max-width: 560px) {
+  .ps-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .ps-filters .ant-select {
+    width: 100%;
+  }
+
+  .ps-filter--tournament.ant-select {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+
+  .ps-reset {
+    justify-content: center;
+    order: 4;
+    grid-column: 1 / -1;
+  }
+}
+
+@container ps-page (max-width: 880px) {
+  .ps-leaders {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container ps-page (max-width: 560px) {
+  .ps-leaders {
+    gap: 10px;
+  }
+
+  .ps-leader {
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .ps-leader__top {
+    gap: 7px;
+    font-size: 9.5px;
+    letter-spacing: 1px;
+  }
+
+  .ps-leader__icon {
+    width: 26px;
+    height: 26px;
+    font-size: 15px;
+    border-radius: 8px;
+  }
+
+  .ps-leader__value {
+    font-size: 28px;
+  }
+
+  .ps-leader__unit {
+    display: none;
+  }
+
+  .ps-leader__who {
+    font-size: 12px;
+  }
+}
+
+/* Mid-width tables: the cards column goes narrower. */
+@container ps-table (max-width: 820px) {
+  .ps-row {
+    --cols: 44px minmax(180px, 1fr) repeat(4, 56px) 76px;
+    gap: 8px;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+
+/* Phones: each row a card. Rank down the left; name and the ranked number on the first line; the
+   other numbers and the cards on the second. */
+@container ps-table (max-width: 600px) {
+  .ps-row--head {
+    display: none;
+  }
+
+  .ps-rows .ps-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    min-height: 0;
+    padding: 12px 14px 12px 58px;
+  }
+
+  .ps-rows .ps-row::after {
+    left: 58px;
+    width: calc((100% - 72px) * var(--share, 0));
+  }
+
+  /* Ends the first line. */
+  .ps-rows .ps-row::before {
+    content: "";
+    order: 3;
+    flex-basis: 100%;
+    height: 0;
+  }
+
+  .ps-rows .ps-rank {
+    position: absolute;
+    top: 14px;
+    left: 12px;
+  }
+
+  .ps-player {
+    flex: 1 1 0;
+    order: 1;
+  }
+
+  .ps-stat {
+    order: 4;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+
+  .ps-stat__label {
+    display: inline;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    color: rgba(226, 194, 117, 0.7);
+  }
+
+  .ps-stat__value {
+    font-size: 14px;
+  }
+
+  /* The ranked number stands at the end of the first line, its label under it. */
+  .ps-rows .ps-stat.is-sorted {
+    order: 2;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    min-width: 44px;
+  }
+
+  .ps-rows .ps-stat.is-sorted .ps-stat__value {
+    font-size: 24px;
+    line-height: 1;
+  }
+
+  .ps-rows .ps-stat.is-sorted .ps-stat__label {
+    color: var(--tone);
+  }
+
+  .ps-cards {
+    order: 5;
+    margin-left: auto;
+  }
+
+  .ps-card {
+    width: 17px;
+    height: 22px;
+    font-size: 10.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-leader,
+  .ps-board,
+  .ps-reset {
+    transition: none;
+  }
+
+  .ps-leader:hover {
+    transform: none;
+  }
+}
