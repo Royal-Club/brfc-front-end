@@ -290,6 +290,11 @@ const ContentComponent: React.FC<ContentComponentProps> = ({
                     style={{
                         height: user?.token && headerHiddenHere ? '100vh' : 'calc(100vh - 64px)',
                         overflow: 'auto',
+                        // The page scrolls in here, not in the window: positioned, it holds anything
+                        // absolutely placed inside it (text only read out, say). Otherwise that would
+                        // sit against the window instead, stretch the page under the footer, and not
+                        // scroll with the page.
+                        position: 'relative',
                     }}
                 >
                     <div
