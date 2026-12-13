@@ -31,6 +31,10 @@ import { teamColor } from "../squadUtils";
 
 interface TeamCardProps {
     team: Team;
+    /** Every squad on the board: the others are where a player can be moved to. */
+    teams: Team[];
+    /** Players a side: the squad's count is shown against it. */
+    teamSize?: number;
     isLoading: boolean;
     handleRemovePlayer: (teamId: number, playerId: number) => void;
     handleRenameTeam: (teamId: number, newName: string) => void;
@@ -45,16 +49,21 @@ interface TeamCardProps {
         teamPlayerRole?: string,
         jerseyNumber?: number
     ) => void;
+    /** Moves one of this squad's players to another squad, keeping their details. */
+    onMovePlayer: (player: Player, toTeamId: number) => void;
 }
 
 const TeamCard: React.FC<TeamCardProps> = ({
     team,
+    teams,
+    teamSize,
     isLoading,
     handleRemovePlayer,
     handleRenameTeam,
     handleUploadTeamLogo,
     handleRemoveTeam,
     handleAddPlayerToTeam,
+    onMovePlayer,
 }) => {
     const loginInfo = useSelector(selectLoginInfo);
     const [modal, modalContextHolder] = Modal.useModal();
@@ -75,6 +84,14 @@ const TeamCard: React.FC<TeamCardProps> = ({
 
     const keeper = team.players.find((p) => p.playingPosition === "GOALKEEPER");
     const captain = team.players.find((p) => p.isCaptain);
+    const others = teams.filter((t) => t.teamId !== team.teamId);
+
+    // How full the squad is against the players a side; past it are the subs.
+    const count = team.players.length;
+    const full = Boolean(teamSize) && count >= (teamSize as number);
+    const countTitle = teamSize
+        ? `${count} of ${teamSize} players a side${count > teamSize ? `, ${count - teamSize} on the bench` : ""}`
+        : `${count} ${count === 1 ? "player" : "players"}`;
 
     const handleRenameTeamClick = (newName: string) => {
         handleRenameTeam(team.teamId, newName);
@@ -132,10 +149,11 @@ const TeamCard: React.FC<TeamCardProps> = ({
                         />
                     </div>
                     <div className="tb-team__sub">
-                        <Tooltip title={`${team.players.length} ${team.players.length === 1 ? "player" : "players"}`}>
-                            <span className="tb-team__count">
+                        <Tooltip title={countTitle}>
+                            <span className={`tb-team__count${full ? " is-full" : ""}`} aria-label={countTitle}>
                                 <TeamOutlined />
-                                <b>{team.players.length}</b>
+                                <b>{count}</b>
+                                {teamSize ? <span className="tb-team__of">/{teamSize}</span> : null}
                             </span>
                         </Tooltip>
                         <Tooltip title={keeper ? `Keeper: ${keeper.playerName}` : "No goalkeeper picked yet"}>
@@ -185,6 +203,13 @@ const TeamCard: React.FC<TeamCardProps> = ({
                         </>
                     )}
                 </div>
+                {teamSize ? (
+                    <span
+                        className={`tb-team__fill${full ? " is-full" : ""}`}
+                        style={{ width: `${Math.min(100, (count / teamSize) * 100)}%` }}
+                        aria-hidden
+                    />
+                ) : null}
             </div>
 
             <Droppable droppableId={team.teamId.toString()} isDropDisabled={!canManage}>
@@ -203,6 +228,7 @@ const TeamCard: React.FC<TeamCardProps> = ({
                                         key={`${team.teamId}-${player.playerId}`}
                                         draggableId={`${team.teamId}-${player.playerId}`}
                                         index={index}
+                                        isDragDisabled={!canManage}
                                     >
                                         {(provided, dragSnapshot) => (
                                             <div
@@ -216,9 +242,11 @@ const TeamCard: React.FC<TeamCardProps> = ({
                                                 }}
                                             >
                                                 <PlayerCard
-                                                    showOptions
+                                                    showOptions={canManage}
                                                     accentColor={color}
                                                     player={player}
+                                                    moveTargets={others}
+                                                    handleMove={(toTeamId) => onMovePlayer(player, toTeamId)}
                                                     handleRemovePlayer={() => handleRemovePlayer(team.teamId, player.playerId)}
                                                     handleAddPosition={() => {
                                                         handleAddPlayerToTeam(
@@ -266,7 +294,15 @@ const TeamCard: React.FC<TeamCardProps> = ({
                                 {team.players.length === 0 && !snapshot.isDraggingOver && (
                                     <div className="tb-team__empty">
                                         <UserAddOutlined />
-                                        {canManage ? "Drag players here" : "No players yet"}
+                                        {canManage ? (
+                                            <>
+                                                {/* Where there is a mouse to drag with; a touch screen gets the tap. */}
+                                                <span className="tb-hint--pointer">Drag players here</span>
+                                                <span className="tb-hint--touch">Tap + beside a player to add them</span>
+                                            </>
+                                        ) : (
+                                            "No players yet"
+                                        )}
                                     </div>
                                 )}
                             </>
@@ -306,7 +342,7 @@ const TeamCard: React.FC<TeamCardProps> = ({
                 onCancel={() => setFormationModalVisible(false)}
                 footer={null}
                 width={720}
-                destroyOnClose
+                destroyOnHidden
                 title={`${team.teamName} — line-up`}
             >
                 {/* Mounted only while open so the pitch measures a laid-out box. */}

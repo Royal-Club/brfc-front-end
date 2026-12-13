@@ -13,6 +13,7 @@ import {
     UserDeleteOutlined,
     SafetyOutlined,
 } from "@ant-design/icons";
+import { TeamDot } from "./TeamPicker";
 
 /** Pool players also carry their RSVP details. */
 type CardPlayer = Player & { employeeId?: string; comments?: string };
@@ -25,6 +26,11 @@ interface PlayerCardProps {
     handleEditDetails?: () => void;
     handleToggleCaptain?: () => void;
     showOptions?: boolean;
+    /** The other squads the options offer to move the player to. */
+    moveTargets?: { teamId: number; teamName: string }[];
+    handleMove?: (teamId: number) => void;
+    /** At the end of the row, e.g. the button that adds a pool player to a squad. */
+    action?: React.ReactNode;
     /** Team kit colour for the photo ring and shirt; neutral gold when the player is unassigned. */
     accentColor?: string;
 }
@@ -37,6 +43,9 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
     handleEditDetails,
     handleToggleCaptain,
     showOptions = false,
+    moveTargets = [],
+    handleMove,
+    action,
     accentColor = "#C6A15B",
 }) => {
     const isKeeper = player.playingPosition === "GOALKEEPER";
@@ -51,10 +60,27 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
             ...(handleToggleCaptain
                 ? [{ key: "captain", icon: <CrownOutlined />, label: player.isCaptain ? "Remove captain" : "Make captain" }]
                 : []),
+            // Another squad in a tap, where dragging across the page is hard (a phone, say).
+            ...(handleMove && moveTargets.length
+                ? [
+                      { type: "divider" as const },
+                      {
+                          key: "move",
+                          type: "group" as const,
+                          label: "Move to",
+                          children: moveTargets.map((t) => ({
+                              key: `move-${t.teamId}`,
+                              icon: <TeamDot teamId={t.teamId} />,
+                              label: t.teamName,
+                          })),
+                      },
+                  ]
+                : []),
             { type: "divider" as const },
             { key: "remove", icon: <UserDeleteOutlined />, label: "Remove from team", danger: true },
         ],
         onClick: ({ key }) => {
+            if (key.startsWith("move-")) handleMove?.(Number(key.slice("move-".length)));
             if (key === "edit") handleEditDetails?.();
             if (key === "gk-on") handleAddPosition?.();
             if (key === "gk-off") handleRemovePosition?.();
@@ -130,6 +156,7 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
                         </span>
                     </Tooltip>
                 ) : null}
+                {action}
                 {showOptions && (
                     <Dropdown menu={menu} trigger={["click"]} placement="bottomRight">
                         <Button

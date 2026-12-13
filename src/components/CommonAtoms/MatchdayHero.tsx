@@ -37,6 +37,8 @@ export interface MatchdayHeroProps {
     flags?: React.ReactNode;
     /** Buttons under the countdown. */
     actions?: React.ReactNode;
+    /** Links along the top of the card: the way back, and other pages about the matchday. */
+    nav?: React.ReactNode;
     /** Squad and reply panels. */
     children?: React.ReactNode;
     /** Drop the second column when there is only one panel. */
@@ -53,6 +55,7 @@ export const MatchdayHero: React.FC<MatchdayHeroProps> = ({
     upcomingLabel = "Next matchday",
     flags,
     actions,
+    nav,
     children,
     singleColumn,
     kickers,
@@ -89,6 +92,8 @@ export const MatchdayHero: React.FC<MatchdayHeroProps> = ({
                 <div className="mdc-stage__crowd" />
                 <div className="mdc-stage__pitch" />
             </div>
+
+            {nav && <nav className="mdc-nav">{nav}</nav>}
 
             <div className="mdc-head">
                 {when && (

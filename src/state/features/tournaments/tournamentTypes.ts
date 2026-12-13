@@ -117,19 +117,6 @@ export interface TournamentGoalKeeperInfoType extends BasicResType {
     ];
 }
 
-export interface TournamentGoalKeeperHistoryInfoType extends BasicResType {
-    content: {
-        [key: string]: [
-            {
-                playerId: number;
-                playerName: string;
-                roundNumber: number | null;
-                playedDate: string | null;
-            }
-        ]; 
-    };
-}
-
 /** ELIGIBLE ranks by what's owed; COOLDOWN rested recently; EXEMPT opted out and isn't ranked. */
 export type GoalKeeperCategoryType = "ELIGIBLE" | "COOLDOWN" | "EXEMPT";
 

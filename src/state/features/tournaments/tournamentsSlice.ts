@@ -5,7 +5,6 @@ import {
   IoTournamentSummaryResType,
   NextTournamentResType,
   GoalKeeperQueueResType,
-  TournamentGoalKeeperHistoryInfoType,
   TournamentGoalKeeperInfoType,
   TournamentPlayerInfoType,
   TournamentSummeryResType,
@@ -199,16 +198,6 @@ export const tournamentsApi = apiWithTags.injectEndpoints({
         `tournament-participants/${tournamentId}/goal-keepers`,
       providesTags: ["tournaments"],
     }),
-    getTournamentGoalkeeperHistoryList: builder.query<
-      TournamentGoalKeeperHistoryInfoType,
-      void
-    >({
-      query: () => ({
-        url: `players/goal-keeper-history`,
-        method: "GET",
-      }),
-      providesTags: ["tournaments"],
-    }),
     getGoalKeeperPriorityQueue: builder.query<
       GoalKeeperQueueResType,
       { tournamentId: number }
@@ -262,7 +251,6 @@ export const {
   useUnlockTournamentVotingMutation,
   useGetTournamentSummaryQuery,
   useGetTournamentGoalKeeperListQuery,
-  useGetTournamentGoalkeeperHistoryListQuery,
   useGetGoalKeeperPriorityQueueQuery,
   useGetLatestTournamentWithUserStatusQuery,
   useGetTournamentSessionsQuery,

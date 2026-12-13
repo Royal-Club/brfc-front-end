@@ -147,10 +147,129 @@
 }
 
 /* ── Header ─────────────────────────────────────────────────────────── */
+.mdc-nav,
 .mdc-head,
 .mdc-body {
     position: relative;
     z-index: 1;
+}
+
+/* Links along the top, as on a broadcast bar: the way back on the left behind a gold arrow, the
+   matchday's other pages joined in one gold-edged bar on the right. */
+.mdc-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 18px 0;
+}
+
+.mdc-nav__link {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 999px;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.9);
+    background: transparent;
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.mdc-nav__link .anticon {
+    font-size: 13px;
+    color: #E2C275;
+}
+
+.mdc-nav__link:hover {
+    color: #FFFFFF;
+    background: rgba(198, 161, 91, 0.18);
+}
+
+.mdc-nav__link:focus-visible {
+    outline: 2px solid #E2C275;
+    outline-offset: 2px;
+}
+
+/* Where a label has a shorter form, phones show that one. */
+.mdc-nav__short {
+    display: none;
+}
+
+/* The way back: a gold ball with the arrow, which rolls back a little when pointed at. */
+.mdc-nav__link--back {
+    gap: 10px;
+    padding: 0 14px 0 1px;
+}
+
+.mdc-nav__link--back .anticon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    color: #0E1830;
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+    box-shadow: 0 4px 12px rgba(198, 161, 91, 0.35);
+    transition: transform 0.15s ease;
+}
+
+.mdc-nav__link--back:hover {
+    color: #E2C275;
+    background: transparent;
+}
+
+.mdc-nav__link--back:hover .anticon {
+    transform: translateX(-3px);
+}
+
+/* The matchday's other pages in one bar, a hairline between each. */
+.mdc-nav__group {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    margin-left: auto;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(5, 10, 21, 0.72);
+    border: 1px solid rgba(198, 161, 91, 0.42);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+.mdc-nav__group .mdc-nav__link {
+    height: 28px;
+}
+
+.mdc-nav__group .mdc-nav__link + .mdc-nav__link {
+    position: relative;
+}
+
+.mdc-nav__group .mdc-nav__link + .mdc-nav__link::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: -2px;
+    width: 1px;
+    background: rgba(255, 255, 255, 0.16);
+}
+
+.mdc-nav + .mdc-head {
+    padding-top: 6px;
 }
 
 .mdc-head {
@@ -1447,9 +1566,46 @@
 }
 
 @media (max-width: 575px) {
+    .mdc-nav {
+        padding: 10px 12px 0;
+    }
+
+    .mdc-nav__link {
+        padding: 0 12px;
+        font-size: 11px;
+        letter-spacing: 0.6px;
+    }
+
+    .mdc-nav__full {
+        display: none;
+    }
+
+    .mdc-nav__short {
+        display: inline;
+    }
+
+    /* Just the gold ball; its words stay for screen readers. */
+    .mdc-nav__link--back {
+        width: 30px;
+        padding: 0;
+    }
+
+    .mdc-nav__link--back .mdc-nav__text {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+
     .mdc-head {
         gap: 14px;
         padding: 16px 14px 14px;
+    }
+
+    .mdc-nav + .mdc-head {
+        padding-top: 10px;
     }
 
     .mdc-date {

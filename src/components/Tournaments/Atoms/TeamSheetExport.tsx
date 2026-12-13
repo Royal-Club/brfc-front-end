@@ -307,70 +307,9 @@ const useTeamSheetDrawer = () => {
 
 // ─── Board tile ─────────────────────────────────────────────────────────────
 
-/** Clipboard with a tactics board, a download badge and a ball. Decorative. */
-const TeamSheetArt: React.FC = () => (
-    <svg className="tb-export__art" viewBox="0 0 150 100" aria-hidden focusable="false">
-        <defs>
-            <linearGradient id="tbx-gold" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="#EED9A4" />
-                <stop offset="1" stopColor="#C6A15B" />
-            </linearGradient>
-            <linearGradient id="tbx-board" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#2A4170" />
-                <stop offset="1" stopColor="#1B2A4A" />
-            </linearGradient>
-            <radialGradient id="tbx-glow" cx="0.5" cy="0.5" r="0.5">
-                <stop offset="0" stopColor="#C6A15B" stopOpacity="0.32" />
-                <stop offset="1" stopColor="#C6A15B" stopOpacity="0" />
-            </radialGradient>
-        </defs>
-
-        <ellipse cx="72" cy="56" rx="64" ry="42" fill="url(#tbx-glow)" />
-
-        {/* Clipboard, tilted a touch */}
-        <g transform="rotate(-6 66 52)">
-            <rect x="38" y="12" width="58" height="78" rx="8" fill="url(#tbx-board)" stroke="#C6A15B" strokeWidth="1.6" />
-            <rect x="44" y="22" width="46" height="62" rx="4" fill="#EEF3FB" />
-            {/* Pitch markings */}
-            <g fill="none" stroke="#9DB2D3" strokeWidth="1.2">
-                <rect x="48" y="26" width="38" height="54" rx="1.5" />
-                <line x1="48" y1="53" x2="86" y2="53" />
-                <circle cx="67" cy="53" r="6" />
-                <rect x="58" y="26" width="18" height="8" />
-                <rect x="58" y="72" width="18" height="8" />
-            </g>
-            {/* Tactics: ours (o), theirs (x), the run */}
-            <g fill="none" strokeWidth="1.8" strokeLinecap="round">
-                <circle cx="56" cy="64" r="2.6" stroke="#4C8DFF" />
-                <circle cx="76" cy="66" r="2.6" stroke="#4C8DFF" />
-                <circle cx="66" cy="44" r="2.6" stroke="#4C8DFF" />
-                <path d="M55 37l4 4M59 37l-4 4M74 39l4 4M78 39l-4 4" stroke="#E5484D" />
-                <path d="M58 61 C 62 52, 70 50, 74 45" stroke="#14213D" strokeDasharray="2.5 2.5" />
-                <path d="M71 44.5l3.4 0.2-1 3.2" stroke="#14213D" />
-            </g>
-            {/* Clip */}
-            <rect x="55" y="7" width="24" height="11" rx="3.5" fill="url(#tbx-gold)" stroke="#8C6E33" strokeWidth="0.8" />
-            <circle cx="67" cy="10.5" r="1.8" fill="#14213D" />
-        </g>
-
-        {/* Ball */}
-        <g transform="translate(118 30)">
-            <circle r="10" fill="#F5F7FA" stroke="#0E1830" strokeWidth="1.2" />
-            <path d="M0-4.2 4 -1.3 2.5 3.4h-5L-4-1.3z" fill="#0E1830" />
-            <path d="M0-4.2V-10M4-1.3 9.5-3M2.5 3.4 6 8.5M-2.5 3.4-6 8.5M-4-1.3-9.5-3" stroke="#0E1830" strokeWidth="1" />
-        </g>
-
-        {/* Download badge */}
-        <g transform="translate(104 74)">
-            <circle r="15" fill="url(#tbx-gold)" stroke="#0E1830" strokeWidth="3" />
-            <path d="M0-7v9M-4.5-1.5 0 3l4.5-4.5M-7 6.5h14" fill="none" stroke="#0E1830" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
-        </g>
-    </svg>
-);
-
 /**
- * The export card at the end of the squads board. Its button opens the PNG preview, where the sheet
- * can be downloaded, copied or shared.
+ * The squads header's export button. It opens the PNG preview, where the sheet can be downloaded,
+ * copied or shared.
  */
 const TeamSheetExport: React.FC<TeamSheetSource> = (props) => {
     const { draw, portal } = useTeamSheetDrawer();
@@ -381,18 +320,14 @@ const TeamSheetExport: React.FC<TeamSheetSource> = (props) => {
     const drawNow = useCallback(() => draw(buildSheet(latest.current)), [draw]);
 
     return (
-        <div className="tb-export">
-            <TeamSheetArt />
-            <div className="tb-export__title">Export Team Sheet</div>
-            <div className="tb-export__desc">Share the squads in the group chat as one image.</div>
-
+        <>
             <Button
-                className="tb-export__cta"
-                block
+                className="tb-export"
                 icon={<PictureOutlined />}
+                title="Share the squads in the group chat as one image"
                 onClick={() => setPreviewOpen(true)}
             >
-                Export PNG
+                Team sheet
             </Button>
 
             <PngPreviewModal
@@ -406,7 +341,7 @@ const TeamSheetExport: React.FC<TeamSheetSource> = (props) => {
                 draw={drawNow}
             />
             {portal}
-        </div>
+        </>
     );
 };
 
