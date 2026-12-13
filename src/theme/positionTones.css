@@ -1,0 +1,8 @@
+/* Team-sheet colours, one per line of the team, as on the team sheets and the formation board:
+   goalkeepers amber, defenders blue, midfielders green, forwards red. Each sets --p for whatever
+   sits inside to draw with. */
+.pos-tone--gk { --p: #F5B841; }
+.pos-tone--def { --p: #5B9BFF; }
+.pos-tone--mid { --p: #43C46F; }
+.pos-tone--fwd { --p: #FF6B6B; }
+.pos-tone--none { --p: #8792A8; }

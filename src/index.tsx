@@ -6,6 +6,9 @@ import "./theme/clubUI.css";
 // Loaded here rather than by their components: the dashboard, RSVP and team-building chunks all
 // use both, and importing them per chunk gave a production build a conflicting CSS order.
 import "./theme/matchdayCard.css";
+import "./theme/stadiumHeader.css";
+import "./theme/positionTones.css";
+import "./theme/clubPager.css";
 import "./theme/squadListModal.css";
 import "./theme/sidebar.css";
 import "./theme/appHeader.css";

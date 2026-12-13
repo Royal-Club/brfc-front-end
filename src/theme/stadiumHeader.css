@@ -1,0 +1,179 @@
+/* StadiumHeader: a page header drawn as a floodlit pitch at night, with a gold crest and broadcast
+   lettering. Navy in both app themes, like the matchday card. */
+.sh {
+    container: sh / inline-size;
+}
+
+.sh__in {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 22px;
+    padding: 16px 20px;
+    color: #F5F7FA;
+    border-radius: 18px;
+    background: #070D1A;
+    border: 1px solid rgba(198, 161, 91, 0.35);
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.35);
+}
+
+/* Two floodlights over a mown pitch, with the halfway line and centre circle chalked on it. */
+.sh__stage {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse 60px 22px at 22% 0, rgba(240, 246, 255, 0.7), transparent 72%),
+        radial-gradient(ellipse 60px 22px at 78% 0, rgba(240, 246, 255, 0.7), transparent 72%),
+        radial-gradient(ellipse 420px 160px at 22% -30px, rgba(150, 190, 255, 0.2), transparent 70%),
+        radial-gradient(ellipse 420px 160px at 78% -30px, rgba(150, 190, 255, 0.2), transparent 70%),
+        radial-gradient(circle at 50% 50%, transparent 0 54px, rgba(255, 255, 255, 0.08) 55px 56px, transparent 57px),
+        linear-gradient(90deg, transparent calc(50% - 1px), rgba(255, 255, 255, 0.08) calc(50% - 1px) calc(50% + 1px), transparent calc(50% + 1px)),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.03) 0 70px, transparent 70px 140px),
+        linear-gradient(180deg, #060B17 0%, #0A1A2B 45%, #0D3324 100%);
+    box-shadow: inset 0 0 120px rgba(0, 0, 0, 0.55);
+}
+
+.sh__id {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+
+/* A gold shield for the club. */
+.sh__crest {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 46px;
+    height: 52px;
+    padding-bottom: 4px;
+    font-size: 21px;
+    color: #0E1830;
+    background: linear-gradient(160deg, #F0D48E 0%, #C6A15B 100%);
+    clip-path: polygon(50% 0, 100% 13%, 100% 60%, 50% 100%, 0 60%, 0 13%);
+    filter: drop-shadow(0 4px 10px rgba(198, 161, 91, 0.35));
+}
+
+.sh__titles {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.sh__kicker {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #E2C275;
+}
+
+/* Broadcast lettering, as on the matchday card: heavy, leaning forward, a gold bar under it. */
+.sh .sh__title {
+    margin: 2px 0 0;
+    padding-bottom: 5px;
+    font-size: 27px;
+    font-weight: 900;
+    font-style: italic;
+    line-height: 1.05;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: #FFFFFF;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+    background: linear-gradient(90deg, #E2C275 0%, #C6A15B 45%, transparent 100%) left bottom / 120px 3px no-repeat;
+}
+
+@container sh (max-width: 560px) {
+    .sh__in {
+        gap: 12px;
+        padding: 14px;
+        border-radius: 16px;
+    }
+
+    .sh__crest {
+        width: 40px;
+        height: 46px;
+        font-size: 18px;
+    }
+
+    .sh .sh__title {
+        font-size: 23px;
+    }
+}
+
+/* ── Section heading: a gold tab with stripes trailing off it ────────── */
+.sh-heading {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    min-height: 28px;
+    margin: 0 0 12px;
+}
+
+.sh-heading .sh-heading__tab {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 9px;
+    margin: 0;
+    padding: 0 28px 0 14px;
+    font-size: 12.5px;
+    font-weight: 900;
+    font-style: italic;
+    line-height: 1;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: #0E1830;
+    border-radius: 7px 0 0 7px;
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+    clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+}
+
+.sh-heading__count {
+    padding: 3px 8px;
+    font-size: 11px;
+    font-style: normal;
+    letter-spacing: 0.4px;
+    color: #E2C275;
+    border-radius: 999px;
+    background: #0E1830;
+}
+
+.sh-heading__stripes {
+    /* Gives up its room first when the line is short. */
+    flex: 0 100 120px;
+    min-width: 24px;
+    margin-left: -6px;
+    background: repeating-linear-gradient(118deg, transparent 0 7px, rgba(226, 194, 117, 0.65) 7px 9px);
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0%, transparent 100%);
+}
+
+.sh-heading__rule {
+    flex: 1 1 auto;
+    align-self: center;
+    min-width: 12px;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(198, 161, 91, 0.45), transparent);
+}
+
+.sh-heading__extra {
+    align-self: center;
+    min-width: 0;
+    overflow: hidden;
+    padding-left: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 12px;
+    font-weight: 600;
+    /* Dark enough gold to read on the light theme's page as well as the dark one's. */
+    color: #9C7B38;
+}

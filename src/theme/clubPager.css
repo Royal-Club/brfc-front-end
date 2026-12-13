@@ -1,0 +1,186 @@
+/* ClubPager: page buttons in the club's broadcast style, for the foot of a navy panel. */
+.cp {
+  container: cp / inline-size;
+}
+
+.cp__in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  padding: 12px 18px;
+  color: #F5F7FA;
+  background: rgba(0, 0, 0, 0.28);
+  border-top: 1px solid rgba(198, 161, 91, 0.28);
+}
+
+.cp-count {
+  font-size: 12.5px;
+  color: rgba(245, 247, 250, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-count b {
+  font-weight: 900;
+  font-style: italic;
+  color: #E2C275;
+}
+
+.cp-pages {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Number plates, leaning forward like the lettering on the headers. */
+.cp-page {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  color: rgba(245, 247, 250, 0.85);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transform: skewX(-12deg);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.cp-page > span {
+  display: block;
+  transform: skewX(12deg);
+}
+
+.cp-page:hover {
+  color: #E2C275;
+  border-color: rgba(226, 194, 117, 0.65);
+  background: rgba(198, 161, 91, 0.12);
+}
+
+.cp-page.is-on {
+  color: #0E1830;
+  border-color: transparent;
+  background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+  box-shadow: 0 0 14px rgba(226, 194, 117, 0.45);
+  cursor: default;
+}
+
+.cp-gap {
+  padding: 0 2px;
+  font-weight: 900;
+  color: rgba(245, 247, 250, 0.4);
+}
+
+/* Back and forward: gold-ringed balls with an arrow. */
+.cp-step {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font-size: 12px;
+  color: #E2C275;
+  border-radius: 50%;
+  background: transparent;
+  border: 1.5px solid rgba(198, 161, 91, 0.6);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.cp-step:hover:not(:disabled) {
+  color: #0E1830;
+  background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+}
+
+.cp-step:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.cp-page:focus-visible,
+.cp-step:focus-visible,
+.cp-size:focus-visible {
+  outline: 2px solid #E2C275;
+  outline-offset: 2px;
+}
+
+/* How many a page: one pill, the choice in gold. */
+.cp-sizes {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 3px 3px 12px;
+  border-radius: 999px;
+  background: rgba(3, 8, 18, 0.55);
+  border: 1px solid rgba(198, 161, 91, 0.35);
+}
+
+.cp-sizes__label {
+  margin-right: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: rgba(226, 194, 117, 0.75);
+}
+
+.cp-size {
+  min-width: 34px;
+  height: 26px;
+  padding: 0 9px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: rgba(245, 247, 250, 0.75);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-size:hover {
+  color: #E2C275;
+}
+
+.cp-size.is-on {
+  color: #0E1830;
+  background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+}
+
+/* Narrow panels: the page buttons get a line of their own, the count and the size under them. */
+@container cp (max-width: 620px) {
+  .cp__in {
+    padding: 12px;
+  }
+
+  .cp-pages {
+    order: -1;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+
+  .cp-page,
+  .cp-step {
+    min-width: 32px;
+    height: 32px;
+  }
+
+  .cp-step {
+    width: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cp-page,
+  .cp-step {
+    transition: none;
+  }
+}
