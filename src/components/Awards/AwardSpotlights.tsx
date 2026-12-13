@@ -1,9 +1,10 @@
 import React, { ReactNode } from "react";
 import { Spin } from "antd";
 import { TrophyFilled } from "@ant-design/icons";
-import { useGetPeriodAwardsQuery, useGetRecentMotmQuery } from "../../state/features/points/pointsSlice";
+import { useGetLatestDayMotmQuery, useGetPeriodAwardsQuery } from "../../state/features/points/pointsSlice";
 import { AwardPeriod, IPeriodAward, IRankingRow, IRecentMotm } from "../../state/features/points/pointsTypes";
-import { getMatchDateParts, parseServerDate } from "../../utils/matchTime";
+import { parseServerDate } from "../../utils/matchTime";
+import { Face } from "../Rankings/RankingRows";
 import { clubMonthOf, currentClubMonth } from "../Rankings/pointsUtils";
 import { AwardArt, ArtScene } from "../Rankings/SportArt";
 import { BallIcon, BootIcon, ScoreboardIcon } from "../Rankings/SportIcons";
@@ -51,6 +52,7 @@ function Spotlight({
     loading,
     error,
     empty,
+    list,
     children,
 }: {
     title: string;
@@ -60,10 +62,12 @@ function Spotlight({
     error: boolean;
     /** Shown when there is nothing to award yet; null when there is. */
     empty: string | null;
+    /** Several winners across the card rather than one beside a badge: the picture steps back behind them. */
+    list?: boolean;
     children?: ReactNode;
 }) {
     return (
-        <section className={`as as--${tone}`} aria-label={title}>
+        <section className={`as as--${tone}${list ? " as--list" : ""}`} aria-label={title}>
             <AwardArt scene={scene} />
             <div className="as__head">
                 <TrophyFilled className="as__cup" aria-hidden />
@@ -85,9 +89,9 @@ function Spotlight({
 }
 
 /** Live while one of its matches is played; still running until what is left of it is played. */
-function PeriodState({ award, pending }: { award: IPeriodAward; pending: string }) {
-    if (award.decided) return null;
-    if (award.live)
+function PeriodState({ state, pending }: { state: Pick<IPeriodAward, "decided" | "live">; pending: string }) {
+    if (state.decided) return null;
+    if (state.live)
         return (
             <span className="as__state as__state--live">
                 <span className="as__dot" aria-hidden /> Live
@@ -179,7 +183,7 @@ function PeriodSpotlight({ period, photos, onPlayer }: { period: AwardPeriod; ph
                     <div className="as__who">
                         <span className="as__when">
                             {periodLabel(latest)}
-                            <PeriodState award={latest} pending={meta.pending} />
+                            <PeriodState state={latest} pending={meta.pending} />
                         </span>
                         <span className="as__line">
                             <Names rows={winners} onOpen={(id) => onPlayer(id, monthOf(latest))} />
@@ -221,58 +225,86 @@ export const resultLine = (m: IRecentMotm) => {
     return `${verb} ${m.teamScore}–${m.opponentScore}${pens}`;
 };
 
-/** "Wed, 9 Dec 2026" on the club clock, the form the other award cards date themselves in. */
-export const matchDayLabel = (matchDate: string) => {
-    const p = getMatchDateParts(matchDate);
-    return p ? `${p.weekday}, ${Number(p.day)} ${p.month} ${p.year}` : "";
+/** "Match 3", or null for a match without a number. */
+export const matchLabel = (m: Pick<IRecentMotm, "matchOrder">) => (m.matchOrder ? `Match ${m.matchOrder}` : null);
+
+/** "1 match", "6 matches". */
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** The month a match's points belong to, for the player's points page. */
+const monthOfMatch = (m: IRecentMotm) => {
+    const played = parseServerDate(m.matchDate);
+    return played ? clubMonthOf(played) : currentClubMonth();
 };
 
-/** The Man of the Match of the latest completed match. */
+/**
+ * One match's Man of the Match on the day's card: their face tagged with the match's number, their
+ * name and the result from their side. The teams, their numbers and the tournament are on hover.
+ */
+function MatchMotm({ motm, photo, onOpen }: { motm: IRecentMotm; photo?: string; onOpen: () => void }) {
+    const label = matchLabel(motm);
+    const numbers = `${plural(motm.goals, "goal", "goals")}, ${plural(motm.assists, "assist", "assists")}`;
+    return (
+        <li className="as__pick-item">
+            <button
+                type="button"
+                className="as__pick"
+                onClick={onOpen}
+                aria-label={`${motm.playerName}, Man of ${label ?? "the Match"}: ${scoreLine(motm)}`}
+                title={[label, scoreLine(motm), numbers, motm.tournamentName].filter(Boolean).join(" · ")}
+            >
+                <span className="as__face">
+                    <Face src={photo} name={motm.playerName} size={36} />
+                    {motm.matchOrder ? (
+                        <span className="as__order" aria-hidden>
+                            M{motm.matchOrder}
+                        </span>
+                    ) : null}
+                </span>
+                <span className="as__pick-name">{motm.playerName}</span>
+                <span className="as__pick-result">{resultLine(motm)}</span>
+            </button>
+        </li>
+    );
+}
+
+/**
+ * Every Man of the Match of the latest match day, one for each match in the order they were played:
+ * a session plays several matches, and each has its own.
+ */
 function MotmSpotlight({ photos, onPlayer }: { photos: Photos; onPlayer: (playerId: number, month: string) => void }) {
-    const { data, isLoading, isError } = useGetRecentMotmQuery({ limit: 1 });
-    const motm = data?.[0];
-    const played = motm ? parseServerDate(motm.matchDate) : null;
-    const month = played ? clubMonthOf(played) : currentClubMonth();
+    const { data: day, isLoading, isError } = useGetLatestDayMotmQuery();
+    const men = day?.menOfTheMatch ?? [];
+    const awaiting = day ? Math.max(0, day.matchesCounted - men.length) : 0;
 
     return (
         <Spotlight
-            title="Man of the Match"
+            title="Men of the Match"
             tone="amber"
             scene="net"
             loading={isLoading}
             error={isError}
-            empty={motm ? null : "No Man of the Match decided yet."}
+            empty={day && men.length > 0 ? null : "No Man of the Match decided yet."}
+            list
         >
-            {motm && (
-                <>
-                    <AwardBadge
-                        type="MAN_OF_THE_MATCH"
-                        label="Man of the Match"
-                        tag="MOTM"
-                        ribbon="amber"
-                        size={BADGE_SIZE}
-                        portrait={{ src: photos[motm.playerId], name: motm.playerName }}
-                        decorative
-                    />
-                    <div className="as__who">
-                        <span className="as__when">{matchDayLabel(motm.matchDate)}</span>
-                        <span className="as__line">
-                            <Names rows={[motm]} onOpen={(id) => onPlayer(id, month)} />
-                        </span>
-                        <span className="as__stats">
-                            <Stat icon={GOALS} value={motm.goals} one="Goal" />
-                            <Stat icon={ASSISTS} value={motm.assists} one="Assist" />
-                            <span
-                                className="as__stat"
-                                title={[scoreLine(motm), motm.tournamentName].filter(Boolean).join(" · ")}
-                            >
-                                {MATCH}
-                                <span className="rk-sr">{scoreLine(motm)}: </span>
-                                <b aria-hidden>{resultLine(motm)}</b>
-                            </span>
-                        </span>
-                    </div>
-                </>
+            {day && (
+                <div className="as__day">
+                    <span className="as__when">
+                        {dayHeading(day.day)} · {plural(day.matchesCounted, "match", "matches")}
+                        {awaiting > 0 && <span className="as__awaiting"> · {awaiting} awaiting a pick</span>}
+                        <PeriodState state={day} pending="More of the day's matches to play" />
+                    </span>
+                    <ol className="as__picks" aria-label="Each match's Man of the Match">
+                        {men.map((motm) => (
+                            <MatchMotm
+                                key={motm.matchId}
+                                motm={motm}
+                                photo={photos[motm.playerId]}
+                                onOpen={() => onPlayer(motm.playerId, monthOfMatch(motm))}
+                            />
+                        ))}
+                    </ol>
+                </div>
             )}
         </Spotlight>
     );
@@ -285,8 +317,8 @@ interface Props {
 }
 
 /**
- * The latest awards side by side: Player of the Day, Player of the Week and the latest Man of the
- * Match, each the winner on their badge with the numbers that won it.
+ * The latest awards side by side: Player of the Day and Player of the Week, each the winner on their
+ * badge with the numbers that won it, and the latest match day's Men of the Match, one per match.
  */
 export default function AwardSpotlights({ photos, onPlayer }: Props) {
     return (

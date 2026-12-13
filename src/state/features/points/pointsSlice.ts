@@ -2,6 +2,7 @@ import apiSlice from "../../api/apiSlice";
 import {
   AwardPeriod,
   IApiEnvelope,
+  IMatchDayMotm,
   IMatchPoints,
   IMonthlyAward,
   IPeriodAward,
@@ -12,7 +13,6 @@ import {
   IMonthTrendRow,
   IRankings,
   IRecalculation,
-  IRecentMotm,
 } from "./pointsTypes";
 
 const apiWithTags = apiSlice.enhanceEndpoints({
@@ -52,10 +52,10 @@ export const pointsApi = apiWithTags.injectEndpoints({
       providesTags: ["points"],
     }),
 
-    /** The latest decided Men of the Match, newest first. */
-    getRecentMotm: builder.query<IRecentMotm[], { limit: number }>({
-      query: ({ limit }) => ({ url: `/points/motm/recent?limit=${limit}` }),
-      transformResponse: unwrap<IRecentMotm[]>,
+    /** Every Man of the Match of the latest match day, first match first; null before any match is completed. */
+    getLatestDayMotm: builder.query<IMatchDayMotm | null, void>({
+      query: () => ({ url: "/points/motm/latest-day" }),
+      transformResponse: unwrap<IMatchDayMotm | null>,
       providesTags: ["points"],
     }),
 
@@ -172,7 +172,7 @@ export const {
   useGetPointRulesQuery,
   useGetRankingsQuery,
   useGetPointsTrendQuery,
-  useGetRecentMotmQuery,
+  useGetLatestDayMotmQuery,
   useGetPlayerPointsQuery,
   useGetMatchPointsQuery,
   useSelectMotmMutation,

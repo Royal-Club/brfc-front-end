@@ -246,6 +246,123 @@
     color: rgba(245, 247, 250, 0.62);
 }
 
+/* ---- A day's Men of the Match: one per match, in a row across the card ---- */
+
+.as--list .as__body {
+    align-items: stretch;
+    padding: 2px 10px 8px 14px;
+}
+
+.as__day {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    width: 100%;
+}
+
+.as__awaiting {
+    font-weight: 500;
+    color: rgba(245, 247, 250, 0.7);
+}
+
+/* Each match a tile; a long day scrolls sideways rather than making every card in the row taller. */
+.as__picks {
+    display: flex;
+    gap: 4px;
+    margin: 0;
+    padding: 0 0 2px;
+    overflow-x: auto;
+    list-style: none;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(242, 201, 76, 0.45) transparent;
+}
+
+/* Tiles share the card's width, so names have room; past the narrowest, the row scrolls. */
+.as__pick-item {
+    flex: 1 1 0;
+    min-width: 98px;
+    max-width: 128px;
+    scroll-snap-align: start;
+}
+
+.as__pick {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    padding: 4px 3px 3px;
+    font: inherit;
+    color: inherit;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    background: none;
+    cursor: pointer;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+.as__pick:hover,
+.as__pick:focus-visible {
+    border-color: color-mix(in srgb, var(--as-accent) 55%, transparent);
+    background: color-mix(in srgb, var(--as-accent) 10%, rgba(11, 20, 48, 0.6));
+    outline: none;
+}
+
+/* The face in a gold ring, the match's number on a tab across its foot. */
+.as__face {
+    position: relative;
+    display: inline-flex;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--as-accent), 0 0 10px -2px var(--as-accent);
+}
+
+.as__order {
+    position: absolute;
+    bottom: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 0 5px;
+    font-size: 9px;
+    font-weight: 800;
+    line-height: 12px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    color: #1A1405;
+    text-shadow: none;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #FFE08A 0%, #F2C94C 60%, #C9971E 100%);
+}
+
+/* Up to two lines, so a long name keeps its surname; both lines kept, so the results line up. */
+.as__pick-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    max-width: 100%;
+    min-height: 28px;
+    margin-top: 8px;
+    overflow: hidden;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 14px;
+    text-align: center;
+    overflow-wrap: break-word;
+}
+
+.as__pick:hover .as__pick-name,
+.as__pick:focus-visible .as__pick-name {
+    color: var(--as-accent);
+}
+
+.as__pick-result {
+    font-size: 11px;
+    line-height: 14px;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.78);
+}
+
 @container as (max-width: 380px) {
     .as__who {
         max-width: none;
@@ -292,6 +409,12 @@
         -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.35) 45%, rgba(0, 0, 0, 0.8) 100%);
         mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.35) 45%, rgba(0, 0, 0, 0.8) 100%);
     }
+}
+
+/* A card of several winners runs them across the picture whatever its width: it steps back too. */
+.as--list .rk-art {
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.35) 45%, rgba(0, 0, 0, 0.8) 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.35) 45%, rgba(0, 0, 0, 0.8) 100%);
 }
 
 @media (prefers-reduced-motion: reduce) {

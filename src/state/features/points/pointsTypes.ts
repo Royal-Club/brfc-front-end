@@ -98,6 +98,8 @@ export interface IMonthTrendRow {
 export interface IRecentMotm {
   matchId: number;
   matchDate: string;
+  /** The match's number in its tournament ("Match 3"); null when it has none. */
+  matchOrder: number | null;
   tournamentId: number | null;
   tournamentName: string | null;
   teamName: string;
@@ -114,6 +116,21 @@ export interface IRecentMotm {
   /** The player's points for the match, the Man of the Match bonus included. */
   points: number;
   motmPoints: number;
+}
+
+/** Every Man of the Match of one match day: each match has its own. */
+export interface IMatchDayMotm {
+  /** yyyy-MM-dd, club time. */
+  day: string;
+  timeZone: string;
+  /** Nothing is left to play that day. */
+  decided: boolean;
+  /** One of its matches is being played right now. */
+  live: boolean;
+  /** Completed matches that day; more than menOfTheMatch while a match waits for a pick. */
+  matchesCounted: number;
+  /** One per match decided, in the order the matches were played. */
+  menOfTheMatch: IRecentMotm[];
 }
 
 export interface IPeriodPointsSummary {
