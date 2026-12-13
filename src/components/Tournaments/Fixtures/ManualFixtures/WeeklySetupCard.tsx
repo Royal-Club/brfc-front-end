@@ -1,25 +1,14 @@
-import { CSSProperties, useEffect, useMemo, useState } from "react";
-import {
-  Alert,
-  Button,
-  Card,
-  Checkbox,
-  Col,
-  DatePicker,
-  InputNumber,
-  Popconfirm,
-  Row,
-  Select,
-  Tooltip,
-  Typography,
-  message,
-  theme,
-} from "antd";
+import { CSSProperties, ReactNode, useEffect, useMemo, useState } from "react";
+import { Alert, Button, ConfigProvider, DatePicker, InputNumber, Popconfirm, Select, Tooltip, message } from "antd";
 import {
   CalendarOutlined,
+  CheckCircleFilled,
+  ClockCircleOutlined,
+  CloseOutlined,
   EnvironmentOutlined,
   HolderOutlined,
   ThunderboltOutlined,
+  ToolOutlined,
   UndoOutlined,
   WarningOutlined,
 } from "@ant-design/icons";
@@ -28,11 +17,14 @@ import dayjs, { Dayjs } from "dayjs";
 import utc from "dayjs/plugin/utc";
 import { useSetUpWeeklySessionMutation } from "../../../../state/features/manualFixtures/manualFixturesSlice";
 import { useGetTournamentSummaryQuery } from "../../../../state/features/tournaments/tournamentsSlice";
+import { PANEL_THEME } from "../../../../theme/panelTheme";
+import { initialsOf, teamColor } from "../../squadUtils";
 import KitBadge from "../KitBadge";
 import {
   WEEKLY_DEFAULTS,
   WEEKLY_MAX_TEAMS,
   Kit,
+  PlannedWeeklyMatch,
   assignKits,
   fillMatchMinutes,
   longRuns,
@@ -41,11 +33,10 @@ import {
   planWeeklySession,
   reorderMatches,
 } from "../../../../utils/weeklySchedule";
+import "./weeklySetup.css";
 
 dayjs.extend(utc);
 
-const { Text } = Typography;
-const SCHEDULE_ROW_HEIGHT = 48;
 /** The match-count choice that lets the booking decide. */
 const AS_MANY_AS_FIT = 0;
 
@@ -67,18 +58,54 @@ interface WeeklySetupCardProps {
   onClose: () => void;
 }
 
-/** "6:30 – 6:45 PM", or "11:45 AM – 12:00 PM" when the match crosses noon. */
-function timeRange(start: Date, end: Date): string {
+/** A slot's two ends: "6:30" and "6:43 PM", or "11:45 AM" and "12:00 PM" when it crosses noon. */
+function timeParts(start: Date, end: Date): { from: string; to: string } {
   const from = dayjs(start);
   const to = dayjs(end);
   const sameHalf = from.format("A") === to.format("A");
-  return `${from.format(sameHalf ? "h:mm" : "h:mm A")} – ${to.format("h:mm A")}`;
+  return { from: from.format(sameHalf ? "h:mm" : "h:mm A"), to: to.format("h:mm A") };
+}
+
+/** "6:30 – 6:43 PM", or "11:45 AM – 12:00 PM" when the match crosses noon. */
+function timeRange(start: Date, end: Date): string {
+  const { from, to } = timeParts(start, end);
+  return `${from} – ${to}`;
 }
 
 function minutesBetween(startUtc: string | null, endUtc: string | null): number | null {
   if (!startUtc || !endUtc) return null;
   const minutes = dayjs.utc(endUtc).diff(dayjs.utc(startUtc), "minute");
   return minutes > 0 ? minutes : null;
+}
+
+/**
+ * The booked time as a bar: each match a gold block where it falls, the breaks the gaps between
+ * them, and whatever is left over hatched at the end.
+ */
+function SessionBar({ slots, minutes }: { slots: PlannedWeeklyMatch[]; minutes: number }) {
+  const start = slots[0].start;
+  const bookedEnd = dayjs(start).add(minutes, "minute");
+  const at = (d: Date) => Math.min(100, Math.max(0, ((d.getTime() - start.getTime()) / 60_000 / minutes) * 100));
+  const used = at(slots[slots.length - 1].end);
+  return (
+    <div className="ws-bar">
+      <div className="ws-bar__track" aria-hidden>
+        {slots.map((s) => (
+          <span
+            key={s.order}
+            className="ws-bar__match"
+            style={{ left: `${at(s.start)}%`, width: `${at(s.end) - at(s.start)}%` }}
+            title={`Match ${s.order} · ${timeRange(s.start, s.end)}`}
+          />
+        ))}
+        {used < 100 && <span className="ws-bar__spare" style={{ left: `${used}%`, width: `${100 - used}%` }} />}
+      </div>
+      <div className="ws-bar__scale" aria-hidden>
+        <span>{dayjs(start).format("h:mm A")}</span>
+        <span>Pitch booked until {bookedEnd.format("h:mm A")}</span>
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -92,7 +119,6 @@ export default function WeeklySetupCard({
   onDone,
   onClose,
 }: WeeklySetupCardProps) {
-  const { token } = theme.useToken();
   const [setUpWeeklySession, { isLoading: saving }] = useSetUpWeeklySessionMutation();
   const { data: summary } = useGetTournamentSummaryQuery({ tournamentId });
   const tournament = summary?.content?.[0];
@@ -216,70 +242,44 @@ export default function WeeklySetupCard({
   };
 
   // Plain render helpers, not components, so inputs keep their focus across renders.
-  const stepHeading = (step: number, title: string, hint?: string) => (
-    <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 8 }}>
-      <Text strong style={{ fontSize: 14 }}>
-        {step}. {title}
-      </Text>
-      {hint && (
-        <Text type="secondary" style={{ fontSize: 13 }}>
-          {hint}
-        </Text>
-      )}
+  const stepHead = (step: ReactNode, title: string, aside?: ReactNode) => (
+    <div className="ws-step__head">
+      <span className="ws-step__num" aria-hidden>
+        {step}
+      </span>
+      <h3 className="ws-step__title">{title}</h3>
+      {aside && <span className="ws-step__aside">{aside}</span>}
     </div>
   );
 
+  const field = (label: string, control: ReactNode) => (
+    <label className="ws-field">
+      <span className="ws-field__label">{label}</span>
+      {control}
+    </label>
+  );
+
   const minutesInput = (
-    title: string,
     value: number | null,
     onChange: (value: number | null) => void,
     min: number,
     max: number
-  ) => (
-    <div>
-      <Text type="secondary" style={{ display: "block", fontSize: 13, marginBottom: 4 }}>
-        {title}
-      </Text>
-      <InputNumber
-        min={min}
-        max={max}
-        value={value}
-        onChange={onChange}
-        addonAfter="min"
-        style={{ width: "100%" }}
-      />
-    </div>
-  );
+  ) => <InputNumber min={min} max={max} value={value} onChange={onChange} suffix="min" style={{ width: "100%" }} />;
 
   // The home team sits right against "vs", the away team just after it.
   // Each side's bib colour sits on the outside, so the names meet at "vs".
-  const teamCell = (index: number, alignEnd: boolean, kit: Kit) => {
+  const side = (index: number, home: boolean, kit: Kit) => {
     const name = chosen[index]?.teamName ?? "";
     return (
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: alignEnd ? "flex-end" : "flex-start",
-          gap: 8,
-          minWidth: 0,
-        }}
-      >
-        {alignEnd && <KitBadge kit={kit} />}
-        <Text strong ellipsis={{ tooltip: name }} style={{ fontSize: 14, minWidth: 0 }}>
+      <span className={`ws-side ws-side--${home ? "home" : "away"}`}>
+        {home && <KitBadge kit={kit} />}
+        <span className="ws-side__name" title={name}>
           {name}
-        </Text>
-        {!alignEnd && <KitBadge kit={kit} />}
-      </div>
+        </span>
+        {!home && <KitBadge kit={kit} />}
+      </span>
     );
   };
-
-  // Slots and matches are separate columns, so both keep one fixed height to stay level.
-  const rowBox = (index: number): CSSProperties => ({
-    boxSizing: "border-box",
-    height: SCHEDULE_ROW_HEIGHT,
-    borderTop: index === 0 ? "none" : `1px solid ${token.colorSplit}`,
-  });
 
   const lastEnd = plan.ok ? plan.matches[plan.matches.length - 1].end : null;
 
@@ -287,6 +287,7 @@ export default function WeeklySetupCard({
     <Button
       type="primary"
       size="large"
+      className="ws-create"
       icon={<ThunderboltOutlined />}
       loading={saving}
       disabled={!plan.ok}
@@ -300,275 +301,246 @@ export default function WeeklySetupCard({
     </Button>
   );
 
+  const tournamentName = tournament?.name || tournament?.tournamentName;
+
   return (
-    <Card
-      style={{ marginBottom: 16 }}
-      styles={{ body: { paddingTop: 16 } }}
-      title={
-        <span>
-          <CalendarOutlined /> {existing ? "Change matches" : "Set up matches"}
-          {tournament?.tournamentName ? ` of ${tournament.tournamentName}` : ""}
-        </span>
-      }
-      extra={
-        <Button type="link" onClick={onClose} style={{ paddingInline: 0 }}>
-          {existing ? "Cancel" : "Build rounds manually instead"}
-        </Button>
-      }
-    >
-      <Text type="secondary" style={{ display: "block", fontSize: 14, marginBottom: 16 }}>
-        Choose the teams and when the pitch is booked. The matches are ordered so every team plays the
-        same number, and a points table keeps the standings.
-      </Text>
-
-      <Row gutter={[32, 24]}>
-        <Col xs={24} lg={9}>
-          {stepHeading(1, "Teams", "2 to 4 teams")}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
-            {teams.map((t) => {
-              const checked = selected.includes(t.teamId);
-              return (
-                <Checkbox
-                  key={t.teamId}
-                  checked={checked}
-                  disabled={!checked && selected.length >= WEEKLY_MAX_TEAMS}
-                  onChange={(e) => toggle(t.teamId, e.target.checked)}
-                  style={{
-                    margin: 0,
-                    padding: "8px 10px",
-                    alignItems: "center",
-                    borderRadius: token.borderRadius,
-                    border: `1px solid ${checked ? token.colorPrimaryBorder : token.colorBorderSecondary}`,
-                    background: checked ? token.colorPrimaryBg : "transparent",
-                  }}
-                >
-                  <Text ellipsis={{ tooltip: t.teamName }} style={{ fontSize: 14 }}>
-                    {t.teamName}
-                  </Text>
-                </Checkbox>
-              );
-            })}
+    <ConfigProvider theme={PANEL_THEME}>
+      <section className="ws" aria-labelledby="ws-title">
+        <header className="ws-head">
+          <span className="ws-head__badge" aria-hidden>
+            <CalendarOutlined />
+          </span>
+          <div className="ws-head__text">
+            <span className="ws-head__kicker">
+              Weekly session{tournamentName ? ` · ${tournamentName}` : ""}
+            </span>
+            <h2 id="ws-title" className="ws-head__title">
+              {existing ? "Change matches" : "Set up matches"}
+            </h2>
+            <p className="ws-head__lede">
+              Choose the teams and when the pitch is booked. The matches are ordered so every team plays the
+              same number, and a points table keeps the standings.
+            </p>
           </div>
+          <Button className="ws-head__alt" icon={existing ? <CloseOutlined /> : <ToolOutlined />} onClick={onClose}>
+            {existing ? "Cancel" : "Build rounds manually instead"}
+          </Button>
+        </header>
 
-          <div style={{ marginTop: 20 }}>
-            {stepHeading(2, "Kick-off")}
-            <DatePicker
-              showTime={{ format: "h:mm A", minuteStep: 5 }}
-              format="ddd, D MMM YYYY · h:mm A"
-              value={kickOff}
-              onChange={(value) => setKickOff(value)}
-              allowClear={false}
-              style={{ width: "100%" }}
-            />
-            {tournament?.venueName && (
-              <Text type="secondary" style={{ display: "block", fontSize: 13, marginTop: 6 }}>
-                <EnvironmentOutlined /> {tournament.venueName}
-              </Text>
-            )}
-          </div>
-
-          <div style={{ marginTop: 20 }}>
-            {stepHeading(3, "Timing")}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
-              {minutesInput("Pitch booked", sessionMinutes, setSessionMinutes, 5, 600)}
-              <div>
-                <Text type="secondary" style={{ display: "block", fontSize: 13, marginBottom: 4 }}>
-                  Matches
-                </Text>
-                <Select
-                  value={effectiveCount ?? AS_MANY_AS_FIT}
-                  onChange={(value: number) => chooseMatchCount(value === AS_MANY_AS_FIT ? null : value)}
-                  disabled={chosen.length < 2}
-                  style={{ width: "100%" }}
-                  options={[
-                    { value: AS_MANY_AS_FIT, label: "As many as fit" },
-                    ...countOptions.map((count) => ({
-                      value: count,
-                      label: `${count} ${count === 1 ? "match" : "matches"}`,
-                    })),
-                  ]}
-                />
+        <div className="ws-body">
+          <div className="ws-setup">
+            <section className="ws-step" aria-label="Teams">
+              {stepHead(1, "Teams", `${chosen.length} picked · 2 to 4`)}
+              <div className="ws-teams">
+                {teams.map((t) => {
+                  const checked = selected.includes(t.teamId);
+                  const disabled = !checked && selected.length >= WEEKLY_MAX_TEAMS;
+                  return (
+                    <label
+                      key={t.teamId}
+                      className={`ws-team${checked ? " is-on" : ""}${disabled ? " is-disabled" : ""}`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="ws-team__input"
+                        checked={checked}
+                        disabled={disabled}
+                        onChange={(e) => toggle(t.teamId, e.target.checked)}
+                      />
+                      <span
+                        className="ws-team__crest"
+                        style={{ "--team": teamColor(t.teamId) } as CSSProperties}
+                        aria-hidden
+                      >
+                        {initialsOf(t.teamName)}
+                      </span>
+                      <span className="ws-team__name" title={t.teamName}>
+                        {t.teamName}
+                      </span>
+                      <CheckCircleFilled className="ws-team__tick" aria-hidden />
+                    </label>
+                  );
+                })}
               </div>
-              {minutesInput("Each match", matchMinutes, (value) => setTypedMatchMinutes({ value }), 1, 180)}
-              {minutesInput("Break", gapMinutes, setGapMinutes, 0, 120)}
-            </div>
-          </div>
-        </Col>
+            </section>
 
-        <Col xs={24} lg={15}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "baseline",
-              justifyContent: "space-between",
-              gap: 12,
-              flexWrap: "wrap",
-              marginBottom: 8,
-            }}
-          >
-            <Text strong style={{ fontSize: 14 }}>
-              Schedule
-            </Text>
-            {plan.ok && lastEnd && (
-              <Text type="secondary" style={{ fontSize: 13 }}>
-                {plan.matches.length} {plan.matches.length === 1 ? "match" : "matches"} ·{" "}
-                {twoTeams ? "" : `${plan.matchesPerTeam} per team · `}
-                {timeRange(plan.matches[0].start, lastEnd)}
-              </Text>
-            )}
+            <section className="ws-step" aria-label="Kick-off">
+              {stepHead(2, "Kick-off")}
+              <DatePicker
+                showTime={{ format: "h:mm A", minuteStep: 5 }}
+                format="ddd, D MMM YYYY · h:mm A"
+                value={kickOff}
+                onChange={(value) => setKickOff(value)}
+                allowClear={false}
+                aria-label="Kick-off"
+                style={{ width: "100%" }}
+              />
+              {tournament?.venueName && (
+                <span className="ws-venue">
+                  <EnvironmentOutlined /> {tournament.venueName}
+                </span>
+              )}
+            </section>
+
+            <section className="ws-step" aria-label="Timing">
+              {stepHead(3, "Timing")}
+              <div className="ws-fields">
+                {field("Pitch booked", minutesInput(sessionMinutes, setSessionMinutes, 5, 600))}
+                {field(
+                  "Matches",
+                  <Select
+                    value={effectiveCount ?? AS_MANY_AS_FIT}
+                    onChange={(value: number) => chooseMatchCount(value === AS_MANY_AS_FIT ? null : value)}
+                    disabled={chosen.length < 2}
+                    style={{ width: "100%" }}
+                    options={[
+                      { value: AS_MANY_AS_FIT, label: "As many as fit" },
+                      ...countOptions.map((count) => ({
+                        value: count,
+                        label: `${count} ${count === 1 ? "match" : "matches"}`,
+                      })),
+                    ]}
+                  />
+                )}
+                {field("Each match", minutesInput(matchMinutes, (value) => setTypedMatchMinutes({ value }), 1, 180))}
+                {field("Break", minutesInput(gapMinutes, setGapMinutes, 0, 120))}
+              </div>
+            </section>
           </div>
 
-          {plan.ok && !twoTeams && (
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-                marginBottom: 8,
-              }}
-            >
-              <Text type="secondary" style={{ fontSize: 13 }}>
-                <HolderOutlined /> Drag a match up or down; it takes the time of the slot it lands in.
-              </Text>
-              {reordered && (
-                <Button
-                  type="link"
-                  size="small"
-                  icon={<UndoOutlined />}
-                  style={{ paddingInline: 0 }}
-                  onClick={() => setOrdering({ key: "", order: [] })}
-                >
-                  Planned order
-                </Button>
+          <section className="ws-step ws-plan" aria-label="Schedule">
+            <div className="ws-plan__head">
+              {stepHead(<ClockCircleOutlined />, "Schedule")}
+              {plan.ok && lastEnd && (
+                <ul className="ws-chips" aria-label="Schedule summary">
+                  <li>
+                    <b>{plan.matches.length}</b> {plan.matches.length === 1 ? "match" : "matches"}
+                  </li>
+                  {!twoTeams && (
+                    <li>
+                      <b>{plan.matchesPerTeam}</b> per team
+                    </li>
+                  )}
+                  <li>
+                    <b>{timeRange(plan.matches[0].start, lastEnd)}</b>
+                  </li>
+                </ul>
               )}
             </div>
-          )}
 
-          {plan.ok ? (
-            // The time slots stay put on the left; only the matches move between them.
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "auto minmax(0, 1fr)",
-                border: `1px solid ${token.colorBorderSecondary}`,
-                borderRadius: token.borderRadiusLG,
-                overflow: "hidden",
-              }}
-            >
-              <div style={{ borderRight: `1px solid ${token.colorSplit}` }}>
-                {plan.matches.map((slot, i) => (
-                  <div
-                    key={slot.order}
-                    style={{
-                      ...rowBox(i),
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 12,
-                      padding: "0 16px",
-                      background: token.colorFillQuaternary,
-                    }}
+            {plan.ok && sessionMinutes != null && <SessionBar slots={plan.matches} minutes={sessionMinutes} />}
+
+            {plan.ok && !twoTeams && (
+              <div className="ws-hint">
+                <span>
+                  <HolderOutlined /> Drag a match up or down; it takes the time of the slot it lands in.
+                </span>
+                {reordered && (
+                  <Button
+                    type="link"
+                    size="small"
+                    icon={<UndoOutlined />}
+                    className="ws-hint__undo"
+                    onClick={() => setOrdering({ key: "", order: [] })}
                   >
-                    <Text type="secondary" style={{ width: 14, fontSize: 13, textAlign: "right" }}>
-                      {slot.order}
-                    </Text>
-                    <Text style={{ fontSize: 14, whiteSpace: "nowrap" }}>{timeRange(slot.start, slot.end)}</Text>
-                  </div>
-                ))}
+                    Planned order
+                  </Button>
+                )}
               </div>
-
-              <DragDropContext onDragEnd={onDragEnd}>
-                <Droppable droppableId="weekly-schedule">
-                  {(dropProvided) => (
-                    <div ref={dropProvided.innerRef} {...dropProvided.droppableProps}>
-                      {shown.map((m, i) => (
-                        <Draggable
-                          key={order[i]}
-                          draggableId={`weekly-match-${order[i]}`}
-                          index={i}
-                          isDragDisabled={twoTeams}
-                        >
-                          {(dragProvided, snapshot) => (
-                            <div
-                              ref={dragProvided.innerRef}
-                              {...dragProvided.draggableProps}
-                              {...dragProvided.dragHandleProps}
-                              aria-label={`Match ${i + 1}: ${chosen[m.homeIndex]?.teamName} vs ${chosen[m.awayIndex]?.teamName}.${twoTeams ? "" : " Drag to change its slot."}`}
-                              style={{
-                                ...rowBox(snapshot.isDragging ? 0 : i),
-                                display: "grid",
-                                gridTemplateColumns: "minmax(0, 1fr) 28px minmax(0, 1fr) 16px",
-                                alignItems: "center",
-                                gap: 12,
-                                padding: "0 16px",
-                                cursor: twoTeams ? "default" : snapshot.isDragging ? "grabbing" : "grab",
-                                background: snapshot.isDragging ? token.colorBgElevated : token.colorBgContainer,
-                                boxShadow: snapshot.isDragging ? token.boxShadowSecondary : "none",
-                                borderRadius: snapshot.isDragging ? token.borderRadius : 0,
-                                ...dragProvided.draggableProps.style,
-                              }}
-                            >
-                              {teamCell(m.homeIndex, true, kits[i].home)}
-                              <Text type="secondary" style={{ fontSize: 13, textAlign: "center" }}>
-                                vs
-                              </Text>
-                              {teamCell(m.awayIndex, false, kits[i].away)}
-                              {runs[i].length > 0 ? (
-                                <Tooltip
-                                  title={`${runs[i].map((team) => chosen[team]?.teamName).join(" and ")} ${
-                                    runs[i].length > 1 ? "play" : "plays"
-                                  } three or more in a row here.`}
-                                >
-                                  <WarningOutlined style={{ color: token.colorWarning }} />
-                                </Tooltip>
-                              ) : (
-                                <span />
-                              )}
-                            </div>
-                          )}
-                        </Draggable>
-                      ))}
-                      {dropProvided.placeholder}
-                    </div>
-                  )}
-                </Droppable>
-              </DragDropContext>
-            </div>
-          ) : (
-            <Alert type="warning" showIcon message={plan.error} />
-          )}
-
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 16,
-              flexWrap: "wrap",
-              marginTop: 16,
-            }}
-          >
-            <Text type="secondary" style={{ fontSize: 13 }}>
-              {plan.ok &&
-                (plan.unusedMinutes > 0
-                  ? `${plan.unusedMinutes} of the ${sessionMinutes} booked minutes are left over at the end.`
-                  : `The matches fill the ${sessionMinutes} booked minutes.`)}
-            </Text>
-            {existing && plan.ok ? (
-              <Popconfirm
-                title="Replace the current matches?"
-                description={`The ${existing.matchCount} matches set up now are deleted and these ${plan.matches.length} take their place.`}
-                okText="Replace"
-                onConfirm={submit}
-              >
-                {createButton}
-              </Popconfirm>
-            ) : (
-              createButton
             )}
-          </div>
-        </Col>
-      </Row>
-    </Card>
+
+            {plan.ok ? (
+              // The time slots stay put on the left; only the matches move between them.
+              <div className="ws-sched">
+                <ol className="ws-slots" aria-label="Time slots">
+                  {plan.matches.map((slot) => {
+                    const { from, to } = timeParts(slot.start, slot.end);
+                    return (
+                      <li key={slot.order} className="ws-slot">
+                        <span className="ws-slot__num">{slot.order}</span>
+                        <span className="ws-slot__time">
+                          <b>{from}</b>
+                          <span className="ws-slot__to">– {to}</span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+
+                <DragDropContext onDragEnd={onDragEnd}>
+                  <Droppable droppableId="weekly-schedule">
+                    {(dropProvided) => (
+                      <div className="ws-matches" ref={dropProvided.innerRef} {...dropProvided.droppableProps}>
+                        {shown.map((m, i) => (
+                          <Draggable
+                            key={order[i]}
+                            draggableId={`weekly-match-${order[i]}`}
+                            index={i}
+                            isDragDisabled={twoTeams}
+                          >
+                            {(dragProvided, snapshot) => (
+                              <div
+                                ref={dragProvided.innerRef}
+                                {...dragProvided.draggableProps}
+                                {...dragProvided.dragHandleProps}
+                                aria-label={`Match ${i + 1}: ${chosen[m.homeIndex]?.teamName} vs ${chosen[m.awayIndex]?.teamName}.${twoTeams ? "" : " Drag to change its slot."}`}
+                                className={`ws-match${snapshot.isDragging ? " is-dragging" : ""}${twoTeams ? " is-fixed" : ""}`}
+                                style={dragProvided.draggableProps.style}
+                              >
+                                {side(m.homeIndex, true, kits[i].home)}
+                                <span className="ws-vs" aria-hidden>
+                                  vs
+                                </span>
+                                {side(m.awayIndex, false, kits[i].away)}
+                                <span className="ws-match__flag">
+                                  {runs[i].length > 0 && (
+                                    <Tooltip
+                                      title={`${runs[i].map((team) => chosen[team]?.teamName).join(" and ")} ${
+                                        runs[i].length > 1 ? "play" : "plays"
+                                      } three or more in a row here.`}
+                                    >
+                                      <WarningOutlined />
+                                    </Tooltip>
+                                  )}
+                                </span>
+                                {!twoTeams && <HolderOutlined className="ws-match__grip" aria-hidden />}
+                              </div>
+                            )}
+                          </Draggable>
+                        ))}
+                        {dropProvided.placeholder}
+                      </div>
+                    )}
+                  </Droppable>
+                </DragDropContext>
+              </div>
+            ) : (
+              <Alert type="warning" showIcon message={plan.error} />
+            )}
+
+            <footer className="ws-foot">
+              <span className="ws-foot__note">
+                {plan.ok &&
+                  (plan.unusedMinutes > 0
+                    ? `${plan.unusedMinutes} of the ${sessionMinutes} booked minutes are left over at the end.`
+                    : `The matches fill the ${sessionMinutes} booked minutes.`)}
+              </span>
+              {existing && plan.ok ? (
+                <Popconfirm
+                  title="Replace the current matches?"
+                  description={`The ${existing.matchCount} matches set up now are deleted and these ${plan.matches.length} take their place.`}
+                  okText="Replace"
+                  onConfirm={submit}
+                >
+                  {createButton}
+                </Popconfirm>
+              ) : (
+                createButton
+              )}
+            </footer>
+          </section>
+        </div>
+      </section>
+    </ConfigProvider>
   );
 }

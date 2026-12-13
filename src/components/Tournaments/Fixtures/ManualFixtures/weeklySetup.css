@@ -1,0 +1,693 @@
+/* ── Weekly session setup: pick the teams and the booking, check the schedule, create ──────
+   A navy panel in both app themes (its fields use PANEL_THEME), in the club's broadcast style. */
+.ws {
+    container: ws / inline-size;
+    margin-bottom: 16px;
+    overflow: hidden;
+    border-radius: 16px;
+    color: #F5F7FA;
+    background: linear-gradient(180deg, #15223F 0%, #0E1830 100%);
+    border: 1px solid rgba(198, 161, 91, 0.4);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+}
+
+/* ── Header ──────────────────────────────────────────────────────────── */
+.ws-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+    border-bottom: 1px solid rgba(198, 161, 91, 0.22);
+    /* Floodlight glow on the left, a few slanted gold stripes on the right. */
+    background:
+        radial-gradient(ellipse 420px 140px at 0 0, rgba(198, 161, 91, 0.16), transparent 70%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent);
+}
+
+.ws-head::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 180px;
+    pointer-events: none;
+    background: repeating-linear-gradient(118deg, transparent 0 10px, rgba(226, 194, 117, 0.07) 10px 13px);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000);
+    mask-image: linear-gradient(90deg, transparent, #000);
+}
+
+.ws-head__badge {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    font-size: 20px;
+    color: #0E1830;
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+    box-shadow: 0 6px 16px rgba(198, 161, 91, 0.3);
+}
+
+.ws-head__text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ws-head__kicker {
+    display: block;
+    overflow: hidden;
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #E2C275;
+}
+
+/* Broadcast lettering, as on the matchday card. */
+.ws-head__title {
+    margin: 2px 0 4px;
+    font-size: 20px;
+    font-weight: 900;
+    font-style: italic;
+    line-height: 1.15;
+    letter-spacing: 0.2px;
+    text-transform: uppercase;
+    color: #FFFFFF;
+}
+
+.ws-head__lede {
+    max-width: 640px;
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: rgba(245, 247, 250, 0.66);
+}
+
+.ws-head .ws-head__alt.ant-btn {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
+    height: 34px;
+    border-radius: 999px;
+    font-weight: 600;
+    color: #F5F7FA;
+    background: rgba(5, 10, 21, 0.55);
+    border-color: rgba(198, 161, 91, 0.45);
+}
+
+.ws-head .ws-head__alt.ant-btn .anticon {
+    color: #E2C275;
+}
+
+.ws-head .ws-head__alt.ant-btn:hover {
+    color: #FFFFFF;
+    background: rgba(198, 161, 91, 0.16);
+    border-color: #E2C275;
+}
+
+/* ── Body: the setup steps beside the schedule ──────────────────────── */
+.ws-body {
+    display: grid;
+    grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+    align-items: start;
+    gap: 14px;
+    padding: 16px;
+}
+
+.ws-setup {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.ws-step {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ws-step__head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+}
+
+.ws-step__num {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    font-size: 12px;
+    font-weight: 900;
+    font-style: italic;
+    color: #0E1830;
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+}
+
+.ws-step__title {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #FFFFFF;
+}
+
+.ws-step__aside {
+    margin-left: auto;
+    font-size: 12px;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.55);
+}
+
+/* ── Teams: a card a team, gold once picked ─────────────────────────── */
+.ws-teams {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.ws-team {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    height: 46px;
+    padding: 0 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ws-team:hover {
+    border-color: rgba(226, 194, 117, 0.55);
+}
+
+.ws-team.is-on {
+    background: linear-gradient(135deg, rgba(198, 161, 91, 0.22) 0%, rgba(198, 161, 91, 0.08) 100%);
+    border-color: rgba(226, 194, 117, 0.75);
+}
+
+.ws-team.is-disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+}
+
+/* The real checkbox stays for keyboards and screen readers; the card is what shows. */
+.ws-team__input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.ws-team:has(.ws-team__input:focus-visible) {
+    outline: 2px solid #E2C275;
+    outline-offset: 2px;
+}
+
+.ws-team__crest {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 900;
+    color: #FFFFFF;
+    background: var(--team, #C6A15B);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.ws-team__name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13.5px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ws-team__tick {
+    flex: 0 0 auto;
+    font-size: 16px;
+    color: rgba(255, 255, 255, 0.18);
+    transition: color 0.15s ease;
+}
+
+.ws-team.is-on .ws-team__tick {
+    color: #E2C275;
+}
+
+/* ── Kick-off and timing fields ─────────────────────────────────────── */
+.ws-venue {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(245, 247, 250, 0.78);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ws-venue .anticon {
+    color: #E2C275;
+}
+
+.ws-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+}
+
+.ws-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.ws-field__label {
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    color: rgba(245, 247, 250, 0.58);
+}
+
+.ws .ant-input-number-suffix {
+    font-size: 12px;
+    color: rgba(245, 247, 250, 0.5);
+}
+
+/* ── Schedule ────────────────────────────────────────────────────────── */
+.ws-plan__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+}
+
+.ws-plan .ws-step__num {
+    font-style: normal;
+}
+
+.ws-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ws-chips li {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.7);
+    background: rgba(5, 10, 21, 0.5);
+    border: 1px solid rgba(198, 161, 91, 0.3);
+}
+
+.ws-chips b {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #FFFFFF;
+}
+
+/* The booking as a bar: matches gold, breaks the gaps, time left over hatched. */
+.ws-bar__track {
+    position: relative;
+    height: 12px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.ws-bar__match,
+.ws-bar__spare {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+}
+
+.ws-bar__match {
+    border-radius: 3px;
+    background: linear-gradient(180deg, #EACB7E 0%, #C6A15B 100%);
+}
+
+.ws-bar__spare {
+    background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0 3px, transparent 3px 6px);
+}
+
+.ws-bar__scale {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 5px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: rgba(245, 247, 250, 0.5);
+}
+
+.ws-hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.58);
+}
+
+.ws-hint .anticon {
+    color: #E2C275;
+}
+
+.ws-hint .ws-hint__undo.ant-btn {
+    height: auto;
+    padding: 0;
+}
+
+/* Slots and matches are separate columns, so both keep one fixed row height to stay level. */
+.ws-sched {
+    --row: 46px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    overflow: hidden;
+    border-radius: 12px;
+    background: rgba(5, 10, 21, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.ws-slots {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    background: rgba(198, 161, 91, 0.07);
+    border-right: 1px solid rgba(198, 161, 91, 0.22);
+}
+
+.ws-slot {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: var(--row);
+    padding: 0 14px 0 12px;
+}
+
+.ws-slot + .ws-slot,
+.ws-match + .ws-match {
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ws-slot__num {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 900;
+    font-style: italic;
+    color: #E2C275;
+    background: rgba(5, 10, 21, 0.6);
+    border: 1px solid rgba(198, 161, 91, 0.4);
+}
+
+.ws-slot__time {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: rgba(245, 247, 250, 0.65);
+}
+
+.ws-slot__time b {
+    font-weight: 800;
+    color: #FFFFFF;
+}
+
+.ws-match {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 16px 14px;
+    align-items: center;
+    gap: 10px;
+    height: var(--row);
+    padding: 0 12px 0 14px;
+    cursor: grab;
+    background: transparent;
+    transition: background-color 0.15s ease;
+}
+
+.ws-match:hover {
+    background: rgba(198, 161, 91, 0.06);
+}
+
+.ws-match.is-fixed {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 16px;
+    cursor: default;
+}
+
+.ws-match.is-dragging {
+    cursor: grabbing;
+    border-top-color: transparent;
+    border-radius: 10px;
+    background: #1B2A4A;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(226, 194, 117, 0.6);
+}
+
+/* A side's chip: its bib colour on the outside, so the two names meet at "vs". */
+.ws-side {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ws-side--home {
+    justify-self: end;
+}
+
+.ws-side--away {
+    justify-self: start;
+}
+
+.ws-side__name {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13.5px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: #FFFFFF;
+}
+
+.ws-vs {
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 900;
+    font-style: italic;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: #0E1830;
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+}
+
+.ws-match__flag {
+    display: inline-flex;
+    justify-content: center;
+    font-size: 14px;
+    color: #F5B841;
+}
+
+.ws-match__grip {
+    font-size: 14px;
+    color: rgba(245, 247, 250, 0.35);
+}
+
+.ws-match:hover .ws-match__grip {
+    color: #E2C275;
+}
+
+.ws-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding-top: 4px;
+}
+
+.ws-foot__note {
+    font-size: 12.5px;
+    color: rgba(245, 247, 250, 0.58);
+}
+
+.ws .ws-create.ant-btn {
+    height: 42px;
+    padding: 0 20px;
+    border: 0;
+    border-radius: 10px;
+    font-weight: 800;
+    color: #0E1830;
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+    box-shadow: 0 6px 18px rgba(198, 161, 91, 0.3);
+}
+
+.ws .ws-create.ant-btn:not(:disabled):hover {
+    color: #0E1830;
+    background: linear-gradient(135deg, #EACB7E 0%, #C6A15B 100%);
+    filter: brightness(1.06);
+}
+
+.ws .ws-create.ant-btn:disabled {
+    color: rgba(245, 247, 250, 0.4);
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: none;
+}
+
+/* ── Narrower: the schedule under the steps ─────────────────────────── */
+@container ws (max-width: 860px) {
+    .ws-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Phones: the alternative under the title, a slot's times stacked, the button across. */
+@container ws (max-width: 560px) {
+    .ws-head {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: 12px;
+        padding: 14px;
+    }
+
+    .ws-head__badge {
+        width: 38px;
+        height: 38px;
+        font-size: 18px;
+    }
+
+    .ws-head__text {
+        flex-basis: calc(100% - 50px);
+    }
+
+    .ws-head__title {
+        font-size: 18px;
+    }
+
+    .ws-head .ws-head__alt.ant-btn {
+        flex: 1 1 100%;
+    }
+
+    .ws-body {
+        gap: 10px;
+        padding: 10px;
+    }
+
+    .ws-step {
+        padding: 12px;
+    }
+
+    .ws-sched {
+        --row: 50px;
+    }
+
+    .ws-slot {
+        gap: 8px;
+        padding: 0 10px 0 8px;
+    }
+
+    .ws-slot__time {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+        font-size: 12.5px;
+        line-height: 1.25;
+    }
+
+    .ws-slot__to {
+        font-size: 11px;
+    }
+
+    .ws-match {
+        gap: 6px;
+        padding: 0 8px 0 10px;
+    }
+
+    .ws-side {
+        gap: 5px;
+        padding: 3px 7px;
+    }
+
+    .ws-side__name {
+        font-size: 12.5px;
+    }
+
+    .ws-vs {
+        padding: 1px 5px;
+        font-size: 9.5px;
+    }
+
+    .ws-foot .ws-create.ant-btn,
+    .ws-foot > .ws-create {
+        flex: 1 1 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ws-team,
+    .ws-team__tick,
+    .ws-match {
+        transition: none;
+    }
+}
