@@ -7,6 +7,7 @@ import {
     useRecalculateMatchPointsMutation,
     useResetMotmMutation,
     useSelectMotmMutation,
+    useShareMotmMutation,
 } from "../../../state/features/points/pointsSlice";
 import { IMatchPlayerPoints, IMatchPoints, MotmStatus } from "../../../state/features/points/pointsTypes";
 import usePlayerPhotos from "../../../hooks/usePlayerPhotos";
@@ -15,13 +16,14 @@ import { normalizeErrorMessage } from "../../../utils/normalizeErrorMessage";
 import AwardBadge from "../../Awards/AwardBadge";
 import PointsAuditModal from "../../Rankings/PointsAuditModal";
 import { Face } from "../../Rankings/RankingRows";
-import { signed } from "../../Rankings/pointsUtils";
+import { andList, signed } from "../../Rankings/pointsUtils";
 import "../../Rankings/Rankings.css";
 
 const STATUS: Record<MotmStatus, { label: string; tone: string }> = {
     AUTO: { label: "By the rules", tone: "PUBLISHED" },
     TIE_PENDING: { label: "Decision needed", tone: "NEEDS_DECISION" },
     ADMIN_TIEBREAK: { label: "Tie settled by scorer", tone: "DRAFT" },
+    ADMIN_SHARED: { label: "Shared by scorer", tone: "DRAFT" },
     ADMIN_OVERRIDE: { label: "Overridden", tone: "NEEDS_DECISION" },
     NO_CANDIDATES: { label: "No players", tone: "NONE" },
 };
@@ -39,10 +41,13 @@ function ChooseModal({
     points,
     initial,
     onClose,
+    onShare,
 }: {
     points: IMatchPoints;
     initial: number | null;
     onClose: () => void;
+    /** Shares the award between the level players instead; offered while the rules leave a tie. */
+    onShare: () => void;
 }) {
     const [playerId, setPlayerId] = useState<number | null>(initial);
     const [note, setNote] = useState("");
@@ -86,7 +91,11 @@ function ChooseModal({
             />
             {tie && !override && (
                 <p style={{ margin: "10px 0 0" }}>
-                    The rules leave {points.tiedPlayerIds.length} players level. Picking one of them settles the tie.
+                    The rules leave {points.tiedPlayerIds.length} players level. Picking one of them settles the tie, or{" "}
+                    <button type="button" className="rk-link" style={{ marginLeft: 0 }} onClick={onShare}>
+                        share the award between all {points.tiedPlayerIds.length}
+                    </button>
+                    .
                 </p>
             )}
             {override && (
@@ -115,6 +124,50 @@ function ChooseModal({
     );
 }
 
+/** Shares the award between every player the rules leave level: each is a Man of the Match, with the bonus. */
+function ShareModal({ points, tied, onClose }: { points: IMatchPoints; tied: IMatchPlayerPoints[]; onClose: () => void }) {
+    const [note, setNote] = useState("");
+    const [shareMotm, { isLoading }] = useShareMotmMutation();
+
+    const save = async () => {
+        try {
+            await shareMotm({ matchId: points.matchId, note: note.trim() || undefined }).unwrap();
+            message.success("Man of the Match shared");
+            onClose();
+        } catch (error) {
+            message.error(normalizeErrorMessage(error, "Could not share the Man of the Match"));
+        }
+    };
+
+    return (
+        <Modal
+            open
+            title="Share the Man of the Match"
+            okText={`Share between ${tied.length}`}
+            onOk={save}
+            onCancel={onClose}
+            okButtonProps={{ loading: isLoading }}
+        >
+            <p style={{ margin: "4px 0 0" }}>
+                {andList(tied.map((p) => p.playerName))} are level on every rule. Each becomes Man of the Match, with the
+                award&apos;s bonus points and a Man of the Match badge.
+            </p>
+            <p className="rk-faint" style={{ margin: "6px 0 0", fontSize: 12 }}>
+                If a correction later changes who is level, the share is dropped and the rules decide again.
+            </p>
+            <Input.TextArea
+                style={{ marginTop: 10 }}
+                rows={2}
+                maxLength={500}
+                showCount
+                placeholder="Note (optional)"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+            />
+        </Modal>
+    );
+}
+
 interface Props {
     matchId: number;
     /** Changes whenever the events or the match state do, so the race is worked out again. */
@@ -133,6 +186,7 @@ export default function MotmPanel({ matchId, eventsKey, canConduct }: Props) {
     const [resetMotm, { isLoading: resetting }] = useResetMotmMutation();
     const [recalculate, { isLoading: recalculating }] = useRecalculateMatchPointsMutation();
     const [choosing, setChoosing] = useState<number | null | false>(false);
+    const [sharing, setSharing] = useState(false);
     const [history, setHistory] = useState(false);
     const [expanded, setExpanded] = useState<number | null>(null);
     const [showAll, setShowAll] = useState(false);
@@ -162,6 +216,8 @@ export default function MotmPanel({ matchId, eventsKey, canConduct }: Props) {
 
     const completed = !points.provisional;
     const winner = points.motm;
+    // Shared: every one of them a Man of the Match. Older servers send no winners.
+    const shared = completed && (points.winners?.length ?? 0) > 1 ? points.winners : [];
     const status = points.status ? STATUS[points.status] : null;
     const rows = showAll ? points.players : points.players.slice(0, SHOWN);
     const autoName = points.players.find((p) => p.playerId === points.autoWinnerId)?.playerName;
@@ -170,8 +226,8 @@ export default function MotmPanel({ matchId, eventsKey, canConduct }: Props) {
         Modal.confirm({
             title: "Go back to the rules?",
             content: autoName
-                ? `The hand-made pick is removed and the rules decide again (they name ${autoName}).`
-                : "The hand-made pick is removed and the rules decide again.",
+                ? `The hand-made decision is removed and the rules decide again (they name ${autoName}).`
+                : "The hand-made decision is removed and the rules decide again.",
             okText: "Back to the rules",
             onOk: async () => {
                 try {
@@ -206,7 +262,34 @@ export default function MotmPanel({ matchId, eventsKey, canConduct }: Props) {
                 </span>
             </div>
 
-            {winner ? (
+            {shared.length > 1 ? (
+                <div className="rk-award__head" style={{ paddingBottom: 4 }}>
+                    <span style={{ display: "flex", flex: "none" }}>
+                        {shared.map((p, i) => (
+                            <AwardBadge
+                                key={p.playerId}
+                                type="MAN_OF_THE_MATCH"
+                                label="Man of the Match"
+                                size={72}
+                                portrait={{ src: photos[p.playerId], name: p.playerName }}
+                                className={i > 0 ? "rk-shared-badge" : undefined}
+                                decorative
+                            />
+                        ))}
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                        <span className="rk-award__kicker">
+                            Shared Man of the Match{motmBonus(shared[0]) ? ` · ${signed(motmBonus(shared[0]))} bonus each` : ""}
+                        </span>
+                        <h3 className="rk-award__title" style={{ fontSize: 18 }}>
+                            {andList(shared.map((p) => p.playerName))}
+                        </h3>
+                        <span className="rk-faint" style={{ fontSize: 12 }}>
+                            Level on every rule · {individualOf(shared[0])} individual pts each
+                        </span>
+                    </div>
+                </div>
+            ) : winner ? (
                 <div className="rk-award__head" style={{ paddingBottom: 4 }}>
                     {/* The award once it is decided; while the match runs, only the leader's face. */}
                     {points.provisional ? (
@@ -278,7 +361,8 @@ export default function MotmPanel({ matchId, eventsKey, canConduct }: Props) {
 
             {points.manual && (
                 <p className="rk-note">
-                    {points.manual.kind === "OVERRIDE" ? "Overridden" : "Picked"} by {points.manual.byName}
+                    {points.manual.kind === "OVERRIDE" ? "Overridden" : points.manual.kind === "SHARE" ? "Shared" : "Picked"} by{" "}
+                    {points.manual.byName}
                     {points.manual.at ? `, ${formatMatchDate(points.manual.at)}` : ""}
                     {points.manual.kind === "OVERRIDE" && autoName ? `. The rules name ${autoName}.` : "."}
                     {points.manual.note ? ` "${points.manual.note}"` : ""}
@@ -292,6 +376,9 @@ export default function MotmPanel({ matchId, eventsKey, canConduct }: Props) {
                             Pick {p.playerName}
                         </Button>
                     ))}
+                    <Button size="small" onClick={() => setSharing(true)}>
+                        Share between all {tied.length}
+                    </Button>
                 </div>
             )}
 
@@ -395,7 +482,18 @@ export default function MotmPanel({ matchId, eventsKey, canConduct }: Props) {
                 </span>
             </div>
 
-            {choosing !== false && <ChooseModal points={points} initial={choosing} onClose={() => setChoosing(false)} />}
+            {choosing !== false && (
+                <ChooseModal
+                    points={points}
+                    initial={choosing}
+                    onClose={() => setChoosing(false)}
+                    onShare={() => {
+                        setChoosing(false);
+                        setSharing(true);
+                    }}
+                />
+            )}
+            {sharing && <ShareModal points={points} tied={tied} onClose={() => setSharing(false)} />}
             <PointsAuditModal open={history} matchId={matchId} onClose={() => setHistory(false)} />
         </section>
     );

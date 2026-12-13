@@ -118,7 +118,26 @@ export interface IRecentMotm {
   motmPoints: number;
 }
 
-/** Every Man of the Match of one match day: each match has its own. */
+/** One completed match of a match day, and where its Man of the Match stands. */
+export interface IMatchDayMatch {
+  matchId: number;
+  matchDate: string;
+  /** The match's number in its tournament ("Match 3"); null when it has none. */
+  matchOrder: number | null;
+  tournamentId: number | null;
+  tournamentName: string | null;
+  homeTeamName: string;
+  awayTeamName: string;
+  homeScore: number;
+  awayScore: number;
+  homePenalties: number | null;
+  awayPenalties: number | null;
+  status: MotmStatus;
+  /** Every Man of the Match, each from their own side: one, those sharing it, or none while it waits. */
+  winners: IRecentMotm[];
+}
+
+/** Every completed match of one match day with its Man of the Match: each match has its own. */
 export interface IMatchDayMotm {
   /** yyyy-MM-dd, club time. */
   day: string;
@@ -127,10 +146,20 @@ export interface IMatchDayMotm {
   decided: boolean;
   /** One of its matches is being played right now. */
   live: boolean;
-  /** Completed matches that day; more than menOfTheMatch while a match waits for a pick. */
-  matchesCounted: number;
-  /** One per match decided, in the order the matches were played. */
-  menOfTheMatch: IRecentMotm[];
+  /** In the order they were played, the ones still waiting for a pick included. */
+  matches: IMatchDayMatch[];
+}
+
+/** A completed match whose Man of the Match waits for the scorer to settle a tie. */
+export interface IPendingMotm {
+  matchId: number;
+  matchDate: string;
+  tournamentName: string | null;
+  matchOrder: number | null;
+  homeTeamName: string;
+  awayTeamName: string;
+  /** Players level on every rule. */
+  tiedPlayers: number;
 }
 
 export interface IPeriodPointsSummary {
@@ -192,7 +221,7 @@ export interface IPlayerPointsSummary {
   awards: IAwardBadge[];
 }
 
-export type MotmStatus = "AUTO" | "TIE_PENDING" | "ADMIN_TIEBREAK" | "ADMIN_OVERRIDE" | "NO_CANDIDATES";
+export type MotmStatus = "AUTO" | "TIE_PENDING" | "ADMIN_TIEBREAK" | "ADMIN_SHARED" | "ADMIN_OVERRIDE" | "NO_CANDIDATES";
 export type MotmDecidedBy =
   | "POINTS"
   | "GOALS"
@@ -201,7 +230,8 @@ export type MotmDecidedBy =
   | "PENALTY_SAVES"
   | "SOLE_CANDIDATE"
   | "ADMIN";
-export type MotmManualKind = "TIEBREAK" | "OVERRIDE";
+/** A pick from a tie, an override of the rules, or the award shared between the players left level. */
+export type MotmManualKind = "TIEBREAK" | "OVERRIDE" | "SHARE";
 
 export interface IMatchPlayerPoints {
   playerId: number;
@@ -229,8 +259,9 @@ export interface IMatchPlayerPoints {
 }
 
 export interface IMotmManualPick {
-  playerId: number;
-  playerName: string;
+  /** The player picked; null for a share, whose players are the match's winners. */
+  playerId: number | null;
+  playerName: string | null;
   kind: MotmManualKind;
   note: string | null;
   byId: number | null;
@@ -246,7 +277,10 @@ export interface IMatchPoints {
   status: MotmStatus | null;
   decidedBy: MotmDecidedBy | null;
   explanation: string | null;
+  /** The Man of the Match; null when there is none yet or the award is shared. */
   motm: IMatchPlayerPoints | null;
+  /** Every Man of the Match: one, those sharing the award, or none. */
+  winners: IMatchPlayerPoints[];
   /** Who the rules alone name, to compare an override against. */
   autoWinnerId: number | null;
   tiedPlayerIds: number[];
@@ -274,6 +308,7 @@ export interface IMonthlyAward {
 
 export type PointsAuditAction =
   | "MOTM_SELECTED"
+  | "MOTM_SHARED"
   | "MOTM_OVERRIDDEN"
   | "MOTM_RESET"
   | "MOTM_PICK_LAPSED"

@@ -5,6 +5,7 @@ import {
   IMatchDayMotm,
   IMatchPoints,
   IMonthlyAward,
+  IPendingMotm,
   IPeriodAward,
   IPlayerBadges,
   IPlayerPointsSummary,
@@ -79,6 +80,24 @@ export const pointsApi = apiWithTags.injectEndpoints({
       }),
       transformResponse: unwrap<IMatchPoints>,
       invalidatesTags: ["points"],
+    }),
+
+    /** Shares the award between every player the rules leave level, in place of picking one. */
+    shareMotm: builder.mutation<IMatchPoints, { matchId: number; note?: string }>({
+      query: ({ matchId, note }) => ({
+        url: `/points/matches/${matchId}/motm/share`,
+        method: "PUT",
+        body: { note: note || null },
+      }),
+      transformResponse: unwrap<IMatchPoints>,
+      invalidatesTags: ["points"],
+    }),
+
+    /** Matches waiting for the scorer to settle a tie, newest first. For whoever runs matches. */
+    getPendingMotm: builder.query<IPendingMotm[], void>({
+      query: () => ({ url: "/points/motm/pending" }),
+      transformResponse: unwrap<IPendingMotm[]>,
+      providesTags: ["points"],
     }),
 
     resetMotm: builder.mutation<IMatchPoints, { matchId: number }>({
@@ -176,6 +195,8 @@ export const {
   useGetPlayerPointsQuery,
   useGetMatchPointsQuery,
   useSelectMotmMutation,
+  useShareMotmMutation,
+  useGetPendingMotmQuery,
   useResetMotmMutation,
   useRecalculateMatchPointsMutation,
   useRecalculateAllPointsMutation,

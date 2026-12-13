@@ -22,10 +22,11 @@ import {
 import { IMonthlyAward } from "../../state/features/points/pointsTypes";
 import { selectLoginInfo } from "../../state/slices/loginInfoSlice";
 import usePlayerPhotos from "../../hooks/usePlayerPhotos";
-import { isAdmin } from "../../utils/roleUtils";
+import { canConductMatches, isAdmin } from "../../utils/roleUtils";
 import { normalizeErrorMessage } from "../../utils/normalizeErrorMessage";
 import { PANEL_THEME } from "../../theme/panelTheme";
 import AwardAdminPanel from "./AwardAdminPanel";
+import MotmPendingList from "./MotmPendingList";
 import PointRulesModal from "./PointRulesModal";
 import PotmHero, { heroPodium } from "./PotmHero";
 import RankTable from "./RankTable";
@@ -117,6 +118,7 @@ export default function RankingsPage() {
     const loginInfo = useSelector(selectLoginInfo);
     const roles = loginInfo.roles || [];
     const admin = isAdmin(roles);
+    const runsMatches = canConductMatches(roles);
     const meId = Number(loginInfo.userId) || undefined;
     const photos = usePlayerPhotos();
     const [rulesOpen, setRulesOpen] = useState(false);
@@ -281,6 +283,8 @@ export default function RankingsPage() {
                                 className="rk-pill-select"
                             />
                         )}
+                        {/* For whoever runs matches: ties waiting for a Man of the Match pick, while there are any. */}
+                        {runsMatches && <MotmPendingList onOpen={(matchId) => navigate(`/fixtures/${matchId}`)} />}
                         <Button className="rk-tool" icon={<QuestionCircleOutlined />} onClick={() => setRulesOpen(true)}>
                             How points work
                         </Button>
@@ -309,6 +313,7 @@ export default function RankingsPage() {
                         photos={photos}
                         meId={meId}
                         onPlayer={(id, forMonth) => openPlayer(id, forMonth ?? null)}
+                        onMatch={(matchId) => navigate(`/fixtures/${matchId}`)}
                         onTab={openTab}
                     />
                 ) : tab === "potm" ? (

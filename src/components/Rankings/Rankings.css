@@ -818,6 +818,61 @@
     padding: 14px 16px 6px;
 }
 
+/* Matches waiting for a Man of the Match pick: the toolbar's call to act, and its list. */
+.rk-head__tools .rk-tool--alert.ant-btn {
+    border-color: rgba(245, 184, 61, 0.75);
+    box-shadow:
+        0 2px 8px rgba(0, 0, 0, 0.3),
+        0 0 12px rgba(245, 184, 61, 0.25);
+}
+
+.rk-tool__count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #1A1405;
+    border-radius: 999px;
+    background: #F5B83D;
+}
+
+.rk-pending {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.rk-pending__row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid rgba(198, 161, 91, 0.25);
+    border-radius: 8px;
+}
+
+.rk-pending__what {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.rk-pending__what small {
+    opacity: 0.7;
+}
+
+/* A shared Man of the Match: each winner's badge tucked a little behind the one before. */
+.rk-shared-badge {
+    margin-left: -16px;
+}
+
 .rk-award__kicker {
     display: block;
     font-size: 11px;

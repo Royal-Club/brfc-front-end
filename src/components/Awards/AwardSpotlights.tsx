@@ -2,10 +2,10 @@ import React, { ReactNode } from "react";
 import { Spin } from "antd";
 import { TrophyFilled } from "@ant-design/icons";
 import { useGetLatestDayMotmQuery, useGetPeriodAwardsQuery } from "../../state/features/points/pointsSlice";
-import { AwardPeriod, IPeriodAward, IRankingRow, IRecentMotm } from "../../state/features/points/pointsTypes";
+import { AwardPeriod, IMatchDayMatch, IPeriodAward, IRankingRow, IRecentMotm } from "../../state/features/points/pointsTypes";
 import { parseServerDate } from "../../utils/matchTime";
 import { Face } from "../Rankings/RankingRows";
-import { clubMonthOf, currentClubMonth } from "../Rankings/pointsUtils";
+import { andList, clubMonthOf, currentClubMonth } from "../Rankings/pointsUtils";
 import { AwardArt, ArtScene } from "../Rankings/SportArt";
 import { BallIcon, BootIcon, ScoreboardIcon } from "../Rankings/SportIcons";
 import AwardBadge from "./AwardBadge";
@@ -226,7 +226,7 @@ export const resultLine = (m: IRecentMotm) => {
 };
 
 /** "Match 3", or null for a match without a number. */
-export const matchLabel = (m: Pick<IRecentMotm, "matchOrder">) => (m.matchOrder ? `Match ${m.matchOrder}` : null);
+export const matchLabel = (m: { matchOrder: number | null }) => (m.matchOrder ? `Match ${m.matchOrder}` : null);
 
 /** "1 match", "6 matches". */
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -237,45 +237,114 @@ const monthOfMatch = (m: IRecentMotm) => {
     return played ? clubMonthOf(played) : currentClubMonth();
 };
 
+/** "1–1", with the shootout after it: "1–1 (4–3 p)". From the home side. */
+export const dayScore = (m: IMatchDayMatch) => {
+    const pens = m.homePenalties != null && m.awayPenalties != null ? ` (${m.homePenalties}–${m.awayPenalties} p)` : "";
+    return `${m.homeScore}–${m.awayScore}${pens}`;
+};
+
+/** "Royal Blue 1–1 Royal Gold". */
+export const dayScoreLine = (m: IMatchDayMatch) => `${m.homeTeamName} ${dayScore(m)} ${m.awayTeamName}`;
+
+/** The match's number on a tab across the foot of the face. */
+const OrderTag = ({ order }: { order: number | null }) =>
+    order ? (
+        <span className="as__order" aria-hidden>
+            M{order}
+        </span>
+    ) : null;
+
 /**
- * One match's Man of the Match on the day's card: their face tagged with the match's number, their
- * name and the result from their side. The teams, their numbers and the tournament are on hover.
+ * One match of the day on the card, wherever its Man of the Match stands:
+ * <ul>
+ *     <li>decided: the winner's face, name and the result from their side; opens their points;</li>
+ *     <li>shared: the faces of everyone sharing it, their names and the score; opens the match;</li>
+ *     <li>waiting for a pick, or nobody to choose from: a blank face and the score; opens the match,
+ *     where whoever runs matches makes the pick.</li>
+ * </ul>
+ * The teams, the score and the tournament are on hover.
  */
-function MatchMotm({ motm, photo, onOpen }: { motm: IRecentMotm; photo?: string; onOpen: () => void }) {
-    const label = matchLabel(motm);
-    const numbers = `${plural(motm.goals, "goal", "goals")}, ${plural(motm.assists, "assist", "assists")}`;
+function DayMatchTile({
+    match,
+    photos,
+    onPlayer,
+    onMatch,
+}: {
+    match: IMatchDayMatch;
+    photos: Photos;
+    onPlayer: (playerId: number, month: string) => void;
+    onMatch: (matchId: number) => void;
+}) {
+    const label = matchLabel(match);
+    const of = label ? `of ${label}` : "of the Match";
+    const [sole] = match.winners;
+    const shared = match.winners.length > 1;
+
+    if (sole && !shared) {
+        const numbers = `${plural(sole.goals, "goal", "goals")}, ${plural(sole.assists, "assist", "assists")}`;
+        return (
+            <li className="as__pick-item">
+                <button
+                    type="button"
+                    className="as__pick"
+                    onClick={() => onPlayer(sole.playerId, monthOfMatch(sole))}
+                    aria-label={`${sole.playerName}, Man ${of}: ${scoreLine(sole)}`}
+                    title={[label, scoreLine(sole), numbers, sole.tournamentName].filter(Boolean).join(" · ")}
+                >
+                    <span className="as__face">
+                        <Face src={photos[sole.playerId]} name={sole.playerName} size={36} />
+                        <OrderTag order={match.matchOrder} />
+                    </span>
+                    <span className="as__pick-name">{sole.playerName}</span>
+                    <span className="as__pick-result">{resultLine(sole)}</span>
+                </button>
+            </li>
+        );
+    }
+
+    const names = andList(match.winners.map((w) => w.playerName));
+    const waiting = match.status === "TIE_PENDING";
+    const state = shared ? names : waiting ? "Decision needed" : "No players";
+    const spoken = shared
+        ? `${names} share Man ${of}: ${dayScoreLine(match)}`
+        : waiting
+          ? `Man ${of} not decided yet, players level: ${dayScoreLine(match)}`
+          : `No Man ${of}, nobody on the team sheets: ${dayScoreLine(match)}`;
     return (
         <li className="as__pick-item">
             <button
                 type="button"
-                className="as__pick"
-                onClick={onOpen}
-                aria-label={`${motm.playerName}, Man of ${label ?? "the Match"}: ${scoreLine(motm)}`}
-                title={[label, scoreLine(motm), numbers, motm.tournamentName].filter(Boolean).join(" · ")}
+                className={`as__pick${shared ? " as__pick--shared" : " as__pick--open"}`}
+                onClick={() => onMatch(match.matchId)}
+                aria-label={spoken}
+                title={[label, dayScoreLine(match), shared ? `Shared by ${names}` : state, match.tournamentName].filter(Boolean).join(" · ")}
             >
-                <span className="as__face">
-                    <Face src={photo} name={motm.playerName} size={36} />
-                    {motm.matchOrder ? (
-                        <span className="as__order" aria-hidden>
-                            M{motm.matchOrder}
+                <span className={`as__face${shared ? " as__face--shared" : " as__face--open"}`}>
+                    {shared ? (
+                        match.winners.slice(0, 3).map((w) => <Face key={w.playerId} src={photos[w.playerId]} name={w.playerName} size={32} />)
+                    ) : (
+                        <span className="as__blank" aria-hidden>
+                            {waiting ? "?" : "–"}
                         </span>
-                    ) : null}
+                    )}
+                    <OrderTag order={match.matchOrder} />
                 </span>
-                <span className="as__pick-name">{motm.playerName}</span>
-                <span className="as__pick-result">{resultLine(motm)}</span>
+                <span className={`as__pick-name${waiting ? " as__pick-name--waiting" : ""}`}>{state}</span>
+                <span className="as__pick-result">{shared ? `Shared · ${dayScore(match)}` : dayScore(match)}</span>
             </button>
         </li>
     );
 }
 
 /**
- * Every Man of the Match of the latest match day, one for each match in the order they were played:
- * a session plays several matches, and each has its own.
+ * Every match of the latest match day with its Man of the Match, in the order they were played:
+ * a session plays several matches and each has its own, so the ones still waiting for a pick are
+ * shown too.
  */
-function MotmSpotlight({ photos, onPlayer }: { photos: Photos; onPlayer: (playerId: number, month: string) => void }) {
+function MotmSpotlight({ photos, onPlayer, onMatch }: Props) {
     const { data: day, isLoading, isError } = useGetLatestDayMotmQuery();
-    const men = day?.menOfTheMatch ?? [];
-    const awaiting = day ? Math.max(0, day.matchesCounted - men.length) : 0;
+    const matches = day?.matches ?? [];
+    const waiting = matches.filter((m) => m.status === "TIE_PENDING").length;
 
     return (
         <Spotlight
@@ -284,24 +353,19 @@ function MotmSpotlight({ photos, onPlayer }: { photos: Photos; onPlayer: (player
             scene="net"
             loading={isLoading}
             error={isError}
-            empty={day && men.length > 0 ? null : "No Man of the Match decided yet."}
+            empty={day && matches.length > 0 ? null : "No completed match day yet."}
             list
         >
             {day && (
                 <div className="as__day">
                     <span className="as__when">
-                        {dayHeading(day.day)} · {plural(day.matchesCounted, "match", "matches")}
-                        {awaiting > 0 && <span className="as__awaiting"> · {awaiting} awaiting a pick</span>}
+                        {dayHeading(day.day)} · {plural(matches.length, "match", "matches")}
+                        {waiting > 0 && <span className="as__awaiting"> · {waiting} to be decided</span>}
                         <PeriodState state={day} pending="More of the day's matches to play" />
                     </span>
                     <ol className="as__picks" aria-label="Each match's Man of the Match">
-                        {men.map((motm) => (
-                            <MatchMotm
-                                key={motm.matchId}
-                                motm={motm}
-                                photo={photos[motm.playerId]}
-                                onOpen={() => onPlayer(motm.playerId, monthOfMatch(motm))}
-                            />
+                        {matches.map((match) => (
+                            <DayMatchTile key={match.matchId} match={match} photos={photos} onPlayer={onPlayer} onMatch={onMatch} />
                         ))}
                     </ol>
                 </div>
@@ -314,18 +378,20 @@ interface Props {
     photos: Photos;
     /** Opens the player's points, at the month the award was won in. */
     onPlayer: (playerId: number, month: string) => void;
+    /** Opens a match's page: its Man of the Match in full, and the pick for whoever runs matches. */
+    onMatch: (matchId: number) => void;
 }
 
 /**
  * The latest awards side by side: Player of the Day and Player of the Week, each the winner on their
  * badge with the numbers that won it, and the latest match day's Men of the Match, one per match.
  */
-export default function AwardSpotlights({ photos, onPlayer }: Props) {
+export default function AwardSpotlights({ photos, onPlayer, onMatch }: Props) {
     return (
         <div className="as-row">
             <PeriodSpotlight period="DAY" photos={photos} onPlayer={onPlayer} />
             <PeriodSpotlight period="WEEK" photos={photos} onPlayer={onPlayer} />
-            <MotmSpotlight photos={photos} onPlayer={onPlayer} />
+            <MotmSpotlight photos={photos} onPlayer={onPlayer} onMatch={onMatch} />
         </div>
     );
 }

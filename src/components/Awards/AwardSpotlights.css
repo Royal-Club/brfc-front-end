@@ -310,10 +310,13 @@
     outline: none;
 }
 
-/* The face in a gold ring, the match's number on a tab across its foot. */
+/* The face in a gold ring, the match's number on a tab across its foot. Every kind of face takes
+   the same height, so the names and results of all the tiles line up. */
 .as__face {
     position: relative;
     display: inline-flex;
+    align-items: center;
+    height: 36px;
     border-radius: 50%;
     box-shadow: 0 0 0 2px var(--as-accent), 0 0 10px -2px var(--as-accent);
 }
@@ -333,6 +336,44 @@
     text-shadow: none;
     border-radius: 999px;
     background: linear-gradient(180deg, #FFE08A 0%, #F2C94C 60%, #C9971E 100%);
+}
+
+/* Shared: the faces side by side, each tucked behind the one before. */
+.as__face--shared {
+    gap: 0;
+    box-shadow: none;
+}
+
+.as__face--shared > .ant-avatar {
+    box-shadow: 0 0 0 2px var(--as-accent);
+}
+
+/* The rings just touching, so the initials of a face without a photo still read. */
+.as__face--shared > .ant-avatar + .ant-avatar {
+    margin-left: -4px;
+}
+
+/* No Man of the Match yet: an empty face in a dashed ring, asking. */
+.as__face--open {
+    box-shadow: none;
+}
+
+.as__blank {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 36px;
+    height: 36px;
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--as-accent);
+    border: 2px dashed color-mix(in srgb, var(--as-accent) 75%, transparent);
+    border-radius: 50%;
+    background: rgba(11, 20, 48, 0.75);
+}
+
+.as__pick-name--waiting {
+    color: #F5B83D;
 }
 
 /* Up to two lines, so a long name keeps its surname; both lines kept, so the results line up. */

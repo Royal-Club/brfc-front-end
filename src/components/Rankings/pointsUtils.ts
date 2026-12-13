@@ -46,6 +46,10 @@ export const recentMonths = (count: number, from = currentClubMonth()): string[]
 
 export const signed = (n: number): string => (n > 0 ? `+${n}` : `${n}`);
 
+/** "Ann", "Ann & Ben", "Ann, Ben & Cal": players sharing an award. */
+export const andList = (names: string[]): string =>
+    names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
+
 /** What a player has done, counted from their point breakdown. */
 export interface PlayerRecord {
     matches: number;

@@ -1,8 +1,8 @@
 import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { AwardPeriod, IMatchDayMotm, IRecentMotm } from "../../state/features/points/pointsTypes";
+import { AwardPeriod, IMatchDayMatch, IMatchDayMotm, IRecentMotm } from "../../state/features/points/pointsTypes";
 import { loaded, periodAward, rankingRow } from "../Rankings/testFixtures";
-import AwardSpotlights, { RECENT_DAYS, matchLabel, resultLine, scoreLine } from "./AwardSpotlights";
+import AwardSpotlights, { RECENT_DAYS, dayScore, matchLabel, resultLine, scoreLine } from "./AwardSpotlights";
 
 const mockPeriods = jest.fn();
 const mockMotm = jest.fn();
@@ -36,28 +36,58 @@ const MOTM: IRecentMotm = {
     motmPoints: 3,
 };
 
-/** A Monday session, 30 Nov, of three matches: Rafid the Man of the first and the last. */
+const AYAN_MOTM: IRecentMotm = {
+    ...MOTM,
+    playerId: 12,
+    playerName: "Ayan Chowdhury",
+    teamName: "Royal Gold",
+    opponentName: "Royal Blue",
+};
+
+/** A match of the day from the home side, Royal Blue. */
+const dayMatch = (matchId: number, matchOrder: number | null, extra: Partial<IMatchDayMatch>): IMatchDayMatch => ({
+    matchId,
+    matchDate: "2026-11-30T13:00:00",
+    matchOrder,
+    tournamentId: 2,
+    tournamentName: "Weekly session",
+    homeTeamName: "Royal Blue",
+    awayTeamName: "Royal Gold",
+    homeScore: 0,
+    awayScore: 0,
+    homePenalties: null,
+    awayPenalties: null,
+    status: "AUTO",
+    winners: [],
+    ...extra,
+});
+
+/**
+ * A Monday session, 30 Nov, of four matches: Rafid wins the first and the last, Rafid and Ayan
+ * share the second, and the third still waits for a pick.
+ */
 const DAY: IMatchDayMotm = {
     day: "2026-11-30",
     timeZone: "Asia/Dhaka",
     decided: true,
     live: false,
-    matchesCounted: 3,
-    menOfTheMatch: [
-        { ...MOTM, matchId: 5, matchOrder: 1, matchDate: "2026-11-30T13:00:00", teamScore: 3, opponentScore: 1 },
-        {
-            ...MOTM,
-            matchId: 6,
-            matchOrder: 2,
-            matchDate: "2026-11-30T14:00:00",
-            playerId: 12,
-            playerName: "Ayan Chowdhury",
-            teamName: "Royal Gold",
-            opponentName: "Royal Blue",
-            teamScore: 1,
-            opponentScore: 1,
-        },
-        MOTM,
+    matches: [
+        dayMatch(5, 1, {
+            homeScore: 3,
+            awayScore: 1,
+            winners: [{ ...MOTM, matchId: 5, matchOrder: 1, matchDate: "2026-11-30T13:00:00", teamScore: 3, opponentScore: 1 }],
+        }),
+        dayMatch(6, 2, {
+            homeScore: 1,
+            awayScore: 1,
+            status: "ADMIN_SHARED",
+            winners: [
+                { ...MOTM, matchId: 6, teamScore: 1, opponentScore: 1 },
+                { ...AYAN_MOTM, matchId: 6, teamScore: 1, opponentScore: 1 },
+            ],
+        }),
+        dayMatch(7, 3, { status: "TIE_PENDING" }),
+        dayMatch(8, 4, { matchDate: MOTM.matchDate, homeScore: 4, awayScore: 2, winners: [{ ...MOTM, matchId: 8, matchOrder: 4 }] }),
     ],
 };
 
@@ -76,7 +106,7 @@ beforeEach(() => {
 describe("AwardSpotlights", () => {
     it("asks for the latest day (shared with the history), week and match day's Men of the Match", () => {
         serve({});
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
         expect(mockPeriods).toHaveBeenCalledWith({ period: "DAY", limit: RECENT_DAYS });
         expect(mockPeriods).toHaveBeenCalledWith({ period: "WEEK", limit: 1 });
         expect(mockMotm).toHaveBeenCalled();
@@ -84,7 +114,7 @@ describe("AwardSpotlights", () => {
 
     it("shows the latest Player of the Day with the numbers that won it", () => {
         serve({ DAY: loaded([periodAward("DAY", "2026-12-11", "2026-12-11", [RAFID])]) });
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
 
         const day = card("Player of the Day");
         expect(within(day).getByText("Fri, 11 Dec 2026")).toBeInTheDocument();
@@ -100,7 +130,7 @@ describe("AwardSpotlights", () => {
 
     it("names every joint winner of a week still running", () => {
         serve({ WEEK: loaded([periodAward("WEEK", "2026-12-07", "2026-12-13", [RAFID, AYAN], { decided: false })]) });
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
 
         const week = card("Player of the Week");
         expect(within(week).getByText("7–13 Dec 2026")).toBeInTheDocument();
@@ -114,94 +144,107 @@ describe("AwardSpotlights", () => {
 
     it("shows a match day being played as live", () => {
         serve({ DAY: loaded([periodAward("DAY", "2026-12-11", "2026-12-11", [RAFID], { decided: false, live: true })]) });
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
         expect(within(card("Player of the Day")).getByText("Live")).toBeInTheDocument();
     });
 
-    it("shows the Man of the Match of every match of the latest day, in the order they were played", () => {
+    it("shows every match of the latest day in the order played, wherever its Man of the Match stands", () => {
         serve({}, loaded(DAY));
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
 
         const motm = card("Men of the Match");
-        // The match day, and how many matches it had: one Man of the Match each.
-        expect(motm).toHaveTextContent("Mon, 30 Nov 2026 · 3 matches");
-        const picks = within(within(motm).getByRole("list", { name: "Each match's Man of the Match" })).getAllByRole("button");
-        expect(picks.map((b) => b.getAttribute("aria-label"))).toEqual([
+        // The match day, how many matches it had, and how many still wait for a pick.
+        expect(motm).toHaveTextContent("Mon, 30 Nov 2026 · 4 matches · 1 to be decided");
+        const tiles = within(within(motm).getByRole("list", { name: "Each match's Man of the Match" })).getAllByRole("button");
+        expect(tiles.map((b) => b.getAttribute("aria-label"))).toEqual([
             "Rafid Hasan, Man of Match 1: Royal Blue 3–1 Royal Gold",
-            "Ayan Chowdhury, Man of Match 2: Royal Gold 1–1 Royal Blue",
-            "Rafid Hasan, Man of Match 3: Royal Blue 4–2 Royal Gold",
+            "Rafid Hasan & Ayan Chowdhury share Man of Match 2: Royal Blue 1–1 Royal Gold",
+            "Man of Match 3 not decided yet, players level: Royal Blue 0–0 Royal Gold",
+            "Rafid Hasan, Man of Match 4: Royal Blue 4–2 Royal Gold",
         ]);
-        // Each face (initials without a photo) tagged with its match, then the result from the winner's side.
-        expect(picks.map((b) => b.textContent)).toEqual([
-            "RHM1Rafid HasanWon 3–1",
-            "ACM2Ayan ChowdhuryDrew 1–1",
-            "RHM3Rafid HasanWon 4–2",
-        ]);
+        // Decided: the face (initials without a photo) tagged with the match, then the result from the winner's side.
+        expect(tiles[0]).toHaveTextContent(/^RHM1Rafid HasanWon 3–1$/);
+        // Shared: both faces, both names and the score.
+        expect(tiles[1]).toHaveTextContent(/^RHACM2Rafid Hasan & Ayan ChowdhuryShared · 1–1$/);
+        // Waiting: a question in place of a face.
+        expect(tiles[2]).toHaveTextContent(/^\?M3Decision needed0–0$/);
         // The teams, the numbers and the tournament on hover.
-        expect(picks[2]).toHaveAttribute("title", "Match 3 · Royal Blue 4–2 Royal Gold · 2 goals, 1 assist · Weekly session");
+        expect(tiles[3]).toHaveAttribute("title", "Match 4 · Royal Blue 4–2 Royal Gold · 2 goals, 1 assist · Weekly session");
+        expect(tiles[2]).toHaveAttribute("title", "Match 3 · Royal Blue 0–0 Royal Gold · Decision needed · Weekly session");
+        expect(tiles[1]).toHaveAttribute("title", "Match 2 · Royal Blue 1–1 Royal Gold · Shared by Rafid Hasan & Ayan Chowdhury · Weekly session");
         expect(within(motm).queryByText(/in progress|live/i)).toBeNull();
     });
 
-    it("opens a Man of the Match at the club month of their match", () => {
+    it("opens a Man of the Match at the club month of their match, and a shared or waiting match at its page", () => {
         serve({}, loaded(DAY));
         const onPlayer = jest.fn();
-        render(<AwardSpotlights photos={{}} onPlayer={onPlayer} />);
+        const onMatch = jest.fn();
+        render(<AwardSpotlights photos={{}} onPlayer={onPlayer} onMatch={onMatch} />);
 
-        const [first, , last] = within(card("Men of the Match")).getAllByRole("button");
+        const [first, shared, waiting, last] = within(card("Men of the Match")).getAllByRole("button");
         fireEvent.click(first);
         expect(onPlayer).toHaveBeenLastCalledWith(11, "2026-11");
         // Past midnight in Dhaka the match is December's, though its match day is still 30 Nov.
         fireEvent.click(last);
         expect(onPlayer).toHaveBeenLastCalledWith(11, "2026-12");
+        // The match page shows a shared award in full, and is where the pick is made.
+        fireEvent.click(shared);
+        expect(onMatch).toHaveBeenLastCalledWith(6);
+        fireEvent.click(waiting);
+        expect(onMatch).toHaveBeenLastCalledWith(7);
+        expect(onPlayer).toHaveBeenCalledTimes(2);
     });
 
-    it("says how many of the day's matches still wait for a Man of the Match to be picked", () => {
-        serve({}, loaded({ ...DAY, matchesCounted: 4 }));
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} />);
-        expect(card("Men of the Match")).toHaveTextContent("Mon, 30 Nov 2026 · 4 matches · 1 awaiting a pick");
+    it("shows a match nobody played in as having no Man of the Match", () => {
+        serve({}, loaded({ ...DAY, matches: [dayMatch(9, 1, { status: "NO_CANDIDATES" })] }));
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
+
+        const tile = within(card("Men of the Match")).getByRole("button");
+        expect(tile).toHaveAccessibleName("No Man of Match 1, nobody on the team sheets: Royal Blue 0–0 Royal Gold");
+        expect(tile).toHaveTextContent("No players");
+        expect(card("Men of the Match")).toHaveTextContent("1 match");
+        expect(card("Men of the Match")).not.toHaveTextContent("to be decided");
     });
 
     it("shows a match day still being played as in progress, or live while a match is on", () => {
         serve({}, loaded({ ...DAY, decided: false }));
-        const { unmount } = render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} />);
+        const { unmount } = render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
         expect(within(card("Men of the Match")).getByText("In progress")).toHaveAttribute("title", "More of the day's matches to play");
         unmount();
 
         serve({}, loaded({ ...DAY, decided: false, live: true }));
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
         expect(within(card("Men of the Match")).getByText("Live")).toBeInTheDocument();
     });
 
     it("leaves the match's number off a match without one", () => {
-        serve({}, loaded({ ...DAY, matchesCounted: 1, menOfTheMatch: [{ ...MOTM, matchOrder: null }] }));
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} />);
+        serve({}, loaded({ ...DAY, matches: [dayMatch(8, null, { homeScore: 4, awayScore: 2, winners: [{ ...MOTM, matchOrder: null }] })] }));
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
 
         const pick = within(card("Men of the Match")).getByRole("button");
         expect(pick).toHaveAccessibleName("Rafid Hasan, Man of the Match: Royal Blue 4–2 Royal Gold");
         expect(pick).toHaveTextContent(/^RHRafid HasanWon 4–2$/);
-        expect(card("Men of the Match")).toHaveTextContent("1 match");
     });
 
     it("opens a period winner at the month of the award", () => {
         serve({ DAY: loaded([periodAward("DAY", "2026-11-30", "2026-11-30", [RAFID])]) });
         const onPlayer = jest.fn();
-        render(<AwardSpotlights photos={{}} onPlayer={onPlayer} />);
+        render(<AwardSpotlights photos={{}} onPlayer={onPlayer} onMatch={jest.fn()} />);
         fireEvent.click(within(card("Player of the Day")).getByRole("button", { name: "Rafid Hasan" }));
         expect(onPlayer).toHaveBeenCalledWith(11, "2026-11");
     });
 
     it("waits for the first of each award", () => {
         serve({});
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
         expect(within(card("Player of the Day")).getByText("No completed match day yet.")).toBeInTheDocument();
         expect(within(card("Player of the Week")).getByText("No completed week yet.")).toBeInTheDocument();
-        expect(within(card("Men of the Match")).getByText("No Man of the Match decided yet.")).toBeInTheDocument();
+        expect(within(card("Men of the Match")).getByText("No completed match day yet.")).toBeInTheDocument();
     });
 
-    it("waits while every match of the day still waits for its pick", () => {
-        serve({}, loaded({ ...DAY, matchesCounted: 2, menOfTheMatch: [] }));
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} />);
-        expect(within(card("Men of the Match")).getByText("No Man of the Match decided yet.")).toBeInTheDocument();
+    it("writes a match's score from the home side, the shootout after it", () => {
+        expect(dayScore(dayMatch(1, 1, { homeScore: 2, awayScore: 1 }))).toBe("2–1");
+        expect(dayScore(dayMatch(1, 1, { homeScore: 1, awayScore: 1, homePenalties: 4, awayPenalties: 3 }))).toBe("1–1 (4–3 p)");
     });
 
     it("names a match by its number", () => {

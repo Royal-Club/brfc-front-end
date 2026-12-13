@@ -163,16 +163,18 @@ interface Props {
     photos: Photos;
     meId?: number;
     onPlayer: (playerId: number, month?: string | null) => void;
+    /** Opens a match's page. */
+    onMatch: (matchId: number) => void;
     onTab: (tab: RankingCategory | "potm", awardMonth?: string) => void;
 }
 
 /**
  * The club's dashboard, a night at the stadium: Player of the Month on a stage (the race so far
  * while the month runs, the winners once published) with the chase for first beside it; the month
- * in numbers; the latest Player of the Day, of the Week and Man of the Match; then the leaderboard,
+ * in numbers; the latest Player of the Day and of the Week, and the latest match day's Men of the Match; then the leaderboard,
  * the club's trend and season, and the Players of the Day before.
  */
-export default function RankingsOverview({ month, board, onBoard, awards, photos, meId, onPlayer, onTab }: Props) {
+export default function RankingsOverview({ month, board, onBoard, awards, photos, meId, onPlayer, onMatch, onTab }: Props) {
     const running = month === currentClubMonth();
     const season = month.slice(0, 4);
     const { data: monthRankings, isFetching: monthLoading } = useGetRankingsQuery({ month });
@@ -213,7 +215,7 @@ export default function RankingsOverview({ month, board, onBoard, awards, photos
                 }
             />
             <MonthTiles month={month} rankings={monthRankings} previous={previous} />
-            <AwardSpotlights photos={photos} onPlayer={onPlayer} />
+            <AwardSpotlights photos={photos} onPlayer={onPlayer} onMatch={onMatch} />
             <div className="rk-ov__grid">
                 <Leaderboard
                     rankings={boardRankings}

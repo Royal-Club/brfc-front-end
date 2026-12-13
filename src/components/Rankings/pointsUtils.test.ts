@@ -1,6 +1,7 @@
 import { IRankingRow } from "../../state/features/points/pointsTypes";
 import {
     CATEGORIES,
+    andList,
     cardWeight,
     groupMatchesByMonth,
     leadingMonths,
@@ -171,5 +172,14 @@ describe("a player's record", () => {
         expect(perMatch(3, 0)).toBe("0.00");
         expect(percentOfMatches(10, 32)).toBe(31);
         expect(percentOfMatches(1, 0)).toBe(0);
+    });
+});
+
+describe("a list of names", () => {
+    it("joins the last with an ampersand and the rest with commas", () => {
+        expect(andList([])).toBe("");
+        expect(andList(["Ann"])).toBe("Ann");
+        expect(andList(["Ann", "Ben"])).toBe("Ann & Ben");
+        expect(andList(["Ann", "Ben", "Cal"])).toBe("Ann, Ben & Cal");
     });
 });

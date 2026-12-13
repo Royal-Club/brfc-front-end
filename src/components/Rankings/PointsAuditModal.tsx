@@ -7,6 +7,7 @@ import { monthLabel } from "./pointsUtils";
 
 const ACTION_LABEL: Record<PointsAuditAction, string> = {
     MOTM_SELECTED: "Man of the Match chosen",
+    MOTM_SHARED: "Man of the Match shared",
     MOTM_OVERRIDDEN: "Man of the Match overridden",
     MOTM_RESET: "Back to the rules",
     MOTM_PICK_LAPSED: "Earlier pick no longer applies",
