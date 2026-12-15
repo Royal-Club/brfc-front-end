@@ -1,6 +1,6 @@
 import React, { ReactNode } from "react";
 import { Spin } from "antd";
-import { TrophyFilled } from "@ant-design/icons";
+import { OrderedListOutlined, RightOutlined, TrophyFilled } from "@ant-design/icons";
 import { useGetLatestDayMotmQuery, useGetPeriodAwardsQuery } from "../../state/features/points/pointsSlice";
 import { AwardPeriod, IMatchDayMatch, IPeriodAward, IRankingRow, IRecentMotm } from "../../state/features/points/pointsTypes";
 import { parseServerDate } from "../../utils/matchTime";
@@ -10,6 +10,7 @@ import { AwardArt, ArtScene } from "../Rankings/SportArt";
 import { BallIcon, BootIcon, ScoreboardIcon } from "../Rankings/SportIcons";
 import AwardBadge from "./AwardBadge";
 import { dayHeading, weekLabel } from "./awardDates";
+import type { RankingTarget } from "./PeriodRanking";
 import "./AwardSpotlights.css";
 
 type Photos = Record<number, string | undefined>;
@@ -54,6 +55,7 @@ function Spotlight({
     error,
     empty,
     list,
+    action,
     children,
 }: {
     title: string;
@@ -65,6 +67,8 @@ function Spotlight({
     empty: string | null;
     /** Several winners across the card rather than one beside a badge: the picture steps back behind them. */
     list?: boolean;
+    /** Beside the title. */
+    action?: ReactNode;
     children?: ReactNode;
 }) {
     return (
@@ -73,6 +77,7 @@ function Spotlight({
             <div className="as__head">
                 <TrophyFilled className="as__cup" aria-hidden />
                 <h2>{title}</h2>
+                {action}
             </div>
             {loading ? (
                 <div className="as__empty">
@@ -90,7 +95,7 @@ function Spotlight({
 }
 
 /** Live while one of its matches is played; still running until what is left of it is played. */
-function PeriodState({ state, pending }: { state: Pick<IPeriodAward, "decided" | "live">; pending: string }) {
+export function PeriodState({ state, pending }: { state: Pick<IPeriodAward, "decided" | "live">; pending: string }) {
     if (state.decided) return null;
     if (state.live)
         return (
@@ -126,12 +131,24 @@ function Names({ rows, onOpen }: { rows: Array<Pick<IRankingRow, "playerId" | "p
     );
 }
 
-const PERIODS: Record<
+/** Each period's award: its card, and the title of its whole ranking. */
+export const PERIODS: Record<
     AwardPeriod,
-    { title: string; badge: string; tag: string; tone: "gold" | "blue"; scene: ArtScene; pending: string; empty: string; limit: number }
+    {
+        title: string;
+        ranking: string;
+        badge: string;
+        tag: string;
+        tone: "gold" | "blue";
+        scene: ArtScene;
+        pending: string;
+        empty: string;
+        limit: number;
+    }
 > = {
     DAY: {
         title: "Player of the Day",
+        ranking: "Day Ranking",
         badge: "PLAYER_OF_THE_DAY",
         tag: "Day",
         tone: "gold",
@@ -142,6 +159,7 @@ const PERIODS: Record<
     },
     WEEK: {
         title: "Player of the Week",
+        ranking: "Week Ranking",
         badge: "PLAYER_OF_THE_WEEK",
         tag: "Week",
         tone: "blue",
@@ -152,8 +170,15 @@ const PERIODS: Record<
     },
 };
 
-/** The latest Player of the Day or of the Week. */
-function PeriodSpotlight({ period, photos, onPlayer }: { period: AwardPeriod; photos: Photos; onPlayer: (playerId: number, month: string) => void }) {
+/** The points a period was won with, beside the winner's name: joint winners are level on them. */
+const Points = ({ points }: { points: number }) => (
+    <span className="as__pts">
+        <b>{points}</b> {Math.abs(points) === 1 ? "pt" : "pts"}
+    </span>
+);
+
+/** The latest Player of the Day or of the Week, with the way to everyone's place in it. */
+function PeriodSpotlight({ period, photos, onPlayer, onRanking }: { period: AwardPeriod } & Omit<Props, "onMatch">) {
     const meta = PERIODS[period];
     const { data, isLoading, isError } = useGetPeriodAwardsQuery({ period, limit: meta.limit });
     const latest = data?.[0];
@@ -169,6 +194,21 @@ function PeriodSpotlight({ period, photos, onPlayer }: { period: AwardPeriod; ph
             loading={isLoading}
             error={isError}
             empty={!latest || !first ? meta.empty : null}
+            action={
+                // Beside the title, clear of the picture: everyone's place in the period.
+                latest &&
+                first && (
+                    <button
+                        type="button"
+                        className="as__more"
+                        onClick={() => onRanking({ period, day: latest.firstDay, days: (data ?? []).map((p) => p.firstDay) })}
+                        aria-label={meta.ranking}
+                        title={`${meta.ranking}: everyone's points`}
+                    >
+                        <OrderedListOutlined aria-hidden /> Ranking <RightOutlined className="as__more-go" aria-hidden />
+                    </button>
+                )
+            }
         >
             {latest && first && (
                 <>
@@ -188,23 +228,13 @@ function PeriodSpotlight({ period, photos, onPlayer }: { period: AwardPeriod; ph
                         </span>
                         <span className="as__line">
                             <Names rows={winners} onOpen={(id) => onPlayer(id, monthOf(latest))} />
+                            <Points points={first.points} />
                             {winners.length > 1 && <span className="rk-tie">Shared</span>}
                         </span>
-                        {/* A day is told by what was done in it; a week by the points it added up to. */}
                         <span className="as__stats">
-                            {period === "WEEK" ? (
-                                <>
-                                    <Stat value={first.points} one="Pt" many="Pts" />
-                                    <Stat value={first.goals} one="Goal" />
-                                    <Stat value={first.assists} one="Assist" />
-                                </>
-                            ) : (
-                                <>
-                                    <Stat icon={GOALS} value={first.goals} one="Goal" />
-                                    <Stat icon={ASSISTS} value={first.assists} one="Assist" />
-                                    <Stat icon={MATCH} value={first.matches} one="Match" many="Matches" />
-                                </>
-                            )}
+                            <Stat icon={GOALS} value={first.goals} one="Goal" />
+                            <Stat icon={ASSISTS} value={first.assists} one="Assist" />
+                            <Stat icon={MATCH} value={first.matches} one="Match" many="Matches" />
                         </span>
                     </div>
                 </>
@@ -342,7 +372,7 @@ function DayMatchTile({
  * a session plays several matches and each has its own, so the ones still waiting for a pick are
  * shown too.
  */
-function MotmSpotlight({ photos, onPlayer, onMatch }: Props) {
+function MotmSpotlight({ photos, onPlayer, onMatch }: Omit<Props, "onRanking">) {
     const { data: day, isLoading, isError } = useGetLatestDayMotmQuery();
     const matches = day?.matches ?? [];
     const waiting = matches.filter((m) => m.status === "TIE_PENDING").length;
@@ -381,17 +411,20 @@ interface Props {
     onPlayer: (playerId: number, month: string) => void;
     /** Opens a match's page: its Man of the Match in full, and the pick for whoever runs matches. */
     onMatch: (matchId: number) => void;
+    /** Opens a day's or a week's whole ranking. */
+    onRanking: (target: RankingTarget) => void;
 }
 
 /**
  * The latest awards side by side: Player of the Day and Player of the Week, each the winner on their
- * badge with the numbers that won it, and the latest match day's Men of the Match, one per match.
+ * badge with the points and numbers that won it and a way to everyone's place, and the latest match
+ * day's Men of the Match, one per match.
  */
-export default function AwardSpotlights({ photos, onPlayer, onMatch }: Props) {
+export default function AwardSpotlights({ photos, onPlayer, onMatch, onRanking }: Props) {
     return (
         <div className="as-row">
-            <PeriodSpotlight period="DAY" photos={photos} onPlayer={onPlayer} />
-            <PeriodSpotlight period="WEEK" photos={photos} onPlayer={onPlayer} />
+            <PeriodSpotlight period="DAY" photos={photos} onPlayer={onPlayer} onRanking={onRanking} />
+            <PeriodSpotlight period="WEEK" photos={photos} onPlayer={onPlayer} onRanking={onRanking} />
             <MotmSpotlight photos={photos} onPlayer={onPlayer} onMatch={onMatch} />
         </div>
     );

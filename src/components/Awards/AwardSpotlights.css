@@ -189,6 +189,66 @@
     cursor: default;
 }
 
+/* The points that won it, beside the name, lit in the card's colour. */
+.as__pts {
+    flex: none;
+    padding: 0 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 20px;
+    white-space: nowrap;
+    color: #0B1430;
+    border-radius: 999px;
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--as-accent) 65%, #FFFFFF) 0%,
+        var(--as-accent) 60%,
+        color-mix(in srgb, var(--as-accent) 80%, #000000) 100%
+    );
+    box-shadow: 0 0 10px -2px var(--as-accent);
+}
+
+.as__pts b {
+    font-size: 13.5px;
+    font-weight: 900;
+}
+
+/* The way to everyone's place in the period, beside the title and clear of the picture. */
+.as__more {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: 4px;
+    padding: 0 10px;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 20px;
+    white-space: nowrap;
+    color: var(--as-accent);
+    border: 1px solid color-mix(in srgb, var(--as-accent) 55%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--as-accent) 12%, rgba(11, 20, 48, 0.7));
+    cursor: pointer;
+}
+
+.as__more-go {
+    font-size: 9px;
+    transition: transform 0.15s ease;
+}
+
+.as__more:hover,
+.as__more:focus-visible {
+    color: #0B1430;
+    background: var(--as-accent);
+    outline: none;
+}
+
+.as__more:hover .as__more-go {
+    transform: translateX(2px);
+}
+
 /* The numbers on one line, set apart by thin rules: "⚽ 3 Goals | 👟 2 Assists | 1 Match".
    Every stat carries its rule on its left; the row is pulled left by one stat's padding and clips its
    left edge, so the stat that starts a line (the first, or one that wrapped) never shows a stray rule. */

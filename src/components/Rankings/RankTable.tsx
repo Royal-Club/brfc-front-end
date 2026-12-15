@@ -80,6 +80,17 @@ export const OVERVIEW_COLUMNS: RankColumn[] = [
     col("MOTM", "Man of the Match awards", (r) => r.motmAwards, 1),
 ];
 
+/** A match day's or a week's table: what each player did in its matches, beside the points it earned. */
+export const PERIOD_COLUMNS: RankColumn[] = [
+    MP(0),
+    col("W-D-L", "Wins, draws and losses", (r) => `${r.wins}-${r.draws}-${r.losses}`, 1),
+    col("G", "Goals", (r) => r.goals, 0),
+    col("A", "Assists", (r) => r.assists, 0),
+    col("MOTM", "Man of the Match awards", (r) => r.motmAwards, 1),
+    col("CS", "Clean sheets", (r) => r.cleanSheets, 2),
+    col("Cards", "Yellow and red cards", (r) => r.yellowCards + r.redCards, 2),
+];
+
 /** How far a player moved since the last match day: up, down, level, or new to the table. */
 export const movementOf = (row: IRankingRow): { kind: "up" | "down" | "same" | "new"; by: number } => {
     if (row.previousRank == null) return { kind: "new", by: 0 };

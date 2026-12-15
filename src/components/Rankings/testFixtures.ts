@@ -45,6 +45,7 @@ export const periodAward = (
     matchesCounted: 6,
     winners,
     leaders: winners,
+    rankings: [],
     ...extra,
 });
 

@@ -7,6 +7,7 @@ import { IMonthlyAward, IRankingRow, IRankings } from "../../state/features/poin
 import { GROUP_LABEL, PositionGroup, positionGroup } from "../../utils/playerStatsUtils";
 import AwardSpotlights from "../Awards/AwardSpotlights";
 import DayAwardHistory from "../Awards/DayAwardHistory";
+import PeriodRanking, { RankingTarget } from "../Awards/PeriodRanking";
 import LitTiles, { LitTile } from "./LitTiles";
 import NextMatchday from "./NextMatchday";
 import PerformanceTrend from "./PerformanceTrend";
@@ -174,7 +175,8 @@ interface Props {
  * the running month, the page's home view); Player of the Month on a stage (the race so far
  * while the month runs, the winners once published) with the chase for first beside it; the month
  * in numbers; the latest Player of the Day and of the Week, and the latest match day's Men of the Match; then the leaderboard,
- * the club's trend and season, and the Players of the Day before.
+ * the club's trend and season, and the Players of the Day before. A day's or a week's whole ranking
+ * opens over the page from its card or its date in the history.
  */
 export default function RankingsOverview({ month, board, onBoard, awards, photos, meId, onPlayer, onMatch, onTab }: Props) {
     const running = month === currentClubMonth();
@@ -183,6 +185,7 @@ export default function RankingsOverview({ month, board, onBoard, awards, photos
     const { data: previous } = useGetRankingsQuery({ month: shiftMonth(month, -1) }, { skip: running });
     const { data: allTime, isFetching: allLoading } = useGetRankingsQuery({ month: null }, { skip: board !== "all" });
     const { data: seasonRankings, isFetching: seasonLoading } = useGetRankingsQuery({ season }, { skip: board !== "season" });
+    const [ranking, setRanking] = useState<RankingTarget | null>(null);
 
     const award = awards.find((a) => a.month === month && a.status === "PUBLISHED") ?? null;
     const podium = heroPodium(month, award, monthRankings?.rows, monthRankings?.matchesCounted ?? 0, running);
@@ -218,7 +221,7 @@ export default function RankingsOverview({ month, board, onBoard, awards, photos
                 }
             />
             <MonthTiles month={month} rankings={monthRankings} previous={previous} />
-            <AwardSpotlights photos={photos} onPlayer={onPlayer} onMatch={onMatch} />
+            <AwardSpotlights photos={photos} onPlayer={onPlayer} onMatch={onMatch} onRanking={setRanking} />
             <div className="rk-ov__grid">
                 <Leaderboard
                     rankings={boardRankings}
@@ -235,8 +238,19 @@ export default function RankingsOverview({ month, board, onBoard, awards, photos
                     <PerformanceTrend month={month} />
                     <TeamStats season={season} />
                 </div>
-                <DayAwardHistory photos={photos} onPlayer={onPlayer} />
+                <DayAwardHistory photos={photos} onPlayer={onPlayer} onRanking={setRanking} />
             </div>
+            {ranking && (
+                <PeriodRanking
+                    // A new target opens fresh, at its own day.
+                    key={`${ranking.period}-${ranking.day}`}
+                    {...ranking}
+                    photos={photos}
+                    meId={meId}
+                    onPlayer={onPlayer}
+                    onClose={() => setRanking(null)}
+                />
+            )}
         </div>
     );
 }

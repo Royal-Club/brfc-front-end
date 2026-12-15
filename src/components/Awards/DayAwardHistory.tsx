@@ -1,10 +1,11 @@
 import React, { useState } from "react";
 import { Spin } from "antd";
-import { ArrowRightOutlined, CalendarOutlined, TrophyFilled } from "@ant-design/icons";
+import { ArrowRightOutlined, CalendarOutlined, OrderedListOutlined, TrophyFilled } from "@ant-design/icons";
 import { useGetPeriodAwardsQuery } from "../../state/features/points/pointsSlice";
 import { Face } from "../Rankings/RankingRows";
 import { RECENT_DAYS, monthOf } from "./AwardSpotlights";
 import { dayHeading } from "./awardDates";
+import type { RankingTarget } from "./PeriodRanking";
 
 type Photos = Record<number, string | undefined>;
 
@@ -15,13 +16,15 @@ interface Props {
     photos: Photos;
     /** Opens the player's points, at the month the award was won in. */
     onPlayer: (playerId: number, month: string) => void;
+    /** Opens a match day's whole ranking. */
+    onRanking: (target: RankingTarget) => void;
 }
 
 /**
- * The Players of the Day, latest first: who won each match day, with the goals, assists and
- * matches behind it. The latest leads in gold.
+ * The Players of the Day, latest first: who won each match day, with the points, goals, assists and
+ * matches behind it, and each day's date opening everyone's place in it. The latest leads in gold.
  */
-export default function DayAwardHistory({ photos, onPlayer }: Props) {
+export default function DayAwardHistory({ photos, onPlayer, onRanking }: Props) {
     const [all, setAll] = useState(false);
     // The same request as the Player of the Day card until more is asked for.
     const { data, isLoading, isFetching, isError } = useGetPeriodAwardsQuery({ period: "DAY", limit: all ? ALL_DAYS : RECENT_DAYS });
@@ -77,20 +80,28 @@ export default function DayAwardHistory({ photos, onPlayer }: Props) {
                                               ))}
                                     </b>
                                     {first && (
-                                        <small title={`${first.points} pts`}>
+                                        <small>
                                             <span aria-hidden>
-                                                {first.goals}G • {first.assists}A • {first.matches}M
+                                                <span className="dh__pts">{first.points} pts</span> • {first.goals}G • {first.assists}A •{" "}
+                                                {first.matches}M
                                             </span>
                                             <span className="rk-sr">
-                                                {`${first.goals} goals, ${first.assists} assists, ${first.matches} ${first.matches === 1 ? "match" : "matches"}, ${first.points} points`}
+                                                {`${first.points} points, ${first.goals} goals, ${first.assists} assists, ${first.matches} ${first.matches === 1 ? "match" : "matches"}`}
                                             </span>
                                         </small>
                                     )}
                                 </span>
-                                <span className="dh__when">
+                                <button
+                                    type="button"
+                                    className="dh__when"
+                                    onClick={() => onRanking({ period: "DAY", day: day.firstDay, days: days.map((d) => d.firstDay) })}
+                                    aria-label={`Day ranking, ${dayHeading(day.firstDay)}${day.decided ? "" : day.live ? ", live" : ", in progress"}`}
+                                    title="Everyone's points that day"
+                                >
                                     <CalendarOutlined aria-hidden /> {dayHeading(day.firstDay)}
                                     {!day.decided && <em>{day.live ? "Live" : "In progress"}</em>}
-                                </span>
+                                    <OrderedListOutlined className="dh__rank" aria-hidden />
+                                </button>
                             </li>
                         );
                     })}

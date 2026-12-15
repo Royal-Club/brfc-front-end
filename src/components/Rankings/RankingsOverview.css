@@ -691,6 +691,37 @@
     color: rgba(245, 247, 250, 0.88);
 }
 
+/* The date opens the day's ranking: above the row's own link to its winner. */
+button.dh__when {
+    position: relative;
+    z-index: 1;
+    margin: -4px -8px -4px 0;
+    padding: 4px 8px;
+    font: inherit;
+    font-size: 12px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: none;
+    cursor: pointer;
+}
+
+button.dh__when:hover,
+button.dh__when:focus-visible {
+    color: #F3DD9B;
+    border-color: rgba(242, 201, 76, 0.45);
+    background: rgba(242, 201, 76, 0.08);
+    outline: none;
+}
+
+.dh__rank {
+    color: #D8BC84;
+}
+
+.dh__pts {
+    font-weight: 800;
+    color: #F3DD9B;
+}
+
 .dh__when em {
     margin-left: 4px;
     font-size: 10px;

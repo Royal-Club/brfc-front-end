@@ -167,6 +167,13 @@ export const pointsApi = apiWithTags.injectEndpoints({
       providesTags: ["points"],
     }),
 
+    /** The day or week holding a match day (yyyy-MM-dd), with every player's place in it. */
+    getPeriodAward: builder.query<IPeriodAward, { period: AwardPeriod; day: string }>({
+      query: ({ period, day }) => ({ url: `/points/period-awards/${period.toLowerCase()}/${encodeURIComponent(day)}` }),
+      transformResponse: unwrap<IPeriodAward>,
+      providesTags: ["points"],
+    }),
+
     getPlayerBadges: builder.query<IPlayerBadges, { playerId: number }>({
       query: ({ playerId }) => ({ url: `/points/players/${playerId}/badges` }),
       transformResponse: unwrap<IPlayerBadges>,
@@ -207,6 +214,7 @@ export const {
   usePublishAwardMutation,
   useOrderAwardTieMutation,
   useGetPeriodAwardsQuery,
+  useGetPeriodAwardQuery,
   useGetPlayerBadgesQuery,
   useGetPointsAuditQuery,
 } = pointsApi;

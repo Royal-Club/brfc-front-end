@@ -21,6 +21,13 @@ const format = (day: string, options: Intl.DateTimeFormatOptions) =>
         .map((part) => part.value)
         .join(" ");
 
+/** The calendar day some days after (or before) another: ("2026-12-07", 6) is "2026-12-13". */
+export const shiftDay = (day: string, by: number) => {
+    const date = asDate(day);
+    date.setUTCDate(date.getUTCDate() + by);
+    return date.toISOString().slice(0, 10);
+};
+
 /** "Fri, 11 Dec 2026": the weekday set off, as the award cards and their history date a day. */
 export const dayHeading = (day: string) =>
     `${format(day, { weekday: "short" })}, ${format(day, { day: "numeric", month: "short", year: "numeric" })}`;

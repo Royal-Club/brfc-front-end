@@ -360,6 +360,8 @@ export interface IPeriodAward {
   winners: IRankingRow[];
   /** The best few, winners first. */
   leaders: IRankingRow[];
+  /** Every player of the period in award order, winners first: only on one period (getPeriodAward), empty in lists. */
+  rankings: IRankingRow[];
 }
 
 // --- Badges -------------------------------------------------------------------------------------

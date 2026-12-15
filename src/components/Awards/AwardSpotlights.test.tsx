@@ -106,21 +106,21 @@ beforeEach(() => {
 describe("AwardSpotlights", () => {
     it("asks for the latest day (shared with the history), week and match day's Men of the Match", () => {
         serve({});
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} onRanking={jest.fn()} />);
         expect(mockPeriods).toHaveBeenCalledWith({ period: "DAY", limit: RECENT_DAYS });
         expect(mockPeriods).toHaveBeenCalledWith({ period: "WEEK", limit: 1 });
         expect(mockMotm).toHaveBeenCalled();
     });
 
-    it("shows the latest Player of the Day with the numbers that won it", () => {
+    it("shows the latest Player of the Day with the points and numbers that won it", () => {
         serve({ DAY: loaded([periodAward("DAY", "2026-12-11", "2026-12-11", [RAFID])]) });
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} onRanking={jest.fn()} />);
 
         const day = card("Player of the Day");
         expect(within(day).getByText("Fri, 11 Dec 2026")).toBeInTheDocument();
         expect(within(day).getByRole("button", { name: "Rafid Hasan" })).toBeInTheDocument();
-        // A day is told by what was done in it, not its points.
-        expect(day).not.toHaveTextContent("Pts");
+        // The points beside the name, then what earned them.
+        expect(day).toHaveTextContent("Rafid Hasan13 pts");
         expect(day).toHaveTextContent("3 Goals");
         expect(day).toHaveTextContent("1 Assist");
         expect(day).toHaveTextContent("2 Matches");
@@ -130,27 +130,51 @@ describe("AwardSpotlights", () => {
 
     it("names every joint winner of a week still running", () => {
         serve({ WEEK: loaded([periodAward("WEEK", "2026-12-07", "2026-12-13", [RAFID, AYAN], { decided: false })]) });
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} onRanking={jest.fn()} />);
 
         const week = card("Player of the Week");
         expect(within(week).getByText("7–13 Dec 2026")).toBeInTheDocument();
-        // A week by the points it added up to.
-        expect(week).toHaveTextContent("13 Pts");
+        // Joint winners are level on points: one figure for them all.
+        expect(week).toHaveTextContent("Ayan Chowdhury13 ptsShared");
+        expect(week).toHaveTextContent("3 Goals");
         expect(within(week).getByRole("button", { name: "Rafid Hasan" })).toBeInTheDocument();
         expect(within(week).getByRole("button", { name: "Ayan Chowdhury" })).toBeInTheDocument();
         expect(within(week).getByText("Shared")).toBeInTheDocument();
         expect(within(week).getByText("In progress")).toHaveAttribute("title", "Decided when the week ends");
     });
 
+    it("opens the day's and the week's whole ranking, the day able to step through the recent days", () => {
+        serve({
+            DAY: loaded([
+                periodAward("DAY", "2026-12-11", "2026-12-11", [RAFID]),
+                periodAward("DAY", "2026-12-04", "2026-12-04", [AYAN]),
+            ]),
+            WEEK: loaded([periodAward("WEEK", "2026-12-07", "2026-12-13", [RAFID])]),
+        });
+        const onRanking = jest.fn();
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} onRanking={onRanking} />);
+
+        fireEvent.click(within(card("Player of the Day")).getByRole("button", { name: "Day Ranking" }));
+        expect(onRanking).toHaveBeenLastCalledWith({ period: "DAY", day: "2026-12-11", days: ["2026-12-11", "2026-12-04"] });
+        fireEvent.click(within(card("Player of the Week")).getByRole("button", { name: "Week Ranking" }));
+        expect(onRanking).toHaveBeenLastCalledWith({ period: "WEEK", day: "2026-12-07", days: ["2026-12-07"] });
+    });
+
+    it("offers no ranking before there is anything to rank", () => {
+        serve({});
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} onRanking={jest.fn()} />);
+        expect(screen.queryByRole("button", { name: /ranking/i })).toBeNull();
+    });
+
     it("shows a match day being played as live", () => {
         serve({ DAY: loaded([periodAward("DAY", "2026-12-11", "2026-12-11", [RAFID], { decided: false, live: true })]) });
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} onRanking={jest.fn()} />);
         expect(within(card("Player of the Day")).getByText("Live")).toBeInTheDocument();
     });
 
     it("shows every match of the latest day in the order played, wherever its Man of the Match stands", () => {
         serve({}, loaded(DAY));
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} onRanking={jest.fn()} />);
 
         const motm = card("Men of the Match");
         // The match day, how many matches it had, and how many still wait for a pick.
@@ -179,7 +203,7 @@ describe("AwardSpotlights", () => {
         serve({}, loaded(DAY));
         const onPlayer = jest.fn();
         const onMatch = jest.fn();
-        render(<AwardSpotlights photos={{}} onPlayer={onPlayer} onMatch={onMatch} />);
+        render(<AwardSpotlights photos={{}} onPlayer={onPlayer} onMatch={onMatch} onRanking={jest.fn()} />);
 
         const [first, shared, waiting, last] = within(card("Men of the Match")).getAllByRole("button");
         fireEvent.click(first);
@@ -197,7 +221,7 @@ describe("AwardSpotlights", () => {
 
     it("shows a match nobody played in as having no Man of the Match", () => {
         serve({}, loaded({ ...DAY, matches: [dayMatch(9, 1, { status: "NO_CANDIDATES" })] }));
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} onRanking={jest.fn()} />);
 
         const tile = within(card("Men of the Match")).getByRole("button");
         expect(tile).toHaveAccessibleName("No Man of Match 1, nobody on the team sheets: Royal Blue 0–0 Royal Gold");
@@ -208,18 +232,18 @@ describe("AwardSpotlights", () => {
 
     it("shows a match day still being played as in progress, or live while a match is on", () => {
         serve({}, loaded({ ...DAY, decided: false }));
-        const { unmount } = render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
+        const { unmount } = render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} onRanking={jest.fn()} />);
         expect(within(card("Men of the Match")).getByText("In progress")).toHaveAttribute("title", "More of the day's matches to play");
         unmount();
 
         serve({}, loaded({ ...DAY, decided: false, live: true }));
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} onRanking={jest.fn()} />);
         expect(within(card("Men of the Match")).getByText("Live")).toBeInTheDocument();
     });
 
     it("leaves the match's number off a match without one", () => {
         serve({}, loaded({ ...DAY, matches: [dayMatch(8, null, { homeScore: 4, awayScore: 2, winners: [{ ...MOTM, matchOrder: null }] })] }));
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} onRanking={jest.fn()} />);
 
         const pick = within(card("Men of the Match")).getByRole("button");
         expect(pick).toHaveAccessibleName("Rafid Hasan, Man of the Match: Royal Blue 4–2 Royal Gold");
@@ -229,14 +253,14 @@ describe("AwardSpotlights", () => {
     it("opens a period winner at the month of the award", () => {
         serve({ DAY: loaded([periodAward("DAY", "2026-11-30", "2026-11-30", [RAFID])]) });
         const onPlayer = jest.fn();
-        render(<AwardSpotlights photos={{}} onPlayer={onPlayer} onMatch={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={onPlayer} onMatch={jest.fn()} onRanking={jest.fn()} />);
         fireEvent.click(within(card("Player of the Day")).getByRole("button", { name: "Rafid Hasan" }));
         expect(onPlayer).toHaveBeenCalledWith(11, "2026-11");
     });
 
     it("waits for the first of each award", () => {
         serve({});
-        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} />);
+        render(<AwardSpotlights photos={{}} onPlayer={jest.fn()} onMatch={jest.fn()} onRanking={jest.fn()} />);
         expect(within(card("Player of the Day")).getByText("No completed match day yet.")).toBeInTheDocument();
         expect(within(card("Player of the Week")).getByText("No completed week yet.")).toBeInTheDocument();
         expect(within(card("Men of the Match")).getByText("No completed match day yet.")).toBeInTheDocument();
