@@ -1341,6 +1341,11 @@
     width: 170px;
 }
 
+/* In a dialog the note lines up with the steps; the panel's inset is the page's. */
+.mx-recmodal .mx-note {
+    margin: 0;
+}
+
 .mx-pickgrid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
@@ -1364,6 +1369,17 @@
 .mx-pickgrid--teams .ant-btn {
     justify-content: center;
     font-weight: 600;
+}
+
+/* What happened, in a correction: every type fits without a scroll. */
+.mx-pickgrid--types {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    max-height: none;
+    overflow: visible;
+}
+
+.mx-pickgrid--types .ant-btn {
+    gap: 8px;
 }
 
 .mx-pickgrid__name {

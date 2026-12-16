@@ -1,10 +1,10 @@
 import React, { useState } from "react";
-import { Button, Input, InputNumber, Modal, Typography, message } from "antd";
-import { SearchOutlined } from "@ant-design/icons";
+import { Modal, Typography, message } from "antd";
 import { IFixture } from "../../../state/features/fixtures/fixtureTypes";
 import { useRecordMatchEventMutation } from "../../../state/features/fixtures/fixturesSlice";
 import { calculateElapsedMinutes } from "../../../utils/matchTimeUtils";
 import useMatchClock from "../../../hooks/useMatchClock";
+import MatchEventForm, { EMPTY_DRAFT, EVENT_TYPES, EventDraft } from "./MatchEventForm";
 import MatchEventIcon from "./MatchEventIcon";
 
 const { Text } = Typography;
@@ -19,69 +19,7 @@ interface QuickEventRecorderProps {
   canEditCompleted?: boolean;
 }
 
-const EVENT_TYPES = [
-  { value: "GOAL", label: "Goal", hint: "Scorer and assist" },
-  { value: "OWN_GOAL", label: "Own goal", hint: "Counts for the other side" },
-  { value: "YELLOW_CARD", label: "Yellow card", hint: "Booked" },
-  { value: "RED_CARD", label: "Red card", hint: "Sent off" },
-  { value: "SUBSTITUTION", label: "Substitution", hint: "Player change" },
-  { value: "PENALTY_SAVE", label: "Penalty save", hint: "Keeper stops a penalty" },
-  { value: "INJURY", label: "Injury", hint: "Player hurt" },
-];
-
-/** Past this many players a squad gets a search box above its buttons. */
-const SEARCH_FROM = 12;
-
 const NOT_PLAYING = { matchStatus: "SCHEDULED" };
-
-/** A grid of players to tap, with a search box once the squad is long. */
-function PlayerPicker({
-  players,
-  value,
-  onChange,
-  allowClear = false,
-}: {
-  players: Array<{ id: number; name: string }>;
-  value: number | null;
-  onChange: (id: number | null) => void;
-  allowClear?: boolean;
-}) {
-  const [query, setQuery] = useState("");
-  const needle = query.trim().toLowerCase();
-  const matches = needle ? players.filter((player) => player.name.toLowerCase().includes(needle)) : players;
-
-  return (
-    <>
-      {players.length > SEARCH_FROM && (
-        <Input
-          allowClear
-          prefix={<SearchOutlined />}
-          placeholder="Find a player"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          style={{ marginBottom: 8 }}
-        />
-      )}
-      <div className="mx-pickgrid">
-        {matches.map((player) => {
-          const selected = value === player.id;
-          return (
-            <Button
-              key={player.id}
-              type={selected ? "primary" : "default"}
-              aria-pressed={selected}
-              title={player.name}
-              onClick={() => onChange(selected && allowClear ? null : player.id)}
-            >
-              <span className="mx-pickgrid__name">{player.name}</span>
-            </Button>
-          );
-        })}
-        {matches.length === 0 && <Text type="secondary">No player matches “{query}”.</Text>}
-      </div>
-    </>
-  );
-}
 
 export default function QuickEventRecorder({
   matchId,
@@ -92,12 +30,9 @@ export default function QuickEventRecorder({
   canEditCompleted = false,
 }: QuickEventRecorderProps) {
   const [recordEvent, { isLoading }] = useRecordMatchEventMutation();
-  const [selectedEventType, setSelectedEventType] = useState<string | null>(null);
-  const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null);
-  const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
-  const [assistPlayerId, setAssistPlayerId] = useState<number | null>(null);
-  const [manualEventMinute, setManualEventMinute] = useState<number | null>(null);
+  const [draft, setDraft] = useState<EventDraft>(EMPTY_DRAFT);
   const [modalVisible, setModalVisible] = useState(false);
+  const { eventType: selectedEventType, teamId: selectedTeamId, playerId: selectedPlayerId, assistId: assistPlayerId } = draft;
   // Re-renders each second while the match runs, so the minute shown keeps up.
   useMatchClock(fixture ?? NOT_PLAYING);
 
@@ -108,7 +43,7 @@ export default function QuickEventRecorder({
   };
 
   const handleEventTypeClick = (eventType: string) => {
-    setSelectedEventType(eventType);
+    setDraft({ ...EMPTY_DRAFT, eventType });
     setModalVisible(true);
   };
 
@@ -139,9 +74,9 @@ export default function QuickEventRecorder({
     try {
       const currentMinute = calculateElapsedTime();
       const resolvedMinute =
-        manualEventMinute == null
+        draft.minute == null
           ? currentMinute
-          : Math.max(0, Math.min(150, Math.floor(manualEventMinute)));
+          : Math.max(0, Math.min(150, Math.floor(draft.minute)));
 
       await recordEvent({
         matchId,
@@ -162,20 +97,9 @@ export default function QuickEventRecorder({
   };
 
   const resetForm = () => {
-    setSelectedEventType(null);
-    setSelectedTeamId(null);
-    setSelectedPlayerId(null);
-    setAssistPlayerId(null);
-    setManualEventMinute(null);
+    setDraft(EMPTY_DRAFT);
     setModalVisible(false);
   };
-
-  const currentTeamPlayers =
-    selectedTeamId === fixture?.homeTeamId
-      ? homeTeamPlayers
-      : selectedTeamId === fixture?.awayTeamId
-      ? awayTeamPlayers
-      : [];
 
   const selectedEvent = EVENT_TYPES.find((e) => e.value === selectedEventType);
 
@@ -199,15 +123,7 @@ export default function QuickEventRecorder({
       : null;
   const isScheduled = recordingClosedReason !== null;
   const correctingCompletedMatch = fixture.matchStatus === "COMPLETED" && canEditCompleted;
-  const isOwnGoal = selectedEventType === "OWN_GOAL";
-  const isPenaltySave = selectedEventType === "PENALTY_SAVE";
   const minuteNow = calculateElapsedTime();
-
-  const pickTeam = (teamId: number) => {
-    setSelectedTeamId(teamId);
-    setSelectedPlayerId(null);
-    setAssistPlayerId(null);
-  };
 
   return (
     <>
@@ -272,102 +188,15 @@ export default function QuickEventRecorder({
         okButtonProps={{ disabled: !selectedTeamId || !selectedPlayerId }}
         destroyOnClose
       >
-        <div className="mx-recmodal">
-          {/* Team Selection */}
-          <div className="mx-recmodal__step">
-            <Text strong>
-              {isOwnGoal
-                ? "Team of the player who scored it"
-                : isPenaltySave
-                ? "Goalkeeper's team"
-                : "Team"}
-            </Text>
-            <div className="mx-pickgrid mx-pickgrid--teams">
-              {[
-                { id: fixture.homeTeamId, name: fixture.homeTeamName },
-                { id: fixture.awayTeamId, name: fixture.awayTeamName },
-              ].map((team) => (
-                <Button
-                  key={team.id}
-                  size="large"
-                  type={selectedTeamId === team.id ? "primary" : "default"}
-                  aria-pressed={selectedTeamId === team.id}
-                  onClick={() => pickTeam(team.id)}
-                >
-                  <span className="mx-pickgrid__name">{team.name}</span>
-                </Button>
-              ))}
-            </div>
-            {isOwnGoal && selectedTeamId && (
-              <Text type="secondary" style={{ fontSize: 12 }}>
-                The goal counts for{" "}
-                {selectedTeamId === fixture.homeTeamId ? fixture.awayTeamName : fixture.homeTeamName}.
-              </Text>
-            )}
-          </div>
-
-          {/* Player Selection */}
-          {selectedTeamId && (
-            <div className="mx-recmodal__step">
-              <Text strong>
-                {selectedEventType === "GOAL"
-                  ? "Who scored?"
-                  : isOwnGoal
-                  ? "Who scored it?"
-                  : isPenaltySave
-                  ? "Who saved it?"
-                  : "Player"}
-              </Text>
-              {currentTeamPlayers.length === 0 ? (
-                <Text type="secondary">No players are listed for this team.</Text>
-              ) : (
-                <PlayerPicker
-                  key={selectedTeamId}
-                  players={currentTeamPlayers}
-                  value={selectedPlayerId}
-                  onChange={(value) => {
-                    setSelectedPlayerId(value);
-                    // A new scorer cannot keep the old assist if it was themselves.
-                    if (selectedEventType === "GOAL" && value === assistPlayerId) {
-                      setAssistPlayerId(null);
-                    }
-                  }}
-                />
-              )}
-            </div>
-          )}
-
-          {/* Assist Player Selection (only for GOAL events) */}
-          {selectedEventType === "GOAL" && selectedPlayerId && (
-            <div className="mx-recmodal__step">
-              <Text strong>
-                Assist <Text type="secondary" style={{ fontWeight: 400 }}>(optional, tap again to clear)</Text>
-              </Text>
-              <PlayerPicker
-                key={`assist-${selectedTeamId}`}
-                players={currentTeamPlayers.filter((player) => player.id !== selectedPlayerId)}
-                value={assistPlayerId}
-                onChange={setAssistPlayerId}
-                allowClear
-              />
-            </div>
-          )}
-
-          <div className="mx-recmodal__step mx-recmodal__minute">
-            <Text strong>Minute</Text>
-            <InputNumber
-              min={0}
-              max={150}
-              step={1}
-              value={manualEventMinute}
-              onChange={(value) => setManualEventMinute(typeof value === "number" ? value : null)}
-              placeholder={`Now (${minuteNow}')`}
-            />
-            <Text type="secondary" style={{ fontSize: 12 }}>
-              Leave empty to use the match clock.
-            </Text>
-          </div>
-        </div>
+        <MatchEventForm
+          draft={draft}
+          onChange={setDraft}
+          sides={fixture}
+          homeTeamPlayers={homeTeamPlayers}
+          awayTeamPlayers={awayTeamPlayers}
+          minutePlaceholder={`Now (${minuteNow}')`}
+          minuteHint="Leave empty to use the match clock."
+        />
       </Modal>
     </>
   );

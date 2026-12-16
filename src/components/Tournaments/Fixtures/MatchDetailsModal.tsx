@@ -299,6 +299,10 @@ export default function MatchDetailsModal({
                     elapsedTimeSeconds={match.elapsedTimeSeconds}
                     startedAt={match.startedAt}
                     completedAt={match.completedAt}
+                    homeTeamName={match.homeTeamName}
+                    awayTeamName={match.awayTeamName}
+                    homeTeamPlayers={teamPlayersMap[match.homeTeamId] || []}
+                    awayTeamPlayers={teamPlayersMap[match.awayTeamId] || []}
                   />
                 ),
               },

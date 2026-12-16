@@ -128,6 +128,8 @@ export default function MatchDetailsPage() {
     startedAt: match.startedAt,
     completedAt: match.completedAt,
     matchStatus: match.matchStatus,
+    homeTeamPlayers: teamPlayersMap[match.homeTeamId] || [],
+    awayTeamPlayers: teamPlayersMap[match.awayTeamId] || [],
   };
 
   // Navy panels in either app theme, so the controls inside them take the dark palette. The

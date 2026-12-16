@@ -162,8 +162,17 @@ export interface IRecordMatchEventResponse extends BasicResType {
 }
 
 // Match Event Update Request
+/**
+ * A correction to a recorded event. With eventType it restates who and what the event is: teamId
+ * and playerId come with it, and relatedPlayerId (a goal's assist) is null for none. Without it only
+ * the minute changes. A description or details left out keep what the event has.
+ */
 export interface IUpdateMatchEventRequest {
   eventTime: number;
+  eventType?: MatchEventType | string;
+  teamId?: number;
+  playerId?: number;
+  relatedPlayerId?: number | null;
   description?: string;
   details?: string;
 }

@@ -1,14 +1,16 @@
 import React, { useMemo, useState } from "react";
-import { Dropdown, Form, InputNumber, Modal, Spin, Tooltip, message } from "antd";
+import { Dropdown, Modal, Spin, Tooltip, message } from "antd";
 import type { MenuProps } from "antd";
 import { DeleteOutlined, EditOutlined, MoreOutlined, RightOutlined } from "@ant-design/icons";
 import { useSelector } from "react-redux";
 import { IMatchEvent } from "../../../state/features/fixtures/fixtureTypes";
-import { useGetMatchEventsQuery, useDeleteMatchEventMutation, useUpdateMatchEventMutation } from "../../../state/features/fixtures/fixturesSlice";
+import { useGetMatchEventsQuery, useDeleteMatchEventMutation } from "../../../state/features/fixtures/fixturesSlice";
 import { selectLoginInfo } from "../../../state/slices/loginInfoSlice";
 import { canConductMatches, isSuperAdmin } from "../../../utils/roleUtils";
 import { goalCreditedTeamId, isScoringEvent, OWN_GOAL_LABEL } from "../../../utils/matchResult";
 import { serverTime } from "../../../utils/matchTime";
+import EditMatchEventModal, { isSystemEvent } from "./EditMatchEventModal";
+import { SquadPlayer } from "./MatchEventForm";
 import MatchEventIcon, { eventLabel } from "./MatchEventIcon";
 import { teamInitials } from "./MatchScoreboard";
 
@@ -29,10 +31,10 @@ interface MatchEventTimelineProps {
   title?: string;
   /** Offers a link to the full timeline, for the short list on the live control tab. */
   onShowAll?: () => void;
+  /** The squads, to correct who an event is for. */
+  homeTeamPlayers?: SquadPlayer[];
+  awayTeamPlayers?: SquadPlayer[];
 }
-
-const isSystemEvent = (event: IMatchEvent) =>
-  event.eventType === "MATCH_STARTED" || event.eventType === "MATCH_COMPLETED";
 
 /** Kick-off first and the final whistle last, whatever minute they were stamped with. */
 const phaseOf = (event: IMatchEvent) =>
@@ -65,13 +67,12 @@ export default function MatchEventTimeline({
   limit,
   title = "Match events",
   onShowAll,
+  homeTeamPlayers = [],
+  awayTeamPlayers = [],
 }: MatchEventTimelineProps) {
-  const [form] = Form.useForm();
   const { data: eventsData, isLoading, refetch } = useGetMatchEventsQuery({ matchId });
   const [deleteMatchEvent] = useDeleteMatchEventMutation();
-  const [updateMatchEvent, { isLoading: isUpdating }] = useUpdateMatchEventMutation();
   const [editingEvent, setEditingEvent] = useState<IMatchEvent | null>(null);
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const loginInfo = useSelector(selectLoginInfo);
   const roles = loginInfo.roles || [];
   // The server's rule: whoever runs the match changes its events while it is played; once it is
@@ -198,50 +199,11 @@ export default function MatchEventTimeline({
     });
   };
 
-  const openEditModal = (event: IMatchEvent) => {
-    setEditingEvent(event);
-    form.setFieldsValue({
-      eventTime: event.eventTime,
-    });
-    setIsEditModalOpen(true);
-  };
-
-  const handleUpdateEvent = async () => {
-    if (!editingEvent) return;
-
-    try {
-      const values = await form.validateFields();
-      await updateMatchEvent({
-        matchId,
-        eventId: editingEvent.id,
-        body: {
-          eventTime: Math.max(0, Math.min(150, Math.floor(values.eventTime))),
-        },
-      }).unwrap();
-
-      message.success("Event updated successfully");
-      setIsEditModalOpen(false);
-      setEditingEvent(null);
-      form.resetFields();
-      refetch();
-    } catch (error: any) {
-      if (error?.errorFields) {
-        return;
-      }
-      const errorData = error?.data || error?.error || error;
-      const errorMessage =
-        errorData?.message ||
-        errorData?.detail ||
-        errorData?.error ||
-        "Failed to update event";
-      message.error(errorMessage);
-    }
-  };
-
   const actionsFor = (event: IMatchEvent) => {
     if (!canChangeEvents) return null;
+    // Kick-off and full time are the server's: only their minute can change.
     const items: MenuProps["items"] = [
-      { key: "edit", icon: <EditOutlined />, label: "Change minute" },
+      { key: "edit", icon: <EditOutlined />, label: isSystemEvent(event) ? "Change minute" : "Edit event" },
       { key: "delete", icon: <DeleteOutlined />, label: "Delete event", danger: true },
     ];
     return (
@@ -252,12 +214,12 @@ export default function MatchEventTimeline({
           items,
           onClick: ({ key, domEvent }) => {
             domEvent.stopPropagation();
-            if (key === "edit") openEditModal(event);
+            if (key === "edit") setEditingEvent(event);
             else handleDeleteEvent(event.id);
           },
         }}
       >
-        <button type="button" className="mx-more" aria-label={`Change or delete: ${eventLabel(event.eventType)}`}>
+        <button type="button" className="mx-more" aria-label={`Edit or delete: ${eventLabel(event.eventType)}`}>
           <MoreOutlined />
         </button>
       </Dropdown>
@@ -406,34 +368,21 @@ export default function MatchEventTimeline({
         </>
       )}
 
-      <Modal
-        title="Change the minute"
-        open={isEditModalOpen}
-        onCancel={() => {
-          setIsEditModalOpen(false);
-          setEditingEvent(null);
-          form.resetFields();
-        }}
-        onOk={handleUpdateEvent}
-        confirmLoading={isUpdating}
-        okText="Save"
-      >
-        {editingEvent && (
-          <p style={{ marginBottom: 12 }}>
-            {eventLabel(editingEvent.eventType)}
-            {editingEvent.playerName ? ` · ${editingEvent.playerName}` : ""}
-          </p>
-        )}
-        <Form form={form} layout="vertical">
-          <Form.Item
-            name="eventTime"
-            label="Event Minute"
-            rules={[{ required: true, message: "Minute is required" }]}
-          >
-            <InputNumber min={0} max={150} step={1} style={{ width: "100%" }} />
-          </Form.Item>
-        </Form>
-      </Modal>
+      {editingEvent && (
+        <EditMatchEventModal
+          event={editingEvent}
+          matchId={matchId}
+          sides={{
+            homeTeamId,
+            homeTeamName: homeTeamName ?? "Home",
+            awayTeamId,
+            awayTeamName: awayTeamName ?? "Away",
+          }}
+          homeTeamPlayers={homeTeamPlayers}
+          awayTeamPlayers={awayTeamPlayers}
+          onClose={() => setEditingEvent(null)}
+        />
+      )}
     </section>
   );
 }
