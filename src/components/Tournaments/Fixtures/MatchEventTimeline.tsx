@@ -7,7 +7,7 @@ import { IMatchEvent } from "../../../state/features/fixtures/fixtureTypes";
 import { useGetMatchEventsQuery, useDeleteMatchEventMutation } from "../../../state/features/fixtures/fixturesSlice";
 import { selectLoginInfo } from "../../../state/slices/loginInfoSlice";
 import { canConductMatches, isSuperAdmin } from "../../../utils/roleUtils";
-import { goalCreditedTeamId, isScoringEvent, OWN_GOAL_LABEL } from "../../../utils/matchResult";
+import { goalCreditedTeamId, isScoringEvent, OWN_GOAL_LABEL, PROXY_LABEL } from "../../../utils/matchResult";
 import { serverTime } from "../../../utils/matchTime";
 import EditMatchEventModal, { isSystemEvent } from "./EditMatchEventModal";
 import { SquadPlayer } from "./MatchEventForm";
@@ -276,8 +276,8 @@ export default function MatchEventTimeline({
             <MatchEventIcon type={event.eventType} size={18} title={eventLabel(event.eventType)} />
           </span>
           <div className="mx-tl__text">
-            <div className="mx-tl__who">
-              {event.playerName || "Unknown player"}
+            <div className={`mx-tl__who${event.proxy ? " is-proxy" : ""}`}>
+              {event.proxy ? PROXY_LABEL : event.playerName || "Unknown player"}
               {event.eventType === "OWN_GOAL" && <em> {OWN_GOAL_LABEL}</em>}
             </div>
             <div className="mx-tl__what">

@@ -783,6 +783,13 @@
     color: #FF9C9F;
 }
 
+/* A proxy's goal names nobody: it reads as a stand-in, not a player. */
+.mx-tl__who.is-proxy,
+.mx-scorers__name.is-proxy {
+    font-style: italic;
+    color: rgba(245, 247, 250, 0.72);
+}
+
 .mx-tl__what {
     display: flex;
     flex-wrap: wrap;
@@ -1344,6 +1351,14 @@
 /* In a dialog the note lines up with the steps; the panel's inset is the page's. */
 .mx-recmodal .mx-note {
     margin: 0;
+}
+
+/* A goal by someone filling in for the team: under the squad, apart from the players. */
+.mx-proxy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
 }
 
 .mx-pickgrid {

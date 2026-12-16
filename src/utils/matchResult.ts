@@ -95,3 +95,10 @@ export function goalsForTeam<E extends GoalEventFields>(
 
 /** Shown after the scorer's name of an own goal. */
 export const OWN_GOAL_LABEL = "(OG)";
+
+/** Stands for whoever filled in for a team short of players: their goals are nobody's. */
+export const PROXY_LABEL = "Proxy player";
+
+/** Who scored a goal: its player, or PROXY_LABEL for a proxy's goal, which names nobody. */
+export const scorerName = (event: { proxy?: boolean; playerName?: string | null }): string =>
+  event.proxy ? PROXY_LABEL : event.playerName || "Unknown";

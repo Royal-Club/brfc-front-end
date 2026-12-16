@@ -13,6 +13,7 @@ import {
     getMatchOutcome,
     goalsForTeam,
     OWN_GOAL_LABEL,
+    scorerName,
 } from "../../../utils/matchResult";
 import { formatRelativeDay, getMatchDateParts, serverTime } from "../../../utils/matchTime";
 import useMatchClock from "../../../hooks/useMatchClock";
@@ -53,10 +54,19 @@ export const eventMinute = (event: IMatchEvent, startedAt?: string | null): numb
 interface Scorer {
     name: string;
     ownGoal: boolean;
+    /** Goals by whoever filled in for the team: listed together, under no player's name. */
+    proxy: boolean;
     minutes: number[];
 }
 
-/** One line per scorer with all their minutes; an own goal is listed apart from the player's goals. */
+/** A scorer's line: a proxy's goals stay apart from any player who happens to share the label. */
+const scorerKey = ({ name, ownGoal, proxy }: Pick<Scorer, "name" | "ownGoal" | "proxy">) =>
+    `${proxy ? "p" : ""}${ownGoal ? "og" : "g"}:${name}`;
+
+/**
+ * One line per scorer with all their minutes; an own goal is listed apart from the player's goals,
+ * and a proxy's goals share one line.
+ */
 const scorersOf = (goals: IMatchEvent[], startedAt?: string | null): Scorer[] => {
     const byScorer = new Map<string, Scorer>();
     goals
@@ -64,9 +74,10 @@ const scorersOf = (goals: IMatchEvent[], startedAt?: string | null): Scorer[] =>
         .sort((a, b) => a.minute - b.minute)
         .forEach(({ goal, minute }) => {
             const ownGoal = goal.eventType === "OWN_GOAL";
-            const name = goal.playerName || "Unknown";
-            const key = `${ownGoal ? "og" : "g"}:${name}`;
-            const scorer = byScorer.get(key) ?? { name, ownGoal, minutes: [] };
+            const proxy = !!goal.proxy;
+            const name = scorerName(goal);
+            const key = scorerKey({ name, ownGoal, proxy });
+            const scorer = byScorer.get(key) ?? { name, ownGoal, proxy, minutes: [] };
             scorer.minutes.push(minute);
             byScorer.set(key, scorer);
         });
@@ -76,8 +87,8 @@ const scorersOf = (goals: IMatchEvent[], startedAt?: string | null): Scorer[] =>
 const ScorerList = ({ scorers, side }: { scorers: Scorer[]; side: "home" | "away" }) => (
     <ul className={`mx-scorers mx-scorers--${side}`}>
         {scorers.map((scorer) => (
-            <li key={`${scorer.ownGoal ? "og" : "g"}:${scorer.name}`}>
-                <span className="mx-scorers__name">
+            <li key={scorerKey(scorer)}>
+                <span className={`mx-scorers__name${scorer.proxy ? " is-proxy" : ""}`}>
                     {scorer.name}
                     {scorer.ownGoal && <em> {OWN_GOAL_LABEL}</em>}
                 </span>{" "}

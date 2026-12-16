@@ -142,13 +142,18 @@ export interface IMatchEvent {
   relatedPlayerName?: string;
   details?: string;
   createdDate?: string;
+  /** A goal or own goal scored by a proxy: it counts for the score and names no player. */
+  proxy?: boolean;
 }
 
 // Match Event Request
 export interface IRecordMatchEventRequest {
   matchId: number;
   eventType: MatchEventType | string;
-  playerId: number;
+  /** Left out for a proxy's goal; required otherwise. */
+  playerId?: number;
+  /** A goal or own goal scored by a proxy standing in for the team: no player is named or credited. */
+  proxy?: boolean;
   teamId: number;
   eventTime: number;
   description?: string;
@@ -165,13 +170,15 @@ export interface IRecordMatchEventResponse extends BasicResType {
 /**
  * A correction to a recorded event. With eventType it restates who and what the event is: teamId
  * and playerId come with it, and relatedPlayerId (a goal's assist) is null for none. Without it only
- * the minute changes. A description or details left out keep what the event has.
+ * the minute changes. A description or details left out keep what the event has. A goal or own goal
+ * restated as a proxy's comes with proxy true and no playerId.
  */
 export interface IUpdateMatchEventRequest {
   eventTime: number;
   eventType?: MatchEventType | string;
   teamId?: number;
   playerId?: number;
+  proxy?: boolean;
   relatedPlayerId?: number | null;
   description?: string;
   details?: string;

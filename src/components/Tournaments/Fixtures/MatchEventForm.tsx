@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Button, Input, InputNumber, Typography } from "antd";
-import { SearchOutlined } from "@ant-design/icons";
+import { SearchOutlined, UserSwitchOutlined } from "@ant-design/icons";
+import { PROXY_LABEL } from "../../../utils/matchResult";
 import MatchEventIcon from "./MatchEventIcon";
 
 const { Text } = Typography;
@@ -24,12 +25,14 @@ export interface EventDraft {
   eventType: string | null;
   teamId: number | null;
   playerId: number | null;
+  /** A proxy scored it, someone filling in for the team: it names no player (playerId stays null). */
+  proxy: boolean;
   /** A goal's assist. */
   assistId: number | null;
   minute: number | null;
 }
 
-export const EMPTY_DRAFT: EventDraft = { eventType: null, teamId: null, playerId: null, assistId: null, minute: null };
+export const EMPTY_DRAFT: EventDraft = { eventType: null, teamId: null, playerId: null, proxy: false, assistId: null, minute: null };
 
 /** What a person records, in the recorder's order. */
 export const EVENT_TYPES = [
@@ -46,16 +49,29 @@ export const EVENT_TYPES = [
 export const takesAssist = (eventType: string | null) => eventType === "GOAL";
 
 /**
+ * A goal or an own goal may be a proxy's: someone filling in for a team short of players. It counts
+ * for the score and the result, and no player is credited with it. Everything else names its player.
+ */
+export const takesProxy = (eventType: string | null) => eventType === "GOAL" || eventType === "OWN_GOAL";
+
+/** The draft names who did it: a player, or a proxy for a goal or own goal. */
+export const hasScorer = (draft: EventDraft) => draft.playerId != null || (draft.proxy && takesProxy(draft.eventType));
+
+/**
  * A change to the draft, dropping what no longer fits it: another team clears the players picked
- * from the first, a type that takes no assist clears the assist, and a scorer cannot assist
- * themselves.
+ * from the first, a player and a proxy replace each other, a type that takes no proxy or no assist
+ * clears it, and a scorer cannot assist themselves.
  */
 export const changeDraft = (draft: EventDraft, change: Partial<EventDraft>): EventDraft => {
   const next = { ...draft, ...change };
   if (change.teamId !== undefined && change.teamId !== draft.teamId) {
     next.playerId = null;
+    next.proxy = false;
     next.assistId = null;
   }
+  if (change.playerId != null) next.proxy = false;
+  if (change.proxy) next.playerId = null;
+  if (!takesProxy(next.eventType)) next.proxy = false;
   if (!takesAssist(next.eventType) || (next.assistId != null && next.assistId === next.playerId)) {
     next.assistId = null;
   }
@@ -150,6 +166,8 @@ export default function MatchEventForm({
   const { eventType, teamId, playerId, assistId } = draft;
   const isOwnGoal = eventType === "OWN_GOAL";
   const isPenaltySave = eventType === "PENALTY_SAVE";
+  const proxyAllowed = takesProxy(eventType);
+  const proxy = draft.proxy && proxyAllowed;
   const squad = teamId === sides.homeTeamId ? homeTeamPlayers : teamId === sides.awayTeamId ? awayTeamPlayers : [];
 
   return (
@@ -208,10 +226,27 @@ export default function MatchEventForm({
           ) : (
             <PlayerPicker key={teamId} label="Player" players={squad} value={playerId} onChange={(id) => set({ playerId: id })} />
           )}
+          {proxyAllowed && (
+            <div className="mx-proxy">
+              <Button
+                icon={<UserSwitchOutlined />}
+                type={proxy ? "primary" : "dashed"}
+                aria-pressed={proxy}
+                onClick={() => set({ proxy: true })}
+              >
+                {PROXY_LABEL}
+              </Button>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                {proxy
+                  ? `Counts for ${isOwnGoal ? "the other side's" : "the team's"} score and result. No player is credited with it.`
+                  : "Someone filling in for a short team scored? Their goal counts for the score but for no player."}
+              </Text>
+            </div>
+          )}
         </div>
       )}
 
-      {takesAssist(eventType) && playerId && (
+      {takesAssist(eventType) && (playerId || proxy) && (
         <div className="mx-recmodal__step">
           <Text strong>
             Assist <Text type="secondary" style={{ fontWeight: 400 }}>(optional, tap again to clear)</Text>

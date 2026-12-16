@@ -31,6 +31,7 @@ import {
   getMatchOutcome,
   goalsForTeam,
   OWN_GOAL_LABEL,
+  scorerName,
 } from "../../utils/matchResult";
 import { getTeamInitials, getTeamLogoUrlFromSummary } from "./teamLogoUtils";
 import styles from "./ViewerFixturesTab.module.css";
@@ -89,18 +90,18 @@ const buildGoalEvents = (
   fixture: IFixture,
 ): Array<{ key: string; playerName: string; minute: string }> => {
   const goalEvents = goalsForTeam(
-    events.filter((event) => event.playerId),
+    events.filter((event) => event.playerId || event.proxy),
     teamId,
     fixture.homeTeamId,
     fixture.awayTeamId,
   ).sort((left, right) => (left.eventTime || 0) - (right.eventTime || 0));
 
   return goalEvents.map((event, index) => ({
-    key: `${teamId}-${event.eventType}-${event.playerId}-${event.eventTime}-${index}`,
+    key: `${teamId}-${event.eventType}-${event.playerId ?? "proxy"}-${event.eventTime}-${index}`,
     playerName:
       event.eventType === MatchEventType.OWN_GOAL
-        ? `${event.playerName || "Unknown"} ${OWN_GOAL_LABEL}`
-        : event.playerName || "Unknown",
+        ? `${scorerName(event)} ${OWN_GOAL_LABEL}`
+        : scorerName(event),
     minute: formatGoalMinute(event, fixture.startedAt),
   }));
 };

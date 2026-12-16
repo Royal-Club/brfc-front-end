@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { InputNumber, Modal, Typography, message } from "antd";
 import { IMatchEvent, IUpdateMatchEventRequest } from "../../../state/features/fixtures/fixtureTypes";
 import { useUpdateMatchEventMutation } from "../../../state/features/fixtures/fixturesSlice";
-import MatchEventForm, { EventDraft, MatchSides, SquadPlayer, takesAssist } from "./MatchEventForm";
+import { PROXY_LABEL } from "../../../utils/matchResult";
+import MatchEventForm, { EventDraft, MatchSides, SquadPlayer, hasScorer, takesAssist, takesProxy } from "./MatchEventForm";
 import MatchEventIcon, { eventLabel } from "./MatchEventIcon";
 
 const { Text } = Typography;
@@ -22,6 +23,7 @@ const draftOf = (event: IMatchEvent): EventDraft => ({
   eventType: event.eventType,
   teamId: event.teamId ?? null,
   playerId: event.playerId ?? null,
+  proxy: !!event.proxy,
   assistId: takesAssist(event.eventType) ? event.relatedPlayerId ?? null : null,
   minute: event.eventTime ?? 0,
 });
@@ -62,7 +64,7 @@ export default function EditMatchEventModal({ event, matchId, sides, homeTeamPla
   const [updateMatchEvent, { isLoading }] = useUpdateMatchEventMutation();
   const [draft, setDraft] = useState<EventDraft>(() => draftOf(event));
   const onlyMinute = minuteOnly(event);
-  const complete = draft.minute != null && (onlyMinute || (!!draft.eventType && draft.teamId != null && draft.playerId != null));
+  const complete = draft.minute != null && (onlyMinute || (!!draft.eventType && draft.teamId != null && hasScorer(draft)));
 
   const save = async () => {
     if (!complete) return;
@@ -73,7 +75,8 @@ export default function EditMatchEventModal({ event, matchId, sides, homeTeamPla
           eventTime,
           eventType: draft.eventType!,
           teamId: draft.teamId!,
-          playerId: draft.playerId!,
+          // A proxy's goal names nobody; anything else names its player.
+          ...(draft.proxy && takesProxy(draft.eventType) ? { proxy: true } : { playerId: draft.playerId! }),
           relatedPlayerId: takesAssist(draft.eventType) ? draft.assistId : null,
         };
     try {
@@ -95,7 +98,7 @@ export default function EditMatchEventModal({ event, matchId, sides, homeTeamPla
             <div>Edit {eventLabel(event.eventType).toLowerCase()}</div>
             <Text type="secondary" style={{ fontSize: 12.5, fontWeight: 400 }}>
               {sides.homeTeamName} v {sides.awayTeamName}
-              {event.playerName && !isSystemEvent(event) ? ` · ${event.playerName}` : ""}
+              {event.proxy ? ` · ${PROXY_LABEL}` : event.playerName && !isSystemEvent(event) ? ` · ${event.playerName}` : ""}
             </Text>
           </div>
         </div>

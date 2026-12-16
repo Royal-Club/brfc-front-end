@@ -4,7 +4,7 @@ import { IFixture } from "../../../state/features/fixtures/fixtureTypes";
 import { useRecordMatchEventMutation } from "../../../state/features/fixtures/fixturesSlice";
 import { calculateElapsedMinutes } from "../../../utils/matchTimeUtils";
 import useMatchClock from "../../../hooks/useMatchClock";
-import MatchEventForm, { EMPTY_DRAFT, EVENT_TYPES, EventDraft } from "./MatchEventForm";
+import MatchEventForm, { EMPTY_DRAFT, EVENT_TYPES, EventDraft, hasScorer, takesProxy } from "./MatchEventForm";
 import MatchEventIcon from "./MatchEventIcon";
 
 const { Text } = Typography;
@@ -33,6 +33,8 @@ export default function QuickEventRecorder({
   const [draft, setDraft] = useState<EventDraft>(EMPTY_DRAFT);
   const [modalVisible, setModalVisible] = useState(false);
   const { eventType: selectedEventType, teamId: selectedTeamId, playerId: selectedPlayerId, assistId: assistPlayerId } = draft;
+  // A goal by someone filling in for the team: it counts for the score and names no player.
+  const proxy = draft.proxy && takesProxy(selectedEventType);
   // Re-renders each second while the match runs, so the minute shown keeps up.
   useMatchClock(fixture ?? NOT_PLAYING);
 
@@ -48,7 +50,7 @@ export default function QuickEventRecorder({
   };
 
   const handleRecordEvent = async () => {
-    if (!selectedEventType || !selectedTeamId || !selectedPlayerId) {
+    if (!selectedEventType || !selectedTeamId || !hasScorer(draft)) {
       message.error("Please select event type, team, and player");
       return;
     }
@@ -81,7 +83,7 @@ export default function QuickEventRecorder({
       await recordEvent({
         matchId,
         eventType: selectedEventType!,
-        playerId: selectedPlayerId!,
+        ...(proxy ? { proxy: true } : { playerId: selectedPlayerId! }),
         teamId: selectedTeamId!,
         eventTime: resolvedMinute,
         relatedPlayerId: assistPlayerId || undefined, // For GOAL events, this is the assist player
@@ -185,7 +187,7 @@ export default function QuickEventRecorder({
           : "Record Event"}
         confirmLoading={isLoading}
         width={540}
-        okButtonProps={{ disabled: !selectedTeamId || !selectedPlayerId }}
+        okButtonProps={{ disabled: !selectedTeamId || !hasScorer(draft) }}
         destroyOnClose
       >
         <MatchEventForm

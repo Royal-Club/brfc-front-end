@@ -57,6 +57,7 @@ const picked = (groupName: string) =>
     .filter((button) => button.getAttribute("aria-pressed") === "true")
     .map((button) => button.textContent);
 const save = () => fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+const proxyButton = () => screen.queryByRole("button", { name: /Proxy player$/ });
 const sent = () => mockUpdate.mock.calls[mockUpdate.mock.calls.length - 1][0];
 
 beforeEach(() => {
@@ -66,7 +67,8 @@ beforeEach(() => {
 });
 
 describe("changeDraft", () => {
-  const goal: EventDraft = { eventType: "GOAL", teamId: 1, playerId: 11, assistId: 12, minute: 23 };
+  const goal: EventDraft = { eventType: "GOAL", teamId: 1, playerId: 11, proxy: false, assistId: 12, minute: 23 };
+  const proxyGoal: EventDraft = { ...goal, playerId: null, proxy: true };
 
   it("drops the players picked from a team once another is picked", () => {
     expect(changeDraft(goal, { teamId: 2 })).toEqual({ ...goal, teamId: 2, playerId: null, assistId: null });
@@ -86,6 +88,31 @@ describe("changeDraft", () => {
 
   it("starts from nothing picked", () => {
     expect(changeDraft(EMPTY_DRAFT, { eventType: "GOAL" })).toEqual({ ...EMPTY_DRAFT, eventType: "GOAL" });
+  });
+
+  it("hands the goal to a proxy in place of its scorer, keeping the assist", () => {
+    expect(changeDraft(goal, { proxy: true })).toEqual(proxyGoal);
+  });
+
+  it("hands a proxy's goal back to a player", () => {
+    expect(changeDraft(proxyGoal, { playerId: 13 })).toEqual({ ...goal, playerId: 13 });
+  });
+
+  it("keeps the proxy on an own goal", () => {
+    expect(changeDraft(proxyGoal, { eventType: "OWN_GOAL" })).toEqual({ ...proxyGoal, eventType: "OWN_GOAL", assistId: null });
+  });
+
+  it("drops the proxy from anything but a goal or an own goal", () => {
+    expect(changeDraft(proxyGoal, { eventType: "YELLOW_CARD" })).toEqual({
+      ...proxyGoal,
+      eventType: "YELLOW_CARD",
+      proxy: false,
+      assistId: null,
+    });
+  });
+
+  it("drops the proxy once another team is picked", () => {
+    expect(changeDraft(proxyGoal, { teamId: 2 })).toEqual({ ...proxyGoal, teamId: 2, proxy: false, assistId: null });
   });
 });
 
@@ -185,6 +212,44 @@ describe("EditMatchEventModal", () => {
 
     await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
     expect(sent().body).toEqual({ eventTime: 2 });
+  });
+
+  it("hands a goal to a proxy: no player, the team-mate's assist kept", async () => {
+    open(event({ relatedPlayerId: 12, relatedPlayerName: "Ben Karim" }));
+
+    fireEvent.click(proxyButton()!);
+
+    expect(proxyButton()).toHaveAttribute("aria-pressed", "true");
+    expect(picked("Player")).toEqual([]);
+    // With no player scoring, anyone in the squad may have assisted.
+    expect(within(group("Assist")).getByRole("button", { name: "Ann Rahman" })).toBeInTheDocument();
+    expect(picked("Assist")).toEqual(["Ben Karim"]);
+    save();
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
+    expect(sent().body).toEqual({ eventTime: 23, eventType: "GOAL", teamId: 1, proxy: true, relatedPlayerId: 12 });
+  });
+
+  it("opens a proxy's goal as one and gives it to a player", async () => {
+    open(event({ playerId: null, playerName: null, proxy: true }));
+
+    expect(screen.getByText(/· Proxy player/)).toBeInTheDocument();
+    expect(proxyButton()).toHaveAttribute("aria-pressed", "true");
+    expect(picked("Player")).toEqual([]);
+    pick("Player", "Dev Saha");
+
+    expect(proxyButton()).toHaveAttribute("aria-pressed", "false");
+    save();
+    await waitFor(() => expect(mockUpdate).toHaveBeenCalled());
+    expect(sent().body).toEqual({ eventTime: 23, eventType: "GOAL", teamId: 1, playerId: 13, relatedPlayerId: null });
+  });
+
+  it("asks for a player once a proxy's goal becomes a card", () => {
+    open(event({ playerId: null, playerName: null, proxy: true }));
+
+    pick("Event type", "Yellow card");
+
+    expect(proxyButton()).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
   });
 
   it("keeps the dialog open with the server's reason when a correction is refused", async () => {
