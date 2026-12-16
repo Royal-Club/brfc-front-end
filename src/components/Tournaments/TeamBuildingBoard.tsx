@@ -1,6 +1,8 @@
 import React from "react";
 import { DragDropContext, DropResult } from "react-beautiful-dnd";
+import { Modal, message } from "antd";
 import { TeamOutlined } from "@ant-design/icons";
+import { hasPassed } from "../../utils/matchTime";
 import TeamCard from "./Atoms/TeamCard";
 import TeamSheetExport from "./Atoms/TeamSheetExport";
 import PlayerBench, { BENCH_ID, BenchPlayer } from "./Atoms/PlayerBench";
@@ -24,13 +26,17 @@ interface TeamBuildingBoardProps {
     canManage: boolean;
     tournament: { name: string; date?: string; venueName?: string; teamSize?: number };
     handleAddPlayerToTeam: AddPlayerToTeam;
-    handleRemovePlayer: (teamId: number, playerId: number) => void;
+    handleRemovePlayer: (teamId: number, playerId: number) => void | Promise<void>;
     handleRenameTeam: (teamId: number, newName: string) => void;
     handleUploadTeamLogo: (teamId: number, file: File) => void;
     handleRemoveTeam: (teamId: number, teamName: string) => void;
     /** With no squads yet, what a coordinator starts from: the button that adds one. */
     createTeam?: React.ReactNode;
+    /** SUPERADMIN: may still take a player off a squad once the day has been played. */
+    canChangePlayedDay?: boolean;
 }
+
+const PLAYED_DAY_NOTE = "This day has been played. Only a superadmin can take a player off its squads.";
 
 /**
  * The Team Building tab: the squads, and beside them the confirmed players still to place. A player
@@ -49,7 +55,9 @@ const TeamBuildingBoard: React.FC<TeamBuildingBoardProps> = ({
     handleUploadTeamLogo,
     handleRemoveTeam,
     createTeam,
+    canChangePlayedDay = false,
 }) => {
+    const [modal, modalHolder] = Modal.useModal();
     const hasTeams = teams.length > 0;
     const placed = teams.reduce((sum, t) => sum + t.players.length, 0);
     const confirmed = placed + players.length;
@@ -75,6 +83,44 @@ const TeamBuildingBoard: React.FC<TeamBuildingBoardProps> = ({
         }
     };
 
+    // Everyone on a squad takes part in its matches and earns their points, so once the day has
+    // been played, taking a player off gives those points back: a superadmin's correction for
+    // someone who never turned up, asked for twice. The server recalculates the matches.
+    const dayPlayed = hasPassed(tournament.date);
+    const mayRemove = !dayPlayed || canChangePlayedDay;
+
+    const removePlayer = (teamId: number, playerId: number) => {
+        if (!dayPlayed) {
+            handleRemovePlayer(teamId, playerId);
+            return;
+        }
+        if (!canChangePlayedDay) {
+            message.warning(PLAYED_DAY_NOTE);
+            return;
+        }
+        const team = teams.find((t) => t.teamId === teamId);
+        const name = team?.players.find((p) => p.playerId === playerId)?.playerName ?? "this player";
+        modal.confirm({
+            title: `Take ${name} off ${team?.teamName ?? "the squad"}?`,
+            content: (
+                <>
+                    <p>
+                        This day has been played. {name} comes off the squad for all of its matches, and the points of
+                        each completed match are worked out again without them.
+                    </p>
+                    <p>
+                        A player with a goal, card or other event in those matches played, and stays: correct those
+                        events first. Nobody can be added to a squad once the day has been played.
+                    </p>
+                </>
+            ),
+            okText: "Remove and recalculate",
+            okButtonProps: { danger: true },
+            cancelText: "Cancel",
+            onOk: () => handleRemovePlayer(teamId, playerId),
+        });
+    };
+
     const onDragEnd = ({ source, destination, draggableId }: DropResult) => {
         if (!destination || destination.droppableId === source.droppableId) return;
         const toBench = destination.droppableId === BENCH_ID;
@@ -94,7 +140,7 @@ const TeamBuildingBoard: React.FC<TeamBuildingBoardProps> = ({
         if (!player) return;
 
         if (toBench) {
-            handleRemovePlayer(fromTeamId, playerId);
+            removePlayer(fromTeamId, playerId);
         } else {
             moveToTeam(player, fromTeamId, Number(destination.droppableId));
         }
@@ -102,6 +148,7 @@ const TeamBuildingBoard: React.FC<TeamBuildingBoardProps> = ({
 
     return (
         <div className="tb">
+            {modalHolder}
             <DragDropContext onDragEnd={onDragEnd}>
                 <div className={`tb-work${canManage && players.length > 0 ? " tb-work--placing" : ""}`}>
                     <section className="tb-squads" aria-label="Squads">
@@ -143,7 +190,7 @@ const TeamBuildingBoard: React.FC<TeamBuildingBoardProps> = ({
                                         team={team}
                                         teams={teams}
                                         teamSize={tournament.teamSize}
-                                        handleRemovePlayer={handleRemovePlayer}
+                                        handleRemovePlayer={mayRemove ? removePlayer : undefined}
                                         handleRenameTeam={handleRenameTeam}
                                         handleUploadTeamLogo={handleUploadTeamLogo}
                                         handleRemoveTeam={handleRemoveTeam}

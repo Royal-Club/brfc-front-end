@@ -8,8 +8,10 @@ import {
 // "teamFormation" is owned by teamFormationSlice, but a line-up carries its
 // team's squad inside its own payload — so anything that changes who is in a
 // team leaves the cached line-up stale until it is invalidated here too.
+// Taking a player off a played day's squad recalculates its matches on the server: the points
+// and statistics shown elsewhere are refetched too.
 const apiWithTags = apiSlice.enhanceEndpoints({
-    addTagTypes: ["tournamentTeam", "teamFormation"],
+    addTagTypes: ["tournamentTeam", "teamFormation", "points", "statistics"],
 });
 
 export const tournamentTeamApi = apiWithTags.injectEndpoints({
@@ -150,7 +152,7 @@ export const tournamentTeamApi = apiWithTags.injectEndpoints({
                 method: "DELETE",
                 body: { teamId, playerId },
             }),
-            invalidatesTags: ["tournamentTeam", "teamFormation"],
+            invalidatesTags: ["tournamentTeam", "teamFormation", "points", "statistics"],
         }),
     }),
 });

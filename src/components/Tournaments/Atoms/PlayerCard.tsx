@@ -76,8 +76,12 @@ const PlayerCard: React.FC<PlayerCardProps> = ({
                       },
                   ]
                 : []),
-            { type: "divider" as const },
-            { key: "remove", icon: <UserDeleteOutlined />, label: "Remove from team", danger: true },
+            ...(handleRemovePlayer
+                ? [
+                      { type: "divider" as const },
+                      { key: "remove", icon: <UserDeleteOutlined />, label: "Remove from team", danger: true },
+                  ]
+                : []),
         ],
         onClick: ({ key }) => {
             if (key.startsWith("move-")) handleMove?.(Number(key.slice("move-".length)));

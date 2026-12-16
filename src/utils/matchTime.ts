@@ -24,6 +24,9 @@ export const parseServerDate = (raw?: string | null): Date | null => {
 /** Milliseconds since the epoch for a server date, or NaN when there is none. */
 export const serverTime = (raw?: string | null): number => parseServerDate(raw)?.getTime() ?? NaN;
 
+/** Whether a server date is behind us: a tournament's day has been played once its start has passed. */
+export const hasPassed = (raw?: string | null, now: number = Date.now()): boolean => serverTime(raw) < now;
+
 const partsOf = (date: Date, options: Intl.DateTimeFormatOptions) =>
     Object.fromEntries(
         new Intl.DateTimeFormat("en-GB", { timeZone: CLUB_TIME_ZONE, ...options })

@@ -12,6 +12,7 @@ const ACTION_LABEL: Record<PointsAuditAction, string> = {
     MOTM_RESET: "Back to the rules",
     MOTM_PICK_LAPSED: "Earlier pick no longer applies",
     MATCH_RECALCULATED: "Match recalculated",
+    PLAYER_REMOVED_FROM_TEAM: "Player taken off the team",
     ALL_RECALCULATED: "All points recalculated",
     MONTH_CALCULATED: "Month calculated",
     MONTH_TIE_RESOLVED: "Tie settled",

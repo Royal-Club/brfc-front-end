@@ -12,6 +12,7 @@ import {
     usePresignTeamLogoUploadMutation,
 } from "../state/features/tournaments/tournamentTeamSlice";
 import { normalizeErrorMessage } from "../utils/normalizeErrorMessage";
+import { hasPassed } from "../utils/matchTime";
 import usePlayerPhotos from "./usePlayerPhotos";
 import usePlayerPositions from "./usePlayerPositions";
 
@@ -298,7 +299,11 @@ const useTournamentTeams = (tournamentId: number) => {
             // API call to remove the player from the team
             await removePlayerFromTeam({ teamId, playerId }).unwrap();
 
-            message.info("Player removed from team successfully");
+            message.info(
+                hasPassed(tournamentSummary?.content[0]?.tournamentDate)
+                    ? "Player removed. The points of the day's matches are recalculated."
+                    : "Player removed from team successfully"
+            );
             await refetchTournament();
             await refetchPlayer();
         } catch (error: any) {

@@ -110,6 +110,59 @@ describe("TeamBuildingBoard", () => {
         expect(within(bench()).getByText("Nafis Iqbal")).toBeInTheDocument();
     });
 
+    describe("taking a player off a squad", () => {
+        // Server dates, read as UTC: one long gone, one still to come.
+        const PLAYED = "2020-01-05T10:00:00";
+        const TO_COME = "2099-01-05T10:00:00";
+        const day = (date: string) => ({ name: "Weekly", date, teamSize: 6 });
+
+        const openOptions = async (name: string) => {
+            fireEvent.click(screen.getByRole("button", { name: `Options for ${name}` }));
+            return screen.findByRole("menu");
+        };
+
+        it("takes them off straight away before the day", async () => {
+            const h = board({ tournament: day(TO_COME) });
+
+            fireEvent.click(within(await openOptions("Ayan Chowdhury")).getByRole("menuitem", { name: /Remove from team$/ }));
+
+            expect(h.handleRemovePlayer).toHaveBeenCalledWith(1, 12);
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        });
+
+        it("asks a superadmin first once the day has been played, saying the points are worked out again", async () => {
+            const h = board({ tournament: day(PLAYED), canChangePlayedDay: true });
+
+            fireEvent.click(within(await openOptions("Ayan Chowdhury")).getByRole("menuitem", { name: /Remove from team$/ }));
+
+            const dialog = await screen.findByRole("dialog");
+            expect(dialog).toHaveTextContent("Take Ayan Chowdhury off Team A?");
+            expect(dialog).toHaveTextContent("the points of each completed match are worked out again without them");
+            expect(h.handleRemovePlayer).not.toHaveBeenCalled();
+
+            fireEvent.click(within(dialog).getByRole("button", { name: "Remove and recalculate" }));
+            expect(h.handleRemovePlayer).toHaveBeenCalledWith(1, 12);
+        });
+
+        it("leaves them on when the superadmin thinks again", async () => {
+            const h = board({ tournament: day(PLAYED), canChangePlayedDay: true });
+
+            fireEvent.click(within(await openOptions("Ayan Chowdhury")).getByRole("menuitem", { name: /Remove from team$/ }));
+            fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+
+            expect(h.handleRemovePlayer).not.toHaveBeenCalled();
+        });
+
+        it("offers no one else the removal once the day has been played", async () => {
+            board({ tournament: day(PLAYED) });
+
+            const menu = await openOptions("Ayan Chowdhury");
+
+            expect(within(menu).queryByRole("menuitem", { name: /Remove from team$/ })).not.toBeInTheDocument();
+            expect(within(menu).getByRole("menuitem", { name: "Team B" })).toBeInTheDocument();
+        });
+    });
+
     it("starts a coordinator with no squads from adding one, and holds the players until then", () => {
         board({ teams: [] });
 

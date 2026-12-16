@@ -36,7 +36,8 @@ interface TeamCardProps {
     /** Players a side: the squad's count is shown against it. */
     teamSize?: number;
     isLoading: boolean;
-    handleRemovePlayer: (teamId: number, playerId: number) => void;
+    /** Left out, a player's options offer no removal (a played day, for anyone but a superadmin). */
+    handleRemovePlayer?: (teamId: number, playerId: number) => void;
     handleRenameTeam: (teamId: number, newName: string) => void;
     handleUploadTeamLogo: (teamId: number, file: File) => void;
     handleRemoveTeam: (teamId: number, teamName: string) => void;
@@ -247,7 +248,11 @@ const TeamCard: React.FC<TeamCardProps> = ({
                                                     player={player}
                                                     moveTargets={others}
                                                     handleMove={(toTeamId) => onMovePlayer(player, toTeamId)}
-                                                    handleRemovePlayer={() => handleRemovePlayer(team.teamId, player.playerId)}
+                                                    handleRemovePlayer={
+                                                        handleRemovePlayer
+                                                            ? () => handleRemovePlayer(team.teamId, player.playerId)
+                                                            : undefined
+                                                    }
                                                     handleAddPosition={() => {
                                                         handleAddPlayerToTeam(
                                                             "GOALKEEPER",

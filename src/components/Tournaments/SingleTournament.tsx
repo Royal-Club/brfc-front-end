@@ -28,7 +28,7 @@ import StatsLeaderboardPanel from "./Statistics/StatsLeaderboardPanel";
 import { useGetMyTeamChatRoomQuery } from "../../state/features/teamChat/teamChatSlice";
 import { MatchdayHero } from "../CommonAtoms/MatchdayHero";
 import SquadReadiness from "./Atoms/SquadReadiness";
-import { canManageTeams } from "../../utils/roleUtils";
+import { canManageTeams, isSuperAdmin } from "../../utils/roleUtils";
 
 /** A tab's name in full, and shorter where a phone has no room for all four. */
 const TabLabel: React.FC<{ icon: React.ReactNode; full: string; short: string }> = ({ icon, full, short }) => (
@@ -190,6 +190,7 @@ function SingleTournament() {
                 handleRenameTeam={handleRenameTeam}
                 handleUploadTeamLogo={handleUploadTeamLogo}
                 handleRemoveTeam={handleRemoveTeam}
+                canChangePlayedDay={isSuperAdmin(loginInfo.roles)}
                 createTeam={
                   <CreateTeamComponent tournamentId={tournamentId} existingTeams={[]} refetchSummary={refetchTournament} />
                 }
