@@ -14,7 +14,10 @@ export interface RankColumn {
     label: string;
     /** Spelled out: the header's tooltip and what a screen reader says. */
     title: string;
+    /** The value: read out with the row, and dimmed when it is nothing. */
     value: (r: IRankingRow) => ReactNode;
+    /** How the cell draws it, where that is more than the value itself. */
+    show?: (r: IRankingRow) => ReactNode;
     tier: 0 | 1 | 2;
 }
 
@@ -24,6 +27,20 @@ const col = (label: string, title: string, value: (r: IRankingRow) => ReactNode,
     value,
     tier,
 });
+
+/** Wins, draws and losses as "2-1-0": the wins green, the losses red, a nought dimmed. */
+function WinDrawLoss({ row }: { row: IRankingRow }) {
+    const part = (n: number, kind: "w" | "d" | "l") => <span className={n === 0 ? "rk-record__0" : `rk-record__${kind}`}>{n}</span>;
+    return (
+        <span className="rk-record">
+            {part(row.wins, "w")}
+            <i>-</i>
+            {part(row.draws, "d")}
+            <i>-</i>
+            {part(row.losses, "l")}
+        </span>
+    );
+}
 
 const perMatch = (n: number, matches: number) => (matches ? (n / matches).toFixed(2) : "0.00");
 
@@ -83,7 +100,10 @@ export const OVERVIEW_COLUMNS: RankColumn[] = [
 /** A match day's or a week's table: what each player did in its matches, beside the points it earned. */
 export const PERIOD_COLUMNS: RankColumn[] = [
     MP(0),
-    col("W-D-L", "Wins, draws and losses", (r) => `${r.wins}-${r.draws}-${r.losses}`, 1),
+    {
+        ...col("W-D-L", "Wins, draws and losses", (r) => `${r.wins}-${r.draws}-${r.losses}`, 1),
+        show: (r) => <WinDrawLoss row={r} />,
+    },
     col("G", "Goals", (r) => r.goals, 0),
     col("A", "Assists", (r) => r.assists, 0),
     col("MOTM", "Man of the Match awards", (r) => r.motmAwards, 1),
@@ -242,7 +262,7 @@ export default function RankTable({ category, rows, photos, meId, onOpen, limit,
                                         const v = c.value(row);
                                         return (
                                             <span key={c.label} className={`rk-tb__t${c.tier}${v === 0 ? " rk-tb__zero" : ""}`}>
-                                                {v}
+                                                {c.show ? c.show(row) : v}
                                             </span>
                                         );
                                     })}

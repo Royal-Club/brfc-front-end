@@ -1764,7 +1764,11 @@
     list-style: none;
 }
 
+/* Border-box on every row: the players' rows are buttons, which a browser sizes that way, and the
+   header is not. Sized as content, the header came out wider by its padding and border, and its
+   names stood to the right of their numbers. */
 .rk-tb__row {
+    box-sizing: border-box;
     display: grid;
     grid-template-columns: 40px minmax(0, 1fr) repeat(var(--c2), 60px) 84px;
     align-items: center;
@@ -2062,6 +2066,31 @@ button.rk-tb__row:disabled {
 /* With movement: a narrow column after the player, places moved since the last match day. */
 .rk-tb--moves .rk-tb__row {
     grid-template-columns: 40px minmax(0, 1fr) 52px repeat(var(--c2), 60px) 84px;
+}
+
+/* Wins, draws and losses side by side, coloured by result (RankTable's WinDrawLoss). */
+.rk-record {
+    white-space: nowrap;
+}
+
+.rk-record i {
+    margin: 0 1px;
+    font-style: normal;
+    color: rgba(245, 247, 250, 0.3);
+}
+
+.rk-record__w {
+    font-weight: 700;
+    color: #3DDC84;
+}
+
+.rk-record__l {
+    font-weight: 700;
+    color: #FF6B6B;
+}
+
+.rk-record__0 {
+    color: rgba(245, 247, 250, 0.38);
 }
 
 .rk-move {

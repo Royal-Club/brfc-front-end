@@ -2,9 +2,11 @@
    award history it opens from. The table inside is the leaderboards' own (RankTable). Its
    selectors carry .ant-modal so they outrank antd's own, whichever is loaded last. */
 
+/* Clipped rather than hidden: the rounded corners still cut the content, but the panel does not
+   become a scroll box of its own, so the column names below can stick while the dialog scrolls. */
 .ant-modal.pr-modal .ant-modal-content {
     padding: 0;
-    overflow: hidden;
+    overflow: clip;
     color: #F5F7FA;
     border: 1.5px solid rgba(242, 201, 76, 0.7);
     border-radius: 14px;
@@ -124,6 +126,15 @@
 
 .pr .rk-tb {
     padding-top: 4px;
+}
+
+/* A long day scrolls under its column names: they stay at the top of the screen. */
+.pr .rk-tb__head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: rgba(20, 33, 61, 0.94);
+    backdrop-filter: blur(6px);
 }
 
 .pr__note {

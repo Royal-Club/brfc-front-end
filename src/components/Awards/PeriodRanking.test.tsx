@@ -70,6 +70,17 @@ describe("PeriodRanking", () => {
         ]);
     });
 
+    it("shows each record as it reads aloud, the wins and the losses told apart", () => {
+        open();
+
+        const rafid = within(table()).getByRole("button", { name: /Rafid Hasan/ });
+        const record = rafid.querySelector(".rk-record")!;
+        expect(record).toHaveTextContent("2-0-1");
+        expect(record.querySelector(".rk-record__w")).toHaveTextContent("2");
+        expect(record.querySelector(".rk-record__0")).toHaveTextContent("0");
+        expect(record.querySelector(".rk-record__l")).toHaveTextContent("1");
+    });
+
     it("shows the signed-in player where they stand", () => {
         open({ meId: 14 });
         expect(screen.getByRole("dialog")).toHaveTextContent("You: 4 of 4 · 4 pts");
