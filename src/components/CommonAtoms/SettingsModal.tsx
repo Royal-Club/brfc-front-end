@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Avatar, Button, Form, Input, Modal, Select, message } from "antd";
 import type { MessageInstance } from "antd/es/message/interface";
-import { IdcardOutlined, LockOutlined } from "@ant-design/icons";
+import { IdcardOutlined, LockOutlined, RobotOutlined } from "@ant-design/icons";
 import { useDispatch, useSelector } from "react-redux";
 import {
     useChangePasswordMutation,
@@ -10,9 +10,10 @@ import {
 import { useGetPlayerPositionsQuery } from "../../state/features/player/playerSlice";
 import { selectLoginInfo, setEmail, setUsername } from "../../state/slices/loginInfoSlice";
 import { initialsOf } from "../Tournaments/squadUtils";
+import AiTokensPanel from "./AiTokensPanel";
 import "./SettingsModal.css";
 
-export type SettingsTab = "details" | "password";
+export type SettingsTab = "details" | "password" | "ai";
 
 interface SettingsModalProps {
     visible: boolean;
@@ -243,6 +244,11 @@ const SettingsBody: React.FC<SettingsBodyProps> = ({ playerData, initialTab, onC
                     Save details
                 </Button>
             </div>
+        ) : tab === "ai" ? (
+            <div className="stg-foot">
+                <span className="stg-foot__note">Treat a token like a password: never share it.</span>
+                <Button onClick={onClose}>Close</Button>
+            </div>
         ) : (
             <div className="stg-foot">
                 <span className="stg-foot__note">You stay signed in on this device.</span>
@@ -274,16 +280,26 @@ const SettingsBody: React.FC<SettingsBodyProps> = ({ playerData, initialTab, onC
                 >
                     <LockOutlined /> Password
                 </button>
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === "ai"}
+                    className={`stg-tab${tab === "ai" ? " is-on" : ""}`}
+                    onClick={() => setTab("ai")}
+                >
+                    <RobotOutlined /> AI assistants
+                </button>
             </div>
-            {/* Both stay mounted, so switching tabs keeps what was typed. */}
+            {/* The forms stay mounted, so switching tabs keeps what was typed. */}
             <div hidden={tab !== "details"}>{details}</div>
             <div hidden={tab !== "password"}>{password}</div>
+            {tab === "ai" && <AiTokensPanel messageApi={messageApi} />}
             {footer}
         </>
     );
 };
 
-/** Your own details and password, from the account menu. Each tab saves on its own. */
+/** Your own details, password and AI assistant tokens. Each tab saves on its own. */
 const SettingsModal: React.FC<SettingsModalProps> = ({ visible, initialTab = "details", onClose, playerData }) => {
     const loginInfo = useSelector(selectLoginInfo);
     // Out here, so a success message outlives the dialog that closes on it.
